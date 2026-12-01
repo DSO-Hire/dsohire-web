@@ -134,7 +134,7 @@ export function Receipt({ counted = true }: { counted?: boolean }) {
 
       <dl className="mt-6 border-t border-[var(--rule)] text-sm">
         <Row k="Role" v="Dental hygienist" />
-        <Row k="Hired" v="Renata Alves, RDH" />
+        <Row k="Hired" v="Megan Hale, RDH" />
         <Row k="First-year salary" v={<span data-n="salary">{usd(counted ? 98_100 : 0)}</span>} note="BLS median, May 2025" />
       </dl>
 
