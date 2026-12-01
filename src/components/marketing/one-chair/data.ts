@@ -77,8 +77,8 @@ const arrive = (at: number, slot: number): Waypoint => ({ from: at - 0.1, at, co
 
 export const CARDS: StoryCard[] = [
   {
-    id: "renata",
-    name: "Renata Alves",
+    id: "hero",
+    name: "Megan Hale",
     years: 6,
     bucket: "excellent",
     fitLabel: "Excellent fit",
@@ -239,11 +239,11 @@ export const CHAPTER_COPY = [
   },
   {
     title: "The strongest fit rises to the top.",
-    body: "PracticeFit scores each applicant against what this practice asked for. Sort the column by fit in one click and start with Renata.",
+    body: "PracticeFit scores each applicant against what this practice asked for. Sort the column by fit in one click and start at the top.",
   },
   {
     title: "Your team moves together.",
-    body: "The office manager screens, the doctor adds a note, and Renata moves to Interview. Everyone on the account sees it happen live.",
+    body: "The office manager screens, the doctor adds a note, and she moves to Interview. Everyone on the account sees it happen live.",
   },
   {
     title: "Hired. Placement fee: $0.",

@@ -156,7 +156,7 @@ export function OneChairStory() {
             <div className="ocs-toast">
               <span className="block h-1.5 w-1.5 rounded-full bg-heritage" />
               <span>
-                <b className="font-semibold text-ink">Dr. Imani Brooks</b> moved Renata Alves to Interview
+                <b className="font-semibold text-ink">Dr. Imani Brooks</b> moved Megan Hale to Interview
               </span>
               <span className="text-slate-meta">just now</span>
             </div>
@@ -265,7 +265,7 @@ function Snapshot({ chapter }: { chapter: number }) {
         <div className="ocs-toast-static">
           <span className="block h-1.5 w-1.5 rounded-full bg-heritage shrink-0" />
           <span>
-            <b className="font-semibold text-ink">Dr. Imani Brooks</b> moved Renata Alves to Interview
+            <b className="font-semibold text-ink">Dr. Imani Brooks</b> moved Megan Hale to Interview
           </span>
         </div>
       </div>
