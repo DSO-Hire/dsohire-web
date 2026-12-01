@@ -29,10 +29,8 @@ import {
   ClipboardList,
   Columns3,
   FileSignature,
-  MessageCircle,
   Search,
   ShieldCheck,
-  Star,
   Wand2,
   Workflow,
 } from "lucide-react";
@@ -49,7 +47,7 @@ import { FaqAccordion } from "@/components/marketing/faq-accordion";
 import { FitDial } from "@/components/marketing/fit-dial";
 import type { Metadata } from "next";
 import { FilmSection } from "@/components/marketing/film-section";
-import { FeeStrip } from "@/components/marketing/fee-strip";
+import { OneChairStory, OCS_BOOT } from "@/components/marketing/one-chair/one-chair-story";
 import { DemoBand } from "@/components/marketing/demo-band";
 import { CtaBand } from "@/components/marketing/cta-band";
 import { RoiCalculator, type RoiInitial } from "@/components/marketing/roi-calculator";
@@ -88,10 +86,14 @@ export default async function ForDsosPage({
       <SoftwareAppJsonLd />
       <div className="mk-numbered">
       <Hero entryPrice={entryPrice} />
-      <FeeStrip entryPrice={entryPrice} />
+      </div>
+      {/* Boot: opt into the pinned layout before first paint when motion is allowed. */}
+      <script dangerouslySetInnerHTML={{ __html: OCS_BOOT }} />
+      <OneChairStory />
+      <div className="mk-numbered">
       <FilmSection
-        eyebrow="Two minutes, start to finish"
-        headline="One hire, from open chair to signed offer."
+        eyebrow="Prefer to watch?"
+        headline="The same hire, in two minutes."
         sub="Follow a Denver hygiene chair through the whole platform: the posting drafts itself, PracticeFit builds the short list, your team works one pipeline, and the offer routes to the right approver."
         src="/media/marketing/dso-video-16x9.mp4"
         poster="/media/marketing/dso-video-poster.jpg"
@@ -116,10 +118,7 @@ export default async function ForDsosPage({
       <FAQ />
       <CtaBand
         title={
-          <>
-            Stop paying per hire.{" "}
-            <span className="text-heritage-bright">Start hiring per location.</span>
-          </>
+"Stop paying per hire. Start hiring per location."
         }
         sub="Look around the live product first, start posting today, or have us walk you through it. Whichever pace suits your group."
         sourceContext={{ page: "for-dental-groups" }}
@@ -131,66 +130,37 @@ export default async function ForDsosPage({
 
 /* ═══════════════════════════════════════════════════════
    HERO
+   Text-led on purpose: the object (the hiring board) is the scroll story
+   right below, and its top edge rises into view from here.
 ═══════════════════════════════════════════════════════ */
 
 function Hero({ entryPrice }: { entryPrice: number }) {
   return (
-    <section className="relative overflow-hidden pt-[140px] pb-28 px-6 sm:px-14">
-      {/* 80px grid */}
-      <div
-        aria-hidden
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          backgroundImage:
-            "linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px)",
-          backgroundSize: "80px 80px",
-          maskImage: "radial-gradient(ellipse at 30% 40%, #000 0%, transparent 75%)",
-          WebkitMaskImage: "radial-gradient(ellipse at 30% 40%, #000 0%, transparent 75%)",
-        }}
-      />
-      {/* Heritage glow */}
+    <section className="relative pt-[140px] pb-10 lg:pb-6 px-6 sm:px-14">
+      <div className="relative max-w-[1240px] mx-auto">
+        <Eyebrow as="p" className="mk-hero text-heritage-deep mb-8">
+          Built for multi-location dental groups
+        </Eyebrow>
 
-      <div className="relative z-10 max-w-[1240px] mx-auto">
-        {/* ── Headline band — spans the full container so the H1 owns the
-              top of the hero. The chip + headline don't compete for
-              horizontal space with the kanban illustration anymore. */}
-        <div className="mb-8">
-          <p className="mk-hero text-2xs font-bold tracking-[2.5px] uppercase text-heritage-deep">
-            Built for multi-location dental groups
-          </p>
-        </div>
-
-        {/* Headline: text-4xl on phones (≤640px) → text-5xl at sm → text-7xl
-              at md → text-[4.444rem] at lg. The second-line `<em>` only locks
-              `whitespace-nowrap` from lg up, where the type fits on one line;
-              below that it's allowed to wrap so the headline never overflows
-              the viewport. The heritage-tint underline is only rendered at
-              lg+ for the same reason — `absolute` positioning on a wrapped
-              inline element only sits under the last line and looks broken. */}
         <h1
           style={{ "--mk-delay": "60ms" } as React.CSSProperties}
-          className="mk-hero text-4xl sm:text-5xl md:text-7xl lg:text-[4.444rem] font-extrabold tracking-[-0.035em] leading-[1.02] text-ink mb-7 sm:mb-12 text-balance"
+          className="mk-hero text-4xl sm:text-5xl md:text-7xl lg:text-[4.444rem] font-extrabold tracking-[-0.035em] leading-[1.02] text-ink mb-10 sm:mb-12 text-balance max-w-[1000px]"
         >
-          Every practice. Every role.{" "}
-          <br className="hidden sm:inline" />
-          <em className="not-italic lg:whitespace-nowrap">
-            One pipeline.
-          </em>
+          Every practice. Every role. One pipeline.
         </h1>
 
-        {/* ── Body band — narrower body copy on the left, wider kanban on
-              the right. The kanban now gets ~60% of the container width
-              (vs. ~49% in the old layout) and sits inset cleanly without
-              crowding the right edge. */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.4fr] gap-12 lg:gap-16 items-start">
-          <div className="mk-hero" style={{ "--mk-delay": "130ms" } as React.CSSProperties}>
-            <p className="text-lg sm:text-xl text-slate-body leading-relaxed mb-8 sm:mb-10 text-pretty">
-              One flat monthly fee covers every location you run, from a
-              handful of practices to a national DSO. No per-listing charges,
-              no 20–30% placement fees, no recruiter in the middle.
-            </p>
+        <div
+          className="mk-hero grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] gap-8 lg:gap-16 lg:items-end"
+          style={{ "--mk-delay": "130ms" } as React.CSSProperties}
+        >
+          <p className="text-lg sm:text-xl text-slate-body leading-relaxed text-pretty max-w-[620px]">
+            One flat monthly fee covers every location you run, from a
+            handful of practices to a national DSO. No per-listing charges,
+            no 20 to 30% placement fees, no recruiter in the middle.
+          </p>
 
-            <div className="flex flex-wrap items-center gap-3.5 mb-5">
+          <div>
+            <div className="flex flex-wrap items-center gap-3.5 mb-4">
               <Button asChild variant="heritage" size="xl" className="btn-lift">
                 <a href={DEMO_URL} target="_blank" rel="noopener">
                   See it live, no sign-up
@@ -204,264 +174,18 @@ function Hero({ entryPrice }: { entryPrice: number }) {
                 </Link>
               </Button>
             </div>
-            <Link
-              href="#calculator"
-              className="group inline-flex items-center gap-1.5 text-sm font-semibold text-heritage-deep hover:text-ink transition-colors mb-9"
-            >
-              Or run your group&apos;s numbers in a minute
-              <ArrowRight className="size-3.5 rotate-90 transition-transform group-hover:translate-y-0.5" />
-            </Link>
-
-            <div className="fine-print text-2xs font-bold uppercase tracking-[1.6px] text-slate-meta leading-relaxed">
-              No placement fees · No per-listing fees · Cancel anytime · Plans from{" "}
-              <span className="text-ink tabular">${entryPrice}/mo</span>
-            </div>
-          </div>
-
-          {/* Right cell: stylized employer kanban preview, now wider */}
-          <div className="mk-hero" style={{ "--mk-delay": "220ms" } as React.CSSProperties}>
-            <HeroKanbanPreview />
+            <p className="text-sm text-slate-meta">
+              Plans from <span className="text-ink font-semibold tabular">${entryPrice}/mo</span>. Cancel anytime.{" "}
+              <Link href="#calculator" className="font-semibold text-heritage-deep hover:text-ink transition-colors">
+                Run your numbers
+              </Link>
+            </p>
           </div>
         </div>
       </div>
     </section>
   );
 }
-
-/* ───────────────────────────────────────────────────────
-   HERO KANBAN PREVIEW
-   Static SVG/divs/Tailwind illustration that mirrors the real employer
-   pipeline at /employer/jobs/[id]/applications. No data — just looks like
-   the real kanban. STAGE_COLORS dot tints + heat-pill colors are pulled by
-   eye from src/lib/applications/stages.ts.
-─────────────────────────────────────────────────────── */
-
-type HeatTone = "cool" | "warm" | "hot";
-const HEAT_PILL: Record<HeatTone, string> = {
-  cool: "bg-ink/5 text-slate-meta",
-  warm: "bg-warning-bg text-warning",
-  hot: "bg-stage-brick/15 text-stage-brick",
-};
-
-interface HeroCard {
-  name: string;
-  role: string;
-  days: number;
-  heat: HeatTone;
-  comments?: number;
-  score?: string;
-}
-
-interface HeroColumn {
-  label: string;
-  /** Tailwind dot color for the column header pip. */
-  dot: string;
-  /** Header background tint (matches STAGE_COLORS bg). */
-  bg: string;
-  /** Header text tone. */
-  text: string;
-  cards: HeroCard[];
-}
-
-const HERO_COLUMNS: HeroColumn[] = [
-  {
-    label: "New",
-    dot: "bg-stage-stone",
-    bg: "bg-stage-stone/10",
-    text: "text-stage-stone",
-    cards: [
-      { name: "Maya Rodriguez RDH", role: "Hygienist", days: 2, heat: "cool" },
-      { name: "Jordan Williams DA", role: "Dental Assistant", days: 3, heat: "cool", comments: 2 },
-    ],
-  },
-  {
-    label: "Screening",
-    dot: "bg-stage-mist",
-    bg: "bg-stage-mist/10",
-    text: "text-stage-mist",
-    cards: [
-      { name: "Dr. Priya Patel", role: "Endodontist", days: 6, heat: "cool", comments: 3, score: "4.4" },
-      { name: "Alex Thompson", role: "Front Desk Lead", days: 9, heat: "warm" },
-    ],
-  },
-  {
-    label: "Interview",
-    dot: "bg-stage-navy",
-    bg: "bg-stage-navy/10",
-    text: "text-stage-navy",
-    // Dr. Sarah Chen is at the top of Interview because she just moved
-    // there (days: 0 → "just now", matching the floating "Maya moved
-    // Dr. Chen to Interview · Realtime sync · just now" notification).
-    cards: [
-      { name: "Dr. Sarah Chen", role: "Associate Dentist", days: 0, heat: "cool", comments: 1 },
-      { name: "Dr. Marcus Lee", role: "Associate Dentist", days: 11, heat: "warm", comments: 5, score: "4.7" },
-      { name: "Riley Okafor RDH", role: "Hygienist", days: 16, heat: "hot", comments: 2 },
-    ],
-  },
-  {
-    label: "Offer",
-    dot: "bg-stage-bronze",
-    bg: "bg-stage-bronze/10",
-    text: "text-stage-bronze",
-    cards: [
-      { name: "Dr. Hannah Kim", role: "Pediatric Dentist", days: 4, heat: "cool", comments: 4, score: "4.9" },
-    ],
-  },
-];
-
-function HeroKanbanPreview() {
-  // Kanban sits in the wider right cell of the body band (~60% of the
-  // container at lg+). max-w-[720px] keeps it bounded on very wide
-  // viewports while still letting it stretch substantially wider than
-  // the original layout. mx-auto centers it within its cell when the
-  // grid wraps to a single column on smaller screens.
-  return (
-    <div className="relative w-full max-w-[720px] mx-auto lg:ml-auto">
-      <div
-        className="bg-card border border-[var(--rule)] overflow-hidden"
-        style={{
-          boxShadow:
-            "0 30px 60px -30px rgba(7,15,28,0.18), 0 10px 24px -12px rgba(7,15,28,0.10)",
-          transform: "rotate(0.5deg)",
-        }}
-      >
-        {/* Browser bar */}
-        <div className="flex items-center gap-2 px-4 py-3.5 border-b border-[var(--rule)] bg-cream">
-          <span className="block w-2 h-2 rounded-full bg-ivory-deep" />
-          <span className="block w-2 h-2 rounded-full bg-ivory-deep" />
-          <span className="block w-2 h-2 rounded-full bg-ivory-deep" />
-          <span className="ml-3 text-xs tracking-[0.4px] text-slate-meta truncate">
-            dsohire.com / employer / jobs /{" "}
-            <strong className="text-ink font-semibold">applications</strong>
-          </span>
-        </div>
-
-        {/* Pipeline header strip — frames the kanban as a DSO-wide view
-            since the candidates below span multiple roles (hygienists,
-            dentists, specialists, front desk, etc.). The breadcrumb at
-            the top of the mock (`/employer/jobs/applications`) already
-            implies a cross-job view, so the title here is the DSO name.
-            Greenfield Dental Group is the same fictional DSO used in the
-            /for-candidates mock card for cross-page continuity. */}
-        <div className="px-5 pt-5 pb-3 border-b border-[var(--rule)]">
-          <Eyebrow className="text-2xs text-heritage-deep mb-1.5">
-            Pipeline · Live
-          </Eyebrow>
-          <div className="text-sm font-bold tracking-[-0.3px] text-ink leading-tight">
-            Greenfield Dental Group
-          </div>
-          <div className="text-xs text-slate-body mt-0.5 tabular">
-            8 candidates · 3 locations · 2 reviewers online
-          </div>
-        </div>
-
-        {/* Board — `relative` anchors the .hk-mover travel card.
-            #115 FOH-1: the board plays its own story once on load — Dr.
-            Chen's card lifts out of Screening, glides into Interview, and
-            the realtime notification below pops in as she lands. Pure CSS
-            (globals.css .hk-*); reduced-motion renders the resting state. */}
-        <div className="relative grid grid-cols-4 gap-px bg-[var(--rule)]">
-          {HERO_COLUMNS.map((col) => (
-            <div key={col.label} className="bg-card flex flex-col">
-              <header
-                className={`${col.bg} px-2.5 py-2 border-t-2 border-current ${col.text} flex items-center justify-between`}
-              >
-                <span className="flex items-center gap-1.5">
-                  <span className={`block w-1.5 h-1.5 rounded-full ${col.dot}`} />
-                  <Eyebrow as="span" className="text-2xs text-inherit">
-                    {col.label}
-                  </Eyebrow>
-                </span>
-                <span className="text-2xs font-bold tabular-nums">
-                  {col.cards.length}
-                </span>
-              </header>
-              <div className="flex-1 p-1.5 space-y-1.5 bg-cream/40 min-h-[178px]">
-                {col.cards.map((card) => (
-                  <div
-                    key={card.name}
-                    className={card.name === "Dr. Sarah Chen" ? "hk-chen" : undefined}
-                  >
-                    <HeroKanbanCard {...card} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-
-          {/* The traveling card — a lifted clone of Dr. Chen's card. Hidden
-              entirely under prefers-reduced-motion (and from AT always). */}
-          <div className="hk-mover" style={{ top: "37px" }} aria-hidden>
-            <div style={{ filter: "drop-shadow(0 14px 18px rgba(7,15,28,0.28))" }}>
-              <HeroKanbanCard
-                name="Dr. Sarah Chen"
-                role="Associate Dentist"
-                days={0}
-                heat="cool"
-                comments={1}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Floating realtime notification — entrance synced to the card
-          landing (globals.css .hk-notif). Rotation moved from inline style
-          into the class so the animation composes with it. */}
-      <div
-        className="hk-notif absolute -bottom-5 left-0 sm:-left-6 bg-card border border-[var(--rule)] px-4 py-3.5 flex items-center gap-3 max-w-[300px]"
-        style={{
-          boxShadow: "var(--elevation-2)",
-        }}
-      >
-        <span className="flex items-center justify-center w-8 h-8 bg-heritage text-primary-foreground font-extrabold text-xs tracking-[-0.3px]">
-          M
-        </span>
-        <div className="text-xs text-ink leading-snug font-semibold">
-          Maya moved Dr. Sarah Chen to Interview
-          <small className="block text-2xs font-normal text-slate-body tracking-[0.3px] mt-0.5">
-            Realtime sync · just now
-          </small>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function HeroKanbanCard({ name, role, days, heat, comments, score }: HeroCard) {
-  return (
-    <div className="bg-card border border-[var(--rule)] px-2 py-1.5">
-      <div className="text-2xs font-bold text-ink truncate leading-tight mb-0.5">
-        {name}
-      </div>
-      <div className="text-2xs text-slate-body truncate mb-1.5">
-        {role}
-      </div>
-      <div className="flex items-center justify-between gap-1">
-        <span
-          className={`text-2xs font-semibold px-1 py-0.5 tabular ${HEAT_PILL[heat]}`}
-        >
-          {days}d
-        </span>
-        <div className="flex items-center gap-1.5">
-          {score && (
-            <span className="inline-flex items-center gap-0.5 text-2xs text-heritage-deep font-semibold tabular-nums">
-              <Star className="h-2.5 w-2.5 fill-current" />
-              {score}
-            </span>
-          )}
-          {comments !== undefined && comments > 0 && (
-            <span className="inline-flex items-center gap-0.5 text-2xs text-slate-meta tabular-nums">
-              <MessageCircle className="h-2.5 w-2.5" />
-              {comments}
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /* ═══════════════════════════════════════════════════════
    PRACTICEFIT BAND — #115 FOH-1
    The moat, finally shown moving: a real-looking fit score assembling
