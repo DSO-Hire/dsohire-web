@@ -375,19 +375,6 @@ const PRINCIPLES = [
 function HonestyBand() {
   return (
     <section className="bg-hero text-hero-foreground px-6 sm:px-14 py-24 relative overflow-hidden">
-      <div
-        aria-hidden
-        className="absolute pointer-events-none"
-        style={{
-          top: "50%",
-          right: "-12%",
-          width: "560px",
-          height: "560px",
-          borderRadius: "50%",
-          background: "radial-gradient(circle, var(--heritage-glow), transparent 65%)",
-          transform: "translateY(-50%)",
-        }}
-      />
       <div className="relative max-w-[1240px] mx-auto">
         <Eyebrow data-reveal className="text-heritage-bright mb-3.5">
           How We Keep It Honest

@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
  */
 const TAG_TONES = {
   neutral: "bg-ink/5 text-slate-body",
-  heritage: "bg-heritage/10 text-heritage",
+  heritage: "bg-heritage/10 text-heritage-deep",
   gold: "bg-stage-bronze/10 text-stage-bronze",
   brick: "bg-stage-brick/10 text-stage-brick",
   navy: "bg-stage-navy/10 text-stage-navy",

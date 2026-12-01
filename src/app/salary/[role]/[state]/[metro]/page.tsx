@@ -322,7 +322,7 @@ function Stat({ label, value, hint, emphasis }: { label: string; value: string; 
     <div>
       <p className="text-2xs font-bold uppercase tracking-[2px] text-heritage-light mb-2">{label}</p>
       <p className={`font-extrabold text-hero-foreground tracking-[-1px] ${emphasis ? "text-4xl sm:text-5xl" : "text-3xl sm:text-4xl"}`}>{value}</p>
-      <p className="text-xs text-hero-foreground/50 mt-1">{hint}</p>
+      <p className="text-xs text-hero-foreground/60 mt-1">{hint}</p>
     </div>
   );
 }

@@ -211,7 +211,7 @@ export default async function TierPage({ params }: PageProps) {
 
       {/* ── Final CTA ── */}
       <section className="bg-hero text-hero-foreground p-8 sm:p-10">
-        <div className="text-2xs font-bold tracking-[3px] uppercase text-heritage-light mb-3">
+        <div className="text-2xs font-bold tracking-[3px] uppercase text-heritage-bright mb-3">
           Ready when you are
         </div>
         <h2 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.5px] mb-5 max-w-[640px]">

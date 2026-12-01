@@ -320,7 +320,7 @@ export function RoiCalculator({
                     title={`DSO Hire ${tier.name}: ${fmtUsd(dsoHireAnnual)}`}
                   />
                 </BarRow>
-                <div className="flex gap-4 mt-2 text-2xs font-semibold text-hero-foreground/40">
+                <div className="flex gap-4 mt-2 text-2xs font-semibold text-hero-foreground/60">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2 h-2 bg-ivory/40" /> Agencies
                   </span>
@@ -336,7 +336,7 @@ export function RoiCalculator({
             )}
 
             <div className="border-t border-hero-foreground/15 pt-4 mb-6">
-              <div className="text-xs font-semibold text-hero-foreground/50 mb-1">
+              <div className="text-xs font-semibold text-hero-foreground/60 mb-1">
                 {savings >= 0 ? "Estimated kept in your pocket" : "Difference"}
               </div>
               <div
@@ -344,7 +344,7 @@ export function RoiCalculator({
                 style={{ color: savings >= 0 ? "var(--heritage-bright)" : "var(--ivory)" }}
               >
                 {fmtUsd(Math.abs(savings))}
-                <span className="text-[0.889rem] font-bold text-hero-foreground/50 ml-1.5">/yr</span>
+                <span className="text-[0.889rem] font-bold text-hero-foreground/60 ml-1.5">/yr</span>
               </div>
             </div>
 
@@ -436,7 +436,7 @@ export function RoiCalculator({
                 <button
                   type="button"
                   onClick={share}
-                  className="ml-auto inline-flex items-center gap-1.5 text-xs font-semibold text-hero-foreground/55 hover:text-hero-foreground transition-colors"
+                  className="ml-auto inline-flex items-center gap-1.5 text-xs font-semibold text-hero-foreground/60 hover:text-hero-foreground transition-colors"
                   aria-live="polite"
                 >
                   {copied ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
@@ -472,7 +472,7 @@ function BarRow({
 }) {
   return (
     <div className="flex items-center gap-3 mb-1.5">
-      <Eyebrow as="span" className="w-[64px] shrink-0 text-2xs tracking-[1.2px] text-right text-hero-foreground/50">
+      <Eyebrow as="span" className="w-[64px] shrink-0 text-2xs tracking-[1.2px] text-right text-hero-foreground/60">
         {label}
       </Eyebrow>
       <span className="flex-1 h-[16px] bg-ivory/[0.07] flex gap-px overflow-hidden">

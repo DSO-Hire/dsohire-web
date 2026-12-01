@@ -76,7 +76,7 @@ export function CtaBand({
           />
         </div>
 
-        <div className="mt-14 text-center text-2xs font-bold uppercase tracking-[1.8px] text-hero-foreground/40">
+        <div className="mt-14 text-center text-2xs font-bold uppercase tracking-[1.8px] text-hero-foreground/60">
           No placement fees · No per-listing fees · Cancel anytime
         </div>
       </div>

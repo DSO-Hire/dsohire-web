@@ -350,19 +350,6 @@ function Promises() {
 function FinalCta() {
   return (
     <section className="relative bg-hero text-hero-foreground px-6 sm:px-14 py-24 overflow-hidden text-center">
-      <div
-        aria-hidden
-        className="absolute pointer-events-none"
-        style={{
-          top: "50%",
-          left: "50%",
-          width: "600px",
-          height: "600px",
-          borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(77,122,96,0.12), transparent 65%)",
-          transform: "translate(-50%, -50%)",
-        }}
-      />
       <div className="relative max-w-[820px] mx-auto">
         <h2
           data-reveal

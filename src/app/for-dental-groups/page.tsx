@@ -815,7 +815,7 @@ function PricingTier({ tier }: { tier: TierConfig }) {
       </div>
       <div
         className={`text-xs tracking-[0.4px] mb-7 min-h-[32px] leading-[1.45] ${
-          isFeatured ? "text-hero-foreground/55" : "text-slate-meta"
+          isFeatured ? "text-hero-foreground/60" : "text-slate-meta"
         }`}
       >
         {tier.id === "solo" && "For privately-owned 2–5 location groups"}

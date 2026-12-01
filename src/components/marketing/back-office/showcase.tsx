@@ -136,11 +136,6 @@ export function BackOfficeShowcase() {
           maskImage: "linear-gradient(180deg, #000 0%, #000 55%, transparent 100%)",
         }}
       />
-      <div
-        aria-hidden
-        className="absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2 w-[1100px] h-[700px] pointer-events-none"
-        style={{ background: "radial-gradient(ellipse at center, rgba(77,122,96,0.28), transparent 62%)" }}
-      />
 
       <div className="relative max-w-[1200px] mx-auto px-5 sm:px-10">
         <div className="max-w-[760px]">
@@ -183,14 +178,14 @@ export function BackOfficeShowcase() {
                 <span className="size-2 bg-ivory/20" />
               </div>
               <div className="flex-1 min-w-0 flex justify-center">
-                <span className="inline-flex max-w-full items-center gap-2 bg-ivory/[0.06] px-3 py-1 text-2xs tracking-[0.4px] text-hero-foreground/55">
+                <span className="inline-flex max-w-full items-center gap-2 bg-ivory/[0.06] px-3 py-1 text-2xs tracking-[0.4px] text-hero-foreground/60">
                   <span aria-hidden className="size-1.5 bg-heritage-bright/80" />
                   <span key={scene.url} className="bx-swap truncate">
                     {scene.url}
                   </span>
                 </span>
               </div>
-              <span className="hidden sm:inline text-2xs font-bold uppercase tracking-[1.2px] text-hero-foreground/35">
+              <span className="hidden sm:inline text-2xs font-bold uppercase tracking-[1.2px] text-hero-foreground/60">
                 Sample data
               </span>
             </div>
@@ -202,7 +197,7 @@ export function BackOfficeShowcase() {
                   <span className="grid place-items-center size-7 bg-heritage text-2xs font-extrabold">BD</span>
                   <div className="min-w-0">
                     <div className="text-2xs font-bold truncate">Bridgeway Dental</div>
-                    <div className="text-2xs text-hero-foreground/45">12 locations</div>
+                    <div className="text-2xs text-hero-foreground/60">12 locations</div>
                   </div>
                 </div>
                 <div className="relative">
@@ -214,7 +209,7 @@ export function BackOfficeShowcase() {
                     r.kind === "group" ? (
                       <div
                         key={`g${i}`}
-                        className="flex items-end px-2 pb-1.5 text-2xs font-bold uppercase tracking-[1.3px] text-hero-foreground/35"
+                        className="flex items-end px-2 pb-1.5 text-2xs font-bold uppercase tracking-[1.3px] text-hero-foreground/60"
                         style={{ height: GROUP_H }}
                       >
                         {r.label}
@@ -224,7 +219,7 @@ export function BackOfficeShowcase() {
                         key={r.id}
                         className={cn(
                           "relative flex items-center gap-2.5 px-2.5 text-xs font-semibold transition-colors duration-300",
-                          r.id === scene.nav ? "text-hero-foreground" : "text-hero-foreground/55"
+                          r.id === scene.nav ? "text-hero-foreground" : "text-hero-foreground/60"
                         )}
                         style={{ height: ITEM_H }}
                       >
@@ -335,13 +330,13 @@ export function BackOfficeShowcase() {
                         />
                       </span>
                     </span>
-                    <span className="mt-3 block text-2xs font-bold uppercase tracking-[1.4px] text-hero-foreground/40 tabular">
+                    <span className="mt-3 block text-2xs font-bold uppercase tracking-[1.4px] text-hero-foreground/60 tabular">
                       0{i + 1}
                     </span>
                     <span
                       className={cn(
                         "block text-sm sm:text-base font-extrabold tracking-[-0.01em] transition-colors duration-300 group-focus-visible:underline",
-                        on ? "text-hero-foreground" : "text-hero-foreground/45 group-hover:text-hero-foreground/80"
+                        on ? "text-hero-foreground" : "text-hero-foreground/60 group-hover:text-hero-foreground/80"
                       )}
                     >
                       {c.step}

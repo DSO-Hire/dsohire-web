@@ -616,7 +616,6 @@ function DsoCard({
             {openJobs > 0 ? (
               <div className="inline-flex items-center gap-1 text-2xs font-bold tracking-[1px] uppercase mt-0.5" style={{ color: accentColor }}>
                 <span className="relative flex h-1.5 w-1.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60" style={{ background: accentColor }} />
                   <span className="relative inline-flex h-1.5 w-1.5 rounded-full" style={{ background: accentColor }} />
                 </span>
                 Hiring now
@@ -797,7 +796,6 @@ function FeaturedDsoSpotlight({
             </div>
             <div className="inline-flex items-center gap-1.5 text-2xs font-bold tracking-[1px] uppercase mt-1.5" style={{ color: accentColor }}>
               <span className="relative flex h-1.5 w-1.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60" style={{ background: accentColor }} />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full" style={{ background: accentColor }} />
               </span>
               Hiring now

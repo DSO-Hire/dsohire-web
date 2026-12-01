@@ -95,7 +95,6 @@ export function NavLogo({ children }: { children: ReactNode }) {
     <Link
       ref={linkRef}
       href="/"
-      aria-label="DSO Hire, home"
       className="nav-logo flex items-center shrink-0"
       onPointerMove={onMove}
       onPointerLeave={onLeave}

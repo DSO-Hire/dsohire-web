@@ -339,15 +339,6 @@ function FinalCta({
       className="relative overflow-hidden px-6 sm:px-14 py-24 text-center"
       style={{ background: "var(--heritage-tint)" }}
     >
-      <div
-        aria-hidden
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[80vw] h-[60vw] pointer-events-none"
-        style={{
-          background:
-            "radial-gradient(circle, var(--heritage-glow), transparent 60%)",
-          filter: "blur(50px)",
-        }}
-      />
       <div className="relative max-w-[760px] mx-auto">
         <div className="flex items-center justify-center gap-3.5 mb-6">
           <Sparkles className="h-4 w-4 text-heritage-deep" />

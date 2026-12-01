@@ -81,7 +81,7 @@ export default function SwitchPage() {
               style={{ "--mk-delay": `${i * 90}ms` } as React.CSSProperties}
               className="bg-card p-8"
             >
-              <div className="text-[1.556rem] font-extrabold tracking-[-1px] text-heritage/40 mb-3">
+              <div className="text-[1.556rem] font-extrabold tracking-[-1px] text-heritage/75 mb-3">
                 {s.n}
               </div>
               <h2 className="text-[0.944rem] font-extrabold tracking-[-0.4px] leading-tight text-ink mb-2.5">

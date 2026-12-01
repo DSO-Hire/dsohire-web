@@ -120,11 +120,11 @@ export function CompareMatrixAccordion({
               <div className="text-sm font-extrabold tracking-[-0.4px] text-hero-foreground mb-0.5">
                 {t.name}
               </div>
-              <div className="text-xs font-semibold text-hero-foreground/55 tabular">
+              <div className="text-xs font-semibold text-hero-foreground/70 tabular">
                 {t.priceLine}
               </div>
               {t.subLine && (
-                <div className="text-2xs font-semibold text-hero-foreground/40 mt-0.5">
+                <div className="text-2xs font-semibold text-hero-foreground/70 mt-0.5">
                   {t.subLine}
                 </div>
               )}
@@ -242,7 +242,7 @@ function ValueCell({
         ) : (
           <span
             className={`text-[1rem] leading-none font-light ${
-              featured ? "text-hero-foreground/30" : "text-slate-meta/30"
+              featured ? "text-hero-foreground/60" : "text-slate-meta/30"
             }`}
           >
             <span aria-hidden="true">—</span>
@@ -252,7 +252,7 @@ function ValueCell({
       ) : isSoft ? (
         <span
           className={`text-2xs font-semibold whitespace-nowrap ${
-            featured ? "text-hero-foreground/55" : "text-slate-meta"
+            featured ? "text-hero-foreground/60" : "text-slate-meta"
           }`}
         >
           {value}
