@@ -2236,3 +2236,128 @@ html {
     transform: scale(0.97);
   }
 }
+
+/* ═══════════════════════════════════════════════════════
+   One chair, filled — /for-dental-groups scroll story (2026-12-01)
+   Component: src/components/marketing/one-chair/one-chair-story.tsx
+   Default = stacked chapters with finished snapshots (phones, reduced
+   motion, no JS). html.ocs-live + >=1024px = pinned cinematic stage; JS
+   writes only numbers (custom properties) and CSS does the drawing.
+═══════════════════════════════════════════════════════ */
+@property --w { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --fit { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --pub { syntax: "<number>"; inherits: true; initial-value: 1; }
+
+.ocs { position: relative; }
+.ocs-track { padding: 3.5rem 1.5rem 4rem; }
+.ocs-sticky { max-width: 1240px; margin: 0 auto; }
+.ocs-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2.5rem; }
+.ocs-steps { display: none; }
+.ocs-chapters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4.5rem; }
+.ocs-chapter { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+.ocs-snap { min-width: 0; }
+.ocs-frame { display: none; }
+.ocs-footnote { max-width: 1240px; margin: 0 auto; padding: 0 1.5rem 3rem; }
+.ocs-toast-static {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--card); border: 1px solid var(--rule);
+  box-shadow: var(--menu-shadow);
+  padding: 0.625rem 0.75rem; font-size: var(--text-xs); color: var(--slate-body);
+}
+@media (min-width: 768px) {
+  .ocs-track { padding: 5rem 3.5rem 4rem; }
+  .ocs-chapter { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3.5rem; align-items: center; }
+  .ocs-footnote { padding: 0 3.5rem 3rem; }
+}
+
+/* Pinned stage */
+@media (min-width: 1024px) {
+  html.ocs-live .ocs-track { height: calc(var(--n) * 118svh + 100svh); padding: 0; }
+  html.ocs-live .ocs-sticky {
+    position: sticky; top: 0; height: 100svh; max-width: none;
+    display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.5fr);
+  }
+  html.ocs-live .ocs-captions {
+    position: relative; padding: 7.5rem 2.5rem 3rem max(3.5rem, calc((100vw - 1240px) / 2));
+    display: flex; flex-direction: column;
+  }
+  html.ocs-live .ocs-head { margin-bottom: 0; }
+  html.ocs-live .ocs-steps { display: flex; gap: 4px; }
+  html.ocs-live .ocs-step { width: 22px; height: 2px; background: var(--rule-strong); overflow: hidden; }
+  html.ocs-live .ocs-step > span {
+    display: block; height: 100%; background: var(--heritage);
+    transform-origin: 0 50%; transform: scaleX(var(--f, 0));
+  }
+  html.ocs-live .ocs-chapters { position: relative; flex: 1; display: block; }
+  html.ocs-live .ocs-chapter {
+    position: absolute; inset: 0; display: flex; align-items: center;
+    opacity: var(--w, 0);
+    transform: translate3d(0, calc((1 - var(--w, 0)) * var(--dir, 1) * 14px), 0);
+    pointer-events: none;
+  }
+  html.ocs-live .ocs-chapter:first-child { pointer-events: auto; }
+  html.ocs-live .ocs-chapter-title { font-size: clamp(2.5rem, 3.6vw, 3.5rem); }
+  html.ocs-live .ocs-snap { display: none; }
+  html.ocs-live .ocs-footnote { position: relative; margin-top: -3rem; padding-bottom: 3rem; }
+
+  html.ocs-live .ocs-frame {
+    display: block; position: relative; overflow: hidden;
+    background: var(--cream); border-left: 1px solid var(--rule);
+    perspective: 1800px;
+  }
+  .ocs-cam {
+    position: absolute; left: 0; top: 0; transform-origin: 0 0;
+    transform: translate3d(calc(var(--tx, 0) * 1px), calc(var(--ty, 0) * 1px), 0) scale(var(--s, 1));
+    will-change: transform;
+  }
+  .ocs-tilt {
+    transform-origin: 50% 100%;
+    transform: rotateX(calc(var(--rx, 0) * 1deg));
+  }
+  .ocs-board {
+    position: relative; background: var(--card); border: 1px solid var(--rule-strong);
+    box-shadow: var(--menu-shadow);
+  }
+  .ocs-col { position: absolute; background: color-mix(in oklab, var(--ink) 2%, transparent); }
+  .ocs-more { position: absolute; opacity: 0; }
+  .ocs-card {
+    position: absolute; left: 0; top: 0;
+    opacity: var(--o, 0);
+    transform:
+      translate3d(calc(var(--x, 0) * 1px), calc(var(--y, 0) * 1px), 0)
+      rotate(calc(var(--lift, 0) * 1.5deg))
+      scale(calc(1 + var(--lift, 0) * 0.03));
+    box-shadow: 0 calc(var(--lift, 0) * 16px) calc(var(--lift, 0) * 28px) -12px rgb(7 15 28 / calc(var(--lift, 0) * 0.16));
+  }
+  .ocs-card .ocs-fit { opacity: var(--fit, 0); }
+  .ocs-card .ocs-cmt { opacity: var(--cmt, 0); }
+  .ocs-board .ocs-draft { opacity: calc(1 - var(--pub, 0)); }
+  .ocs-board .ocs-live-pill { opacity: var(--pub, 0); }
+  .ocs-board .ocs-sort-b { opacity: calc(0.35 + var(--sorted, 0) * 0.65); }
+  .ocs-receipt {
+    position: absolute;
+    box-shadow: var(--menu-shadow);
+    opacity: var(--in, 0);
+    transform: translate3d(calc((1 - var(--in, 0)) * 24px), 0, 0);
+  }
+  .ocs-receipt .ocs-zero-line { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--zero, 0)); }
+
+  /* Signature: the heritage hairline that draws to the exact field */
+  .ocs-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .ocs-lines line { stroke: var(--heritage); stroke-width: 1; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .ocs-lines circle { fill: var(--heritage); }
+  .ocs-lines g { opacity: 0; }
+  .ocs-label {
+    position: absolute; left: 0; top: 0; opacity: 0; white-space: nowrap;
+    font-size: var(--text-sm); font-weight: 600; color: var(--ink);
+    background: var(--ivory); padding: 0.25rem 0.5rem; border: 1px solid var(--rule);
+  }
+  .ocs-toast {
+    position: absolute; left: 50%; bottom: 2.5rem;
+    display: flex; align-items: center; gap: 0.625rem; white-space: nowrap;
+    background: var(--card); border: 1px solid var(--rule); box-shadow: var(--menu-shadow);
+    padding: 0.625rem 0.875rem; font-size: var(--text-sm); color: var(--slate-body);
+    opacity: var(--a, 0);
+    transform: translate3d(-50%, calc((1 - var(--a, 0)) * 10px), 0);
+  }
+}
