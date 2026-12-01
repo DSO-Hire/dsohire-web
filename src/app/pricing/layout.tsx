@@ -26,7 +26,7 @@ export default function PricingLayout({
 function PricingNav() {
   return (
     <nav className="fixed top-0 inset-x-0 z-50 h-[80px] px-6 sm:px-14 flex items-center justify-between backdrop-blur-md bg-ivory/85 border-b border-[var(--rule)]">
-      <Link href="/" className="flex items-center" aria-label="DSO Hire home">
+      <Link href="/" className="flex items-center">
         <BrandLockup height={50} />
       </Link>
       <div className="flex items-center gap-6">
@@ -51,17 +51,17 @@ function PricingFooter() {
   return (
     <footer className="bg-hero text-hero-foreground px-6 sm:px-14 pt-10 pb-8 mt-16">
       <div className="max-w-[1240px] mx-auto flex flex-wrap justify-between items-center gap-4">
-        <div className="text-xs tracking-[0.5px] text-hero-foreground/40">
+        <div className="text-xs tracking-[0.5px] text-hero-foreground/60">
           © {new Date().getFullYear()} DSO Hire LLC
         </div>
-        <div className="flex gap-6 text-xs text-hero-foreground/40">
-          <Link href="/legal/privacy" className="hover:text-hero-foreground/70 transition-colors">
+        <div className="flex gap-6 text-xs text-hero-foreground/60">
+          <Link href="/legal/privacy" className="hover:text-hero-foreground transition-colors">
             Privacy
           </Link>
-          <Link href="/legal/terms" className="hover:text-hero-foreground/70 transition-colors">
+          <Link href="/legal/terms" className="hover:text-hero-foreground transition-colors">
             Terms
           </Link>
-          <Link href={SALES_MAILTO} className="hover:text-hero-foreground/70 transition-colors">
+          <Link href={SALES_MAILTO} className="hover:text-hero-foreground transition-colors">
             {SALES_EMAIL}
           </Link>
         </div>

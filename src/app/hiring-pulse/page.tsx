@@ -80,7 +80,6 @@ function Hero({ pulse }: { pulse: PulseSnapshot }) {
           style={{ background: "var(--heritage-tint)" }}
         >
           <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-heritage opacity-60" />
             <span className="relative inline-flex rounded-full h-2 w-2 bg-heritage" />
           </span>
           <span className="text-2xs font-bold tracking-[1.6px] uppercase text-heritage-deep">
@@ -265,20 +264,6 @@ function WarmingUp() {
 function ClosingCta() {
   return (
     <section className="relative bg-hero text-hero-foreground px-6 sm:px-14 py-20 text-center overflow-hidden">
-      <div
-        aria-hidden
-        className="absolute pointer-events-none"
-        style={{
-          top: "50%",
-          left: "50%",
-          width: "600px",
-          height: "600px",
-          borderRadius: "50%",
-          background:
-            "radial-gradient(circle, rgba(77,122,96,0.12), transparent 65%)",
-          transform: "translate(-50%, -50%)",
-        }}
-      />
       <div className="relative max-w-[720px] mx-auto">
         <h2
           data-reveal

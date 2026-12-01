@@ -168,7 +168,6 @@ function LiveMarketBand({ live }: { live: HomeLiveSnapshot }) {
           <div>
             <Eyebrow data-reveal className="flex items-center gap-2 text-heritage-deep mb-2">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-heritage opacity-60" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-heritage" />
               </span>
               On The Board Right Now
@@ -533,20 +532,6 @@ function FounderLine() {
 function ClosingDoorways() {
   return (
     <section className="bg-hero text-hero-foreground px-6 sm:px-14 py-24 relative overflow-hidden">
-      <div
-        aria-hidden
-        className="absolute pointer-events-none"
-        style={{
-          top: "50%",
-          left: "50%",
-          width: "620px",
-          height: "620px",
-          borderRadius: "50%",
-          background:
-            "radial-gradient(circle, var(--heritage-glow), transparent 65%)",
-          transform: "translate(-50%, -50%)",
-        }}
-      />
       <div className="relative max-w-[820px] mx-auto text-center">
         <h2 data-reveal className="text-3xl sm:text-5xl font-extrabold tracking-[-1.5px] leading-[1.08] text-hero-foreground mb-4">
           Pick your door.

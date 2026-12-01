@@ -31,7 +31,7 @@
   --ink-soft: #2D4262;
 
   /* Heritage — primary brand accent */
-  --heritage: #4D7A60;
+  --heritage: #4A765C; /* was #4D7A60; nudged for AA under ivory text (2026-11-30) */
   --heritage-deep: #2F5D4F;
   --heritage-light: #6B9279;
   /* heritage-bright — the on-navy accent (rail active edge, navy KPI
@@ -48,7 +48,7 @@
   /* Slate — body text on light */
   --slate-body: #4A6278;
   /* 2026-11-19 unslop: was #6E8395 (3.58:1 on ivory, fails AA). Now 4.81:1. */
-  --slate-meta: #5A6E80;
+  --slate-meta: #50637A; /* darkened from #5A6E80 for AA on tinted panels (2026-11-30) */
 
   /* Gold — sparkle / ★ accent */
   --gold: #B8902F;
@@ -61,7 +61,7 @@
   --stage-stone: #5C6B7A;   /* neutral intake */
   --stage-mist: #4A7480;    /* cool evaluation */
   --stage-navy: #3D5266;    /* corporate slate-blue (deck) */
-  --stage-bronze: #8C6D2F;  /* deep gold — offer/money */
+  --stage-bronze: #7F6228;  /* deep gold (AA on ivory) — offer/money */
   --stage-juniper: #2F5D4F; /* heritage-deep green */
   --stage-brick: #9A4B3C;   /* muted terracotta — rejected */
   --stage-plum: #6A4E68;
@@ -156,7 +156,7 @@
   --success: #2F6B4A;
   --success-foreground: #FFFFFF;
   --success-bg: rgba(77, 122, 96, 0.12);
-  --warning: #9A6B17;
+  --warning: #8A5F14; /* was #9A6B17; AA on warning-bg */
   --warning-foreground: #FFFFFF;
   --warning-bg: rgba(184, 144, 47, 0.14);
   --danger: #B42318;

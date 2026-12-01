@@ -295,7 +295,7 @@ function JobsPreview() {
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
-                <span className="inline-flex items-center bg-heritage text-ivory px-1.5 py-0.5 text-2xs font-bold">
+                <span className="inline-flex items-center bg-heritage-deep text-ivory px-1.5 py-0.5 text-2xs font-bold">
                   Apply direct
                 </span>
                 <span className="inline-flex items-center gap-1 border border-[var(--rule-strong)] px-1.5 py-0.5 text-2xs font-bold text-slate-body">

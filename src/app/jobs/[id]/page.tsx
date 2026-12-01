@@ -1034,7 +1034,7 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
                     </li>
                   ))}
                 </ul>
-                <p className="mt-1.5 text-xs text-hero-foreground/55 leading-snug">
+                <p className="mt-1.5 text-xs text-hero-foreground/60 leading-snug">
                   Applicants confirm these as part of applying.
                 </p>
               </Detail>

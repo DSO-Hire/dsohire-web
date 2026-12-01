@@ -255,7 +255,7 @@ export function SiteFooter() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[2fr_1fr_1fr_1fr] gap-10 lg:gap-16 pb-12 border-b border-hero-foreground/10 mb-9">
           <div className="col-span-2 sm:col-span-3 lg:col-span-1">
             <BrandLockup dark height={56} />
-            <p className="text-sm text-hero-foreground/55 leading-[1.7] mt-5 max-w-[280px]">
+            <p className="text-sm text-hero-foreground/60 leading-[1.7] mt-5 max-w-[280px]">
               The hiring platform for multi-location dental groups. One flat
               monthly fee, no placement fees.
             </p>
@@ -289,53 +289,53 @@ export function SiteFooter() {
         </div>
 
         <div className="flex flex-wrap justify-between items-center gap-4">
-          <div className="text-xs tracking-[0.5px] text-hero-foreground/40">
+          <div className="text-xs tracking-[0.5px] text-hero-foreground/60">
             © {new Date().getFullYear()} DSO Hire LLC
           </div>
-          <div className="flex flex-wrap items-center gap-6 text-xs text-hero-foreground/40">
+          <div className="flex flex-wrap items-center gap-6 text-xs text-hero-foreground/60">
             <div className="flex items-center gap-3 text-hero-foreground/60">
               <ThemeToggle className="text-hero-foreground/60" />
               <TextSizeToggle className="text-hero-foreground/60" />
             </div>
             <Link
               href="/legal/privacy"
-              className="hover:text-hero-foreground/70 transition-colors"
+              className="hover:text-hero-foreground transition-colors"
             >
               Privacy
             </Link>
             <Link
               href="/legal/terms"
-              className="hover:text-hero-foreground/70 transition-colors"
+              className="hover:text-hero-foreground transition-colors"
             >
               Terms
             </Link>
             <Link
               href="/legal"
-              className="hover:text-hero-foreground/70 transition-colors"
+              className="hover:text-hero-foreground transition-colors"
             >
               All policies
             </Link>
             <Link
               href="/changelog"
-              className="hover:text-hero-foreground/70 transition-colors"
+              className="hover:text-hero-foreground transition-colors"
             >
               Changelog
             </Link>
             <Link
               href="/employer/sign-in"
-              className="hover:text-hero-foreground/70 transition-colors"
+              className="hover:text-hero-foreground transition-colors"
             >
               Employer sign in
             </Link>
             <Link
               href="/candidate/sign-in"
-              className="hover:text-hero-foreground/70 transition-colors"
+              className="hover:text-hero-foreground transition-colors"
             >
               Candidate sign in
             </Link>
             <Link
               href={SUPPORT_MAILTO}
-              className="hover:text-hero-foreground/70 transition-colors"
+              className="hover:text-hero-foreground transition-colors"
             >
               {SUPPORT_EMAIL}
             </Link>

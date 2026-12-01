@@ -28,11 +28,6 @@ const TILES = [
 export function DemoBand({ headline }: { headline?: React.ReactNode }) {
   return (
     <section className="relative overflow-hidden bg-hero text-hero-foreground px-6 sm:px-14 py-24 sm:py-28 grain">
-      <div
-        aria-hidden
-        className="absolute -right-[12%] top-1/2 -translate-y-1/2 w-[640px] h-[640px] pointer-events-none"
-        style={{ background: "radial-gradient(circle, var(--heritage-glow), transparent 62%)" }}
-      />
       <div className="relative max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-14 lg:gap-20 items-center">
         <div>
           <Eyebrow data-kick className="text-heritage-bright mb-3.5">
@@ -69,7 +64,7 @@ export function DemoBand({ headline }: { headline?: React.ReactNode }) {
                 <ArrowUpRight className="size-4" />
               </a>
             </Button>
-            <span className="text-xs text-hero-foreground/50">
+            <span className="text-xs text-hero-foreground/60">
               Opens in a new tab · about 2 minutes to look around
             </span>
           </div>
@@ -82,7 +77,7 @@ export function DemoBand({ headline }: { headline?: React.ReactNode }) {
               <span className="size-2 bg-ivory/25" />
               <span className="size-2 bg-ivory/25" />
               <span className="size-2 bg-ivory/25" />
-              <span className="ml-3 text-2xs tracking-[0.6px] text-hero-foreground/45 truncate">
+              <span className="ml-3 text-2xs tracking-[0.6px] text-hero-foreground/60 truncate">
                 demo.dsohire.com/employer/dashboard
               </span>
               <span className="ml-auto inline-flex items-center gap-1.5 text-2xs font-bold uppercase tracking-[1.2px] text-heritage-bright">
@@ -90,7 +85,7 @@ export function DemoBand({ headline }: { headline?: React.ReactNode }) {
               </span>
             </div>
             <div className="p-5 sm:p-7">
-              <div className="text-2xs font-bold uppercase tracking-[1.5px] text-hero-foreground/45 mb-2">
+              <div className="text-2xs font-bold uppercase tracking-[1.5px] text-hero-foreground/60 mb-2">
                 Sample group · all locations
               </div>
               <div className="text-lg sm:text-xl font-extrabold tracking-[-0.02em] mb-5">
@@ -99,13 +94,13 @@ export function DemoBand({ headline }: { headline?: React.ReactNode }) {
               <div className="grid grid-cols-3 gap-px bg-ivory/10 border border-ivory/10 mb-5">
                 {TILES.map((t) => (
                   <div key={t.k} className="bg-hero p-3.5 sm:p-4">
-                    <div className="text-2xs font-bold uppercase tracking-[1.1px] text-hero-foreground/45 mb-2 truncate">
+                    <div className="text-2xs font-bold uppercase tracking-[1.1px] text-hero-foreground/60 mb-2 truncate">
                       {t.k}
                     </div>
                     <div className="text-2xl sm:text-3xl font-extrabold tracking-[-0.03em] tabular">
                       {t.v}
                     </div>
-                    <div className="text-2xs text-hero-foreground/45 mt-1 leading-snug hidden sm:block">
+                    <div className="text-2xs text-hero-foreground/60 mt-1 leading-snug hidden sm:block">
                       {t.note}
                     </div>
                   </div>
@@ -125,7 +120,7 @@ export function DemoBand({ headline }: { headline?: React.ReactNode }) {
                     <span className="size-7 shrink-0 bg-heritage/60" />
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-bold truncate">{r.n}</div>
-                      <div className="text-2xs text-hero-foreground/45">New application · {r.loc}</div>
+                      <div className="text-2xs text-hero-foreground/60">New application · {r.loc}</div>
                     </div>
                     <span className="text-2xs font-bold px-2 py-1 bg-ivory text-ink whitespace-nowrap">
                       ✦ {r.fit}

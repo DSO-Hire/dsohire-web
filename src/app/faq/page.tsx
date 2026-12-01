@@ -424,7 +424,7 @@ export default function FaqPage() {
               <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
             </Link>
           </div>
-          <p className="text-sm text-hero-foreground/50 mt-8">
+          <p className="text-sm text-hero-foreground/60 mt-8">
             Prefer email? Reach us at{" "}
             <a
               href="mailto:support@dsohire.com"

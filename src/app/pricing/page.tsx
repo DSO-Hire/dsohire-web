@@ -444,7 +444,7 @@ function TierCard({
       </div>
       <div
         className={`text-xs tracking-[0.4px] mb-7 min-h-[32px] leading-[1.45] tabular ${
-          isFeatured ? "text-hero-foreground/55" : "text-slate-meta"
+          isFeatured ? "text-hero-foreground/60" : "text-slate-meta"
         }`}
       >
         {isAnnual

@@ -124,7 +124,6 @@ function Hero({ lastShipped }: { lastShipped: string }) {
             className="inline-flex items-center gap-2.5 border border-heritage/30 px-4 py-2.5"
           >
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-heritage opacity-60" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-heritage" />
             </span>
             <span className="text-2xs font-bold tracking-[1.6px] uppercase text-heritage-deep">

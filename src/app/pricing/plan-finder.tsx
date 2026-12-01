@@ -107,7 +107,7 @@ export function PlanFinder({ seatPacks = false }: { seatPacks?: boolean }) {
               <button
                 type="button"
                 onClick={() => setStep(step - 1)}
-                className="mt-4 text-2xs font-semibold text-hero-foreground/45 hover:text-hero-foreground"
+                className="mt-4 text-2xs font-semibold text-hero-foreground/60 hover:text-hero-foreground"
               >
                 ← Back
               </button>
@@ -134,7 +134,7 @@ export function PlanFinder({ seatPacks = false }: { seatPacks?: boolean }) {
               <button
                 type="button"
                 onClick={reset}
-                className="mt-3.5 text-2xs font-semibold text-hero-foreground/45 hover:text-hero-foreground"
+                className="mt-3.5 text-2xs font-semibold text-hero-foreground/60 hover:text-hero-foreground"
               >
                 Start over
               </button>
