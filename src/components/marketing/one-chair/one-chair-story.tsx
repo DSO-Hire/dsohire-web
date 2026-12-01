@@ -54,7 +54,7 @@ import {
 import { BoardHeader, CardFace, Receipt } from "./board-parts";
 
 /** Runs before first paint: opt into the pinned layout only when motion is allowed. */
-export const OCS_BOOT = `try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('ocs-live')}catch(e){}`;
+export { SCENE_BOOT as OCS_BOOT } from "@/components/marketing/scroll/scroll-loop";
 
 const FWD = 1 / 1.6; // chapters per second, forward
 const BACK = 1 / 0.45; // chapters per second, rewinding

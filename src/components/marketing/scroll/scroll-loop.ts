@@ -102,3 +102,10 @@ export function pace(cur: number, target: number, dt: number, fwd: number, back:
   const max = (d > 0 ? fwd : back) * dt;
   return cur + Math.max(-max, Math.min(max, d));
 }
+
+/**
+ * Inline boot script for pinned scroll scenes: runs before first paint and
+ * opts the page into the pinned layout (html.ocs-live) only when motion is
+ * allowed, so there is no layout swap after hydration.
+ */
+export const SCENE_BOOT = `try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('ocs-live')}catch(e){}`;
