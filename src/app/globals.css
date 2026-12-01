@@ -2361,3 +2361,43 @@ html {
     transform: translate3d(-50%, calc((1 - var(--a, 0)) * 10px), 0);
   }
 }
+
+/* ═══════════════════════════════════════════════════════
+   PracticeFit story — /practicefit (2026-12-01)
+   Component: src/components/marketing/fit-story/fit-story.tsx
+   Reuses the .ocs stacked/pinned scaffolding; pinned layout is a caption
+   band above a full-width stage instead of the board story's split.
+═══════════════════════════════════════════════════════ */
+@media (min-width: 1024px) {
+  html.ocs-live .pfs .ocs-sticky { grid-template-columns: none; grid-template-rows: auto minmax(0, 1fr); }
+  html.ocs-live .pfs .ocs-captions {
+    padding: 6.25rem 3.5rem 0; max-width: calc(1240px + 7rem); width: 100%; margin: 0 auto;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem;
+  }
+  html.ocs-live .pfs .ocs-chapters { height: 9.5rem; flex: none; }
+  html.ocs-live .pfs .ocs-chapter { align-items: flex-start; }
+  html.ocs-live .pfs .ocs-chapter-title { font-size: clamp(2.25rem, 3vw, 3rem); }
+  html.ocs-live .pfs .pfs-frame { background: transparent; border-left: 0; perspective: none; }
+  .pfs-sheet { position: absolute; box-shadow: var(--menu-shadow); }
+  .pfs-svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  .pfs-thread { stroke: var(--heritage); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .pfs-thread-skip { opacity: 0.6; }
+  .pfs-track { stroke: var(--rule-strong); }
+  .pfs-track-skip { stroke: var(--slate-meta); stroke-opacity: 0.45; }
+  .pfs-fill { stroke: var(--ink); }
+  .pfs-bar { opacity: 0; }
+  .pfs-barlabel {
+    position: absolute; transform: translate(-50%, -100%); white-space: nowrap; opacity: 0;
+    font-size: var(--text-2xs, 0.7rem); font-weight: 600; color: var(--ink);
+  }
+  .pfs-center { position: absolute; opacity: 0; }
+  .pfs-why {
+    position: absolute; text-align: center; font-size: var(--text-base, 1rem); color: var(--slate-body);
+    line-height: 1.5; min-height: 3rem;
+  }
+}
+@media (min-width: 1024px) {
+  html.ocs-live .pfs .ocs-footnote { margin-top: 0; }
+  .pfs-ringlines line { stroke: var(--heritage); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .pfs-ringlabel { position: absolute; white-space: nowrap; opacity: 0; font-size: var(--text-xs); font-weight: 600; color: var(--ink); }
+}

@@ -14,6 +14,8 @@
 
 import Link from "next/link";
 import { ArrowRight, Building2, Stethoscope } from "lucide-react";
+import { FitStory } from "@/components/marketing/fit-story/fit-story";
+import { SCENE_BOOT } from "@/components/marketing/scroll/scroll-loop";
 import { Eyebrow } from "@/components/brand/eyebrow";
 import { Tag } from "@/components/brand/tag";
 import { SiteShell } from "@/components/marketing/site-shell";
@@ -45,7 +47,8 @@ export default async function PracticeFitPage() {
   return (
     <SiteShell>
       <Hero ctaHref={assessmentHref} />
-      <TwoSides />
+      <script dangerouslySetInnerHTML={{ __html: SCENE_BOOT }} />
+      <FitStory />
       <WhatItScores />
       <DsoFitBand />
       <HonestyBand />
@@ -159,66 +162,6 @@ function Hero({ ctaHref }: { ctaHref: string }) {
               your 4-day week lines up · mentorship-forward team · 12-minute
               commute from your preferred area.
             </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ───────── Two sides, one score ───────── */
-
-function TwoSides() {
-  return (
-    <section className="bg-cream border-y border-[var(--rule)] px-6 sm:px-14 py-24">
-      <div className="max-w-[1240px] mx-auto">
-        <Eyebrow data-reveal className="text-heritage-deep mb-3.5">
-          Two Sides, One Score
-        </Eyebrow>
-        <h2
-          data-reveal
-          style={{ "--mk-delay": "70ms" } as React.CSSProperties}
-          className="text-3xl sm:text-5xl font-extrabold tracking-[-1.6px] leading-[1.1] text-ink max-w-[760px] mb-12"
-        >
-          Candidates get honest expectations. Practices get ranked pipelines.
-        </h2>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-px bg-[var(--rule)] border border-[var(--rule)]">
-          <div data-reveal className="bg-card p-9">
-            <Eyebrow className="mb-4">
-              If you&apos;re a dental professional
-            </Eyebrow>
-            <p className="text-sm text-slate-body leading-[1.7] mb-4">
-              Take the assessment once: your pace, your schedule, how you
-              like to be mentored, what matters most to you. Every opening on
-              the board gets a score against it, with a plain-English
-              &ldquo;why this match&rdquo; so you know what a practice is
-              actually like before you apply.
-            </p>
-            <p className="text-sm text-slate-body leading-[1.7]">
-              It&apos;s free, it&apos;s private, and your current office never
-              sees you browsing.
-            </p>
-          </div>
-          <div
-            data-reveal
-            style={{ "--mk-delay": "90ms" } as React.CSSProperties}
-            className="bg-card p-9"
-          >
-            <Eyebrow className="mb-4">
-              If you&apos;re hiring for a dental group
-            </Eyebrow>
-            <p className="text-sm text-slate-body leading-[1.7] mb-4">
-              Every applicant lands in your pipeline already scored against
-              the role: schedule overlap, PMS fluency, clinical mix, commute,
-              licensure. Smart Picks surface the strongest fits per job, and
-              your dashboard rolls up today&apos;s top fits across every
-              opening you have open.
-            </p>
-            <p className="text-sm text-slate-body leading-[1.7]">
-              Your team starts with the best-fit candidates instead of a
-              chronological stack of resumes.
-            </p>
           </div>
         </div>
       </div>

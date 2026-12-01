@@ -9,13 +9,13 @@ import { STAGE_HEAT_CLASSES, stageHeatLevel } from "@/lib/applications/stages";
 import { cn } from "@/lib/utils";
 import type { StoryCard } from "./data";
 
-/** Bucket tints, matching the employer board's PracticeFit chip. */
+/** PracticeFit's navy ramp, same classes as PRACTICEFIT_BUCKET_STYLES. */
 const FIT_TONE: Record<string, string> = {
-  excellent: "bg-heritage/10 text-heritage-deep border-heritage/40 border-l-heritage",
-  strong: "bg-heritage/[0.06] text-heritage-deep border-heritage/25 border-l-heritage/70",
-  solid: "bg-ink/[0.04] text-slate-body border-[var(--rule-strong)] border-l-slate-meta",
-  light: "bg-ink/[0.03] text-slate-meta border-[var(--rule)] border-l-[var(--rule-strong)]",
-  low: "bg-ink/[0.03] text-slate-meta border-[var(--rule)] border-l-[var(--rule-strong)]",
+  excellent: "bg-ink text-ivory border-ink",
+  strong: "bg-ink/15 text-ink border-ink/40",
+  solid: "bg-ink/5 text-ink/80 border-ink/20",
+  light: "bg-ink/10 text-ink/70 border-ink/20",
+  low: "bg-ink/5 text-ink/50 border-ink/15",
 };
 
 export function CardFace({
