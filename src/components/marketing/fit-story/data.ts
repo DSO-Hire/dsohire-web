@@ -77,16 +77,19 @@ const SEG_GAP = 4;
 export const T = {
   candType: { from: 0.1, step: 0.06, len: 0.12 },
   pracType: { from: 1.1, step: 0.06, len: 0.12 },
-  thread: { from: 2.06, step: 0.055, len: 0.14 },
-  fill: { from: 2.14, step: 0.055, len: 0.16 },
+  // Chapter 2: the camera scans down the ledger as each pair connects.
+  thread: { from: 2.08, step: 0.058, len: 0.12 },
+  fill: { from: 2.13, step: 0.058, len: 0.14 },
   drop: { from: 3.38, to: 3.76 },
-  sheetsOut: { from: 4.0, to: 4.22 },
-  gather: { from: 4.04, to: 4.38 },
-  curl: { from: 4.38, to: 4.74 },
-  count: { from: 4.58, to: 4.86 },
-  chip: { from: 4.8, to: 4.86 },
-  why: { from: 4.84, to: 4.98 },
-  ringLabels: { from: 4.76, step: 0.03, len: 0.08 },
+  sheetsOut: { from: 4.0, to: 4.2 },
+  // Bars peel off one at a time, heaviest first, and slot into the strip.
+  gather: { from: 4.03, step: 0.024, len: 0.15 },
+  curl: { from: 4.4, to: 4.64 },
+  // Then the fill sweeps the ring and the score adds up with it.
+  sweep: { from: 4.64, to: 4.88 },
+  chip: { from: 4.87, to: 4.92 },
+  why: { from: 4.88, to: 4.99 },
+  ringLabels: { from: 4.7, step: 0.03, len: 0.08 },
 } as const;
 
 export interface CamKey {
@@ -101,14 +104,29 @@ export const CAMERA: CamKey[] = [
   { at: 0.9, fx: SHEET_W / 2 + 10, fy: MID_Y + 10, zoom: 1.3 },
   { at: 1.18, fx: WORLD_W - SHEET_W / 2 - 10, fy: MID_Y - 40, zoom: 1.22 },
   { at: 1.9, fx: WORLD_W - SHEET_W / 2 - 10, fy: MID_Y + 10, zoom: 1.3 },
-  { at: 2.12, fx: CX, fy: MID_Y, zoom: 1.04 },
-  { at: 3.08, fx: CX, fy: MID_Y, zoom: 1.1 },
-  { at: 3.3, fx: CX, fy: rowCY(SKIPPED) - 40, zoom: 1.55 },
-  { at: 3.82, fx: CX, fy: rowCY(SKIPPED) - 40, zoom: 1.55 },
+  // Push in at the top of the ledger, then step down with the active pair:
+  // one key per row, timed to that row's hairline.
+  ...ROWS.slice(0, ROWS.length - 1).map((_, i) => ({
+    at: 2.12 + i * 0.058,
+    fx: CX,
+    fy: rowCY(Math.max(i, 2)) + 24,
+    zoom: 1.65,
+  })),
+  { at: 2.92, fx: CX, fy: MID_Y, zoom: 1.06 },
+  { at: 3.08, fx: CX, fy: MID_Y, zoom: 1.08 },
+  { at: 3.3, fx: CX, fy: rowCY(SKIPPED) - 30, zoom: 1.6 },
+  { at: 3.82, fx: CX, fy: rowCY(SKIPPED) - 30, zoom: 1.6 },
   { at: 4.06, fx: CX, fy: MID_Y, zoom: 1 },
-  { at: 4.7, fx: CX, fy: RING_CY + 40, zoom: 1.2 },
-  { at: 5, fx: CX, fy: RING_CY + 40, zoom: 1.28 },
+  { at: 4.66, fx: CX, fy: RING_CY + 30, zoom: 1.24 },
+  { at: 5, fx: CX, fy: RING_CY + 30, zoom: 1.34 },
 ];
+
+/** Strip start (s0) and length of bar i once laid end to end (scored weights). */
+export function stripSpan(i: number) {
+  let s0 = -STRIP_L / 2;
+  for (let j = 0; j < i; j++) s0 += ROWS[j].raw === null ? 0 : (ROWS[j].weight / W_SCORED) * STRIP_L;
+  return { s0, len: ROWS[i].raw === null ? 0 : (ROWS[i].weight / W_SCORED) * STRIP_L };
+}
 
 /**
  * One bar's polyline for a given state.
@@ -152,11 +170,11 @@ export function barPoints(i: number, wTot: number, gather: number, curl: number,
 export const CHAPTER_COPY = [
   {
     title: "It starts with her answers.",
-    body: "Renata takes the PracticeFit assessment once: how far she’ll drive, her pay floor, the software she knows, how she likes to work. Every opening on the board is scored against it.",
+    body: "A hygienist takes the PracticeFit assessment once: how far she’ll drive, her pay floor, the software she knows, how she likes to work. Every opening on the board is scored against it.",
   },
   {
     title: "Then the practice answers too.",
-    body: "Bridgeway fills in the same ground from its side: where the chair is, what it pays, how the office runs day to day.",
+    body: "The practice fills in the same ground from its side: where the chair is, what it pays, how the office runs day to day.",
   },
   {
     title: "Every answer meets its match.",
@@ -164,11 +182,11 @@ export const CHAPTER_COPY = [
   },
   {
     title: "A skipped question counts against no one.",
-    body: "Bridgeway left patient population blank, so it drops out of the math entirely. The score is built only from what both sides answered.",
+    body: "The practice left patient population blank, so it drops out of the math entirely. The score is built only from what both sides answered.",
   },
   {
     title: "One score, built from both sides.",
-    body: "Renata sees the same 91 on the job post that Bridgeway sees on her application, with the reasons spelled out.",
+    body: "Each factor adds its share. She sees the same 91 on the job post that the practice sees on her application, with the reasons spelled out.",
   },
 ] as const;
 

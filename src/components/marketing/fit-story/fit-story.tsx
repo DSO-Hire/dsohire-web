@@ -3,7 +3,7 @@
 /**
  * FitStory: the /practicefit scroll story ("Two sets of answers, one ring").
  *
- * The object is the match itself: Renata's assessment sheet on the left,
+ * The object is the match itself: the candidate's assessment sheet on the left,
  * the practice's profile on the right, one row per factor so every answer
  * pair sits on the same line.
  *   1. Her answers type out (camera close on her sheet).
@@ -23,7 +23,6 @@
  */
 
 import { useEffect, useRef } from "react";
-import { Eyebrow } from "@/components/brand/eyebrow";
 import { PracticeFitMark } from "@/components/practice-fit/brand/practice-fit-mark";
 import { PracticeFitWordmark } from "@/components/practice-fit/brand/practice-fit-wordmark";
 import { subscribeScene, range, settle, pace, clamp01 } from "@/components/marketing/scroll/scroll-loop";
@@ -50,9 +49,11 @@ import {
   W_ALL,
   W_SCORED,
   RING_LABELED,
+  STRIP_L,
   barPoints,
   ringLabel,
   rowCY,
+  stripSpan,
 } from "./data";
 
 const FWD = 1 / 1.6;
@@ -68,12 +69,12 @@ function Sheet({ side, typed = true }: { side: "cand" | "prac"; typed?: boolean 
         {cand ? (
           <>
             <PracticeFitWordmark className="h-4 w-auto self-start" />
-            <div className="mt-1.5 text-xs text-slate-meta">Assessment · Renata Alves, hygienist</div>
+            <div className="mt-1.5 text-xs text-slate-meta">Assessment · Dental hygienist</div>
           </>
         ) : (
           <>
             <div className="text-sm font-bold text-ink">Practice profile</div>
-            <div className="mt-0.5 text-xs text-slate-meta">Bridgeway Dental Partners · Cherry Creek</div>
+            <div className="mt-0.5 text-xs text-slate-meta">Multi-location group · Cherry Creek office</div>
           </>
         )}
       </div>
@@ -83,7 +84,8 @@ function Sheet({ side, typed = true }: { side: "cand" | "prac"; typed?: boolean 
           return (
             <li
               key={r.key}
-              className={cn("px-5 flex flex-col justify-center border-b border-[var(--rule)] last:border-b-0", cand ? "items-start" : "items-start")}
+              data-row={i}
+              className="pfs-row px-5 flex flex-col justify-center items-start border-b border-[var(--rule)] last:border-b-0"
               style={{ height: ROW_H }}
             >
               <span className="text-2xs text-slate-meta leading-tight">{cand ? r.candQ : r.pracQ}</span>
@@ -228,9 +230,9 @@ export function FitStory() {
         <div className="ocs-sticky">
           <div className="ocs-captions">
             <div className="ocs-head">
-              <Eyebrow as="h2" id="pfs-title" className="text-heritage-deep">
-                How one score gets made
-              </Eyebrow>
+              <h2 id="pfs-title" className="sr-only">
+                How PracticeFit scores a match
+              </h2>
               <div className="ocs-steps" aria-hidden>
                 {CHAPTER_COPY.map((_, i) => (
                   <span key={i} className="ocs-step">
@@ -308,6 +310,16 @@ export function FitStory() {
                   {r.dim} <span className="text-slate-meta">· {r.raw === null ? "skipped" : r.weight}</span>
                 </span>
               ))}
+              {ROWS.map((r, i) =>
+                r.raw === null ? null : (
+                  <span key={r.key} data-agree={i} className="pfs-agree" style={{ left: CX + 102, top: rowCY(i) }}>
+                    0
+                  </span>
+                ),
+              )}
+              <p data-readout className="pfs-readout" style={{ left: CX - 240, top: SHEET_H - 26, width: 480 }}>
+                Scored on 11 of 11 factors · total weight 76
+              </p>
               <div className="pfs-center" style={{ left: CX - RING_R, top: RING_CY - RING_R, width: RING_R * 2, height: RING_R * 2 }}>
                 <ScoreCenter live className="h-full" />
               </div>
@@ -356,7 +368,13 @@ function createScene(root: HTMLElement) {
     track: q<SVGPathElement>(`[data-bar="${i}"] [data-track]`),
     fill: frameEl.querySelector<SVGPathElement>(`[data-bar="${i}"] [data-fill]`),
     label: q<HTMLElement>(`[data-barlabel="${i}"]`),
+    agree: frameEl.querySelector<HTMLElement>(`[data-agree="${i}"]`),
+    shown: -1,
   }));
+  // Sheet rows on both sides, by row index, for the active-pair highlight.
+  const rowEls = ROWS.map((_, i) => Array.from(frameEl.querySelectorAll<HTMLElement>(`.pfs-sheet [data-row="${i}"]`)));
+  const readout = q<HTMLElement>("[data-readout]");
+  let lastReadout = "";
   const typers = Array.from(frameEl.querySelectorAll<HTMLElement>("[data-type]")).map((el) => {
     const [side, idx] = (el.dataset.type ?? "").split("-");
     const i = Number(idx);
@@ -413,29 +431,73 @@ function createScene(root: HTMLElement) {
 
     const drop = settle(range(p, T.drop.from, T.drop.to));
     const wTot = W_SCORED + (W_ALL - W_SCORED) * (1 - drop);
-    const g = settle(range(p, T.gather.from, T.gather.to));
     const c = settle(range(p, T.curl.from, T.curl.to));
+    // The sweep runs along the strip (now the ring) from one end to the other.
+    const sweepPos = -STRIP_L / 2 + STRIP_L * settle(range(p, T.sweep.from, T.sweep.to));
+    const sweeping = p >= T.sweep.from;
+    let sum = 0;
 
     ROWS.forEach((r, i) => {
-      const th = range(p, T.thread.from + i * T.thread.step, T.thread.from + i * T.thread.step + T.thread.len);
+      const tFrom = T.thread.from + i * T.thread.step;
+      const th = range(p, tFrom, tFrom + T.thread.len);
       threads[i].style.strokeDashoffset = (1 - settle(th)).toFixed(3);
       const f = settle(range(p, T.fill.from + i * T.fill.step, T.fill.from + i * T.fill.step + T.fill.len));
+      const gFrom = T.gather.from + i * T.gather.step;
+      const g = settle(range(p, gFrom, gFrom + T.gather.len));
       const b = bars[i];
       const skipped = r.raw === null;
       const scale = skipped ? 1 - drop : 1;
       const appear = clamp01(f * 3);
-      b.g.style.opacity = (appear * (skipped ? 1 - drop : 1)).toFixed(3);
+      b.g.style.opacity = (appear * scale).toFixed(3);
+
+      // Fill: grows on its row, empties as the bar peels away, then the
+      // ring sweep refills it in order.
+      let frac = 0;
+      if (r.raw !== null) {
+        if (sweeping) {
+          const sp = stripSpan(i);
+          const seg = clamp01((sweepPos - sp.s0) / Math.max(1, sp.len));
+          frac = (r.raw / 100) * seg;
+          sum += r.weight * r.raw * seg;
+        } else {
+          frac = (r.raw / 100) * f * (1 - g);
+        }
+      }
       if (appear > 0 && scale > 0.001) {
         b.track.setAttribute("d", barPoints(i, wTot, g, c, 0, 1, scale));
-        if (b.fill && r.raw !== null) b.fill.setAttribute("d", barPoints(i, wTot, g, c, 0, Math.max(0.0001, (r.raw / 100) * f), scale));
+        if (b.fill) b.fill.setAttribute("d", barPoints(i, wTot, g, c, 0, Math.max(0.0001, frac), scale));
       }
-      b.label.style.opacity = (appear * (1 - clamp01(g * 2.5)) * (skipped ? 1 - drop : 1)).toFixed(3);
+      const onRow = 1 - clamp01(g * 2.5);
+      b.label.style.opacity = (appear * onRow * scale).toFixed(3);
+      if (b.agree && r.raw !== null) {
+        b.agree.style.opacity = (appear * onRow).toFixed(3);
+        const n = Math.round(r.raw * f);
+        if (n !== b.shown) {
+          b.agree.textContent = `${n}%`;
+          b.shown = n;
+        }
+      }
+
+      // Active pair: both sheet rows tint while their hairline draws; the
+      // skipped row lights up again for its chapter.
+      let hl = range(p, tFrom - 0.02, tFrom + 0.05) * (1 - range(p, tFrom + 0.16, tFrom + 0.26));
+      if (skipped) hl = Math.max(hl, range(p, 3.22, 3.32) * (1 - range(p, 3.8, 3.92)));
+      for (const el of rowEls[i]) el.style.setProperty("--hl", hl.toFixed(3));
     });
 
-    // Score, chip, reason
-    const cnt = settle(range(p, T.count.from, T.count.to));
-    center.style.opacity = range(p, T.count.from, T.count.from + 0.05).toFixed(3);
-    const sc = Math.round(SCORE * cnt);
+    // Denominator readout: the skipped factor leaves the total weight.
+    readout.style.opacity = (range(p, 2.02, 2.1) * (1 - range(p, T.sheetsOut.from, T.sheetsOut.to))).toFixed(3);
+    const ro = drop > 0.5
+      ? `Scored on 10 of 11 factors · total weight ${W_SCORED}`
+      : `Scored on 11 of 11 factors · total weight ${W_ALL}`;
+    if (ro !== lastReadout) {
+      readout.textContent = ro;
+      lastReadout = ro;
+    }
+
+    // Score climbs with the sweep, segment by segment, to the weighted total.
+    center.style.opacity = range(p, T.curl.to - 0.06, T.curl.to).toFixed(3);
+    const sc = Math.round(sum / W_SCORED);
     if (sc !== lastScore) {
       scoreEl.textContent = String(sc);
       lastScore = sc;
