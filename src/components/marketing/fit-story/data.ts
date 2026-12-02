@@ -200,3 +200,32 @@ export function ringLabel(i: number) {
   const at = (r: number) => ({ x: CX + r * Math.sin(th), y: RING_CY - r * Math.cos(th) });
   return { a: at(RING_R + BAR_W / 2 + 4), b: at(RING_R + 44), right: Math.sin(th) >= 0 };
 }
+
+/** Phone camera (below 1024px): `vw` = world px across the frame. */
+export interface PhoneKey {
+  at: number;
+  fx: number;
+  fy: number;
+  vw: number;
+}
+export const CAMERA_PHONE: PhoneKey[] = [
+  { at: 0, fx: SHEET_W / 2, fy: 230, vw: 390 },
+  { at: 0.9, fx: SHEET_W / 2, fy: 400, vw: 390 },
+  { at: 1.18, fx: WORLD_W - SHEET_W / 2, fy: 230, vw: 390 },
+  { at: 1.9, fx: WORLD_W - SHEET_W / 2, fy: 400, vw: 390 },
+  // The scan: frame just the middle column (labels, bars, agreement %).
+  ...ROWS.slice(0, ROWS.length - 1).map((_, i) => ({
+    at: 2.12 + i * 0.058,
+    fx: CX + 30,
+    fy: rowCY(Math.max(i, 1)) + 20,
+    vw: 330,
+  })),
+  { at: 2.92, fx: CX + 30, fy: MID_Y, vw: 360 },
+  { at: 3.08, fx: CX + 30, fy: MID_Y, vw: 360 },
+  { at: 3.3, fx: CX + 30, fy: rowCY(SKIPPED) - 40, vw: 330 },
+  { at: 3.82, fx: CX + 30, fy: rowCY(SKIPPED) - 40, vw: 330 },
+  { at: 4.06, fx: CX, fy: STRIP_Y + 40, vw: 1000 },
+  { at: 4.4, fx: CX, fy: STRIP_Y + 60, vw: 1000 },
+  { at: 4.66, fx: CX, fy: RING_CY + 40, vw: 420 },
+  { at: 5, fx: CX, fy: RING_CY + 40, vw: 400 },
+];

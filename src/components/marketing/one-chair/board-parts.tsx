@@ -60,7 +60,7 @@ export function CardFace({
         <span
           data-f="fit"
           className={cn(
-            "ocs-fit inline-flex items-center gap-1 h-5 border border-l-2 px-1.5 text-2xs font-semibold whitespace-nowrap",
+            "ocs-fit inline-flex items-center gap-0.5 h-5 border border-l-2 px-1 text-2xs font-semibold whitespace-nowrap shrink-0",
             FIT_TONE[c.bucket],
           )}
           style={scene || showFit ? undefined : { opacity: 0 }}
