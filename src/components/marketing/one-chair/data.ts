@@ -250,3 +250,32 @@ export const CHAPTER_COPY = [
     body: "An agency charging 20 to 30% would bill about $19,600 to $29,400 for this hire, at the BLS median hygienist salary of $98,100. Here it’s covered by your monthly plan.",
   },
 ] as const;
+
+/**
+ * Phone camera (below 1024px). `vw` = how many board px fit across the
+ * frame, so the phone frames one column at a time at a readable size
+ * instead of shrinking the whole board.
+ */
+export interface PhoneKey {
+  at: number;
+  fx: number;
+  fy: number;
+  vw: number;
+}
+const colCX = (c: number) => slotX(c) + BOARD.colW / 2;
+const COL_FY = SLOT_TOP + 150;
+export const CAMERA_PHONE: PhoneKey[] = [
+  { at: 0, fx: CX, fy: CY, vw: 1060 },
+  { at: 0.62, fx: CX, fy: CY, vw: 1060 },
+  { at: 0.86, fx: 300, fy: 120, vw: 560 },
+  { at: 1.05, fx: colCX(0), fy: COL_FY, vw: 300 },
+  { at: 2.4, fx: colCX(0), fy: COL_FY, vw: 300 },
+  { at: 2.9, fx: heroCardCenter.x, fy: heroCardCenter.y + 40, vw: 230 },
+  { at: 3.12, fx: heroCardCenter.x, fy: heroCardCenter.y + 40, vw: 230 },
+  { at: 3.4, fx: colCX(1), fy: COL_FY, vw: 300 },
+  { at: 3.98, fx: colCX(2), fy: COL_FY, vw: 300 },
+  { at: 4.3, fx: colCX(3), fy: COL_FY, vw: 300 },
+  { at: 4.56, fx: colCX(4), fy: COL_FY, vw: 300 },
+  { at: 4.82, fx: receiptCenter.x, fy: receiptCenter.y, vw: 430 },
+  { at: 5, fx: receiptCenter.x, fy: receiptCenter.y, vw: 430 },
+];

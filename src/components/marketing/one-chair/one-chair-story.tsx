@@ -33,6 +33,7 @@ import {
   BOARD_W,
   CALLOUTS,
   CAMERA,
+  CAMERA_PHONE,
   CARDS,
   CHAPTERS,
   CHAPTER_COPY,
@@ -67,24 +68,10 @@ export function OneChairStory() {
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const mq = window.matchMedia("(min-width: 1024px)");
-    let unsub: (() => void) | null = null;
-
-    const start = () => {
-      if (unsub || !mq.matches || !document.documentElement.classList.contains("ocs-live")) return;
-      unsub = subscribeScene(createScene(root));
-    };
-    const stop = () => {
-      unsub?.();
-      unsub = null;
-    };
-    const onChange = () => (mq.matches ? start() : stop());
-    start();
-    mq.addEventListener("change", onChange);
-    return () => {
-      mq.removeEventListener("change", onChange);
-      stop();
-    };
+    // Pinned at every width (phones get their own layout and camera);
+    // reduced motion never sets ocs-live, so it keeps the stacked snapshots.
+    if (!document.documentElement.classList.contains("ocs-live")) return;
+    return subscribeScene(createScene(root));
   }, []);
 
   return (
@@ -336,6 +323,20 @@ function cardPos(c: StoryCard, P: number): { x: number; y: number; o: number; li
   return { x, y, o, lift, col: o > 0.5 ? col : -1 };
 }
 
+function camPhoneAt(P: number) {
+  let a = CAMERA_PHONE[0];
+  let b = CAMERA_PHONE[CAMERA_PHONE.length - 1];
+  for (let i = 0; i < CAMERA_PHONE.length - 1; i++) {
+    if (P >= CAMERA_PHONE[i].at && P <= CAMERA_PHONE[i + 1].at) {
+      a = CAMERA_PHONE[i];
+      b = CAMERA_PHONE[i + 1];
+      break;
+    }
+  }
+  const t = a === b ? 1 : settle(range(P, a.at, b.at));
+  return { fx: a.fx + (b.fx - a.fx) * t, fy: a.fy + (b.fy - a.fy) * t, vw: a.vw + (b.vw - a.vw) * t };
+}
+
 function camAt(P: number) {
   let a = CAMERA[0];
   let b = CAMERA[CAMERA.length - 1];
@@ -394,6 +395,7 @@ function createScene(root: HTMLElement) {
   let fw = 0;
   let fh = 0;
   let fit = 1;
+  let phone = false;
   const fieldOffsets: Record<string, Pt> = {};
 
   let P = -1; // displayed progress (paced)
@@ -405,6 +407,7 @@ function createScene(root: HTMLElement) {
     trackSpan = Math.max(1, track.offsetHeight - window.innerHeight);
     fw = frameEl.clientWidth;
     fh = frameEl.clientHeight;
+    phone = window.innerWidth < 1024;
     fit = Math.min((fw - 64) / BOARD_W, (fh - 96) / BOARD_H);
     svg.setAttribute("viewBox", `0 0 ${fw} ${fh}`);
     // Card fields anchor at their right edge (each is rightmost in its row).
@@ -432,10 +435,11 @@ function createScene(root: HTMLElement) {
 
   const write = (p: number) => {
     // Camera
-    const k = camAt(p);
-    const s = fit * k.zoom;
+    const k = phone ? camPhoneAt(p) : camAt(p);
+    // Phone keys frame vw world px across; capped so tablets don't over-zoom.
+    const s = "vw" in k ? fw / Math.max(k.vw, fw / 1.5) : fit * k.zoom;
     const tx = fw / 2 - k.fx * s;
-    const ty = fh / 2 - k.fy * s + 24;
+    const ty = fh / 2 - k.fy * s + (phone ? 0 : 24);
     cam.style.setProperty("--tx", tx.toFixed(2));
     cam.style.setProperty("--ty", ty.toFixed(2));
     cam.style.setProperty("--s", s.toFixed(4));

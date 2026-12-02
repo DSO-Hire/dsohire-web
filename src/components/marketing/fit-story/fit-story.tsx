@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import {
   BAR_W,
   CAMERA,
+  CAMERA_PHONE,
   CHAPTERS,
   CHAPTER_COPY,
   CX,
@@ -205,23 +206,10 @@ export function FitStory() {
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const mq = window.matchMedia("(min-width: 1024px)");
-    let unsub: (() => void) | null = null;
-    const start = () => {
-      if (unsub || !mq.matches || !document.documentElement.classList.contains("ocs-live")) return;
-      unsub = subscribeScene(createScene(root));
-    };
-    const stop = () => {
-      unsub?.();
-      unsub = null;
-    };
-    const onChange = () => (mq.matches ? start() : stop());
-    start();
-    mq.addEventListener("change", onChange);
-    return () => {
-      mq.removeEventListener("change", onChange);
-      stop();
-    };
+    // Pinned at every width (phones get their own layout and camera);
+    // reduced motion never sets ocs-live, so it keeps the stacked snapshots.
+    if (!document.documentElement.classList.contains("ocs-live")) return;
+    return subscribeScene(createScene(root));
   }, []);
 
   return (
@@ -317,13 +305,13 @@ export function FitStory() {
                   </span>
                 ),
               )}
-              <p data-readout className="pfs-readout" style={{ left: CX - 240, top: SHEET_H - 26, width: 480 }}>
-                Scored on 11 of 11 factors · total weight 76
+              <p data-readout className="pfs-readout" style={{ left: CX + 30 - 160, top: SHEET_H - 26, width: 320 }}>
+                11 of 11 factors scored · weight 76
               </p>
               <div className="pfs-center" style={{ left: CX - RING_R, top: RING_CY - RING_R, width: RING_R * 2, height: RING_R * 2 }}>
                 <ScoreCenter live className="h-full" />
               </div>
-              <p className="pfs-why" style={{ left: CX - 260, top: RING_CY + RING_R + 52, width: 520 }}>
+              <p className="pfs-why" style={{ left: CX - 190, top: RING_CY + RING_R + 52, width: 380 }}>
                 <span data-why data-full={WHY} />
               </p>
             </div>
@@ -340,6 +328,20 @@ export function FitStory() {
 /* ═══════════════════════════════════════════════════════
    Scene engine
 ═══════════════════════════════════════════════════════ */
+
+function camPhoneAt(P: number) {
+  let a = CAMERA_PHONE[0];
+  let b = CAMERA_PHONE[CAMERA_PHONE.length - 1];
+  for (let i = 0; i < CAMERA_PHONE.length - 1; i++) {
+    if (P >= CAMERA_PHONE[i].at && P <= CAMERA_PHONE[i + 1].at) {
+      a = CAMERA_PHONE[i];
+      b = CAMERA_PHONE[i + 1];
+      break;
+    }
+  }
+  const t = a === b ? 1 : settle(range(P, a.at, b.at));
+  return { fx: a.fx + (b.fx - a.fx) * t, fy: a.fy + (b.fy - a.fy) * t, vw: a.vw + (b.vw - a.vw) * t };
+}
 
 function camAt(P: number) {
   let a = CAMERA[0];
@@ -396,6 +398,7 @@ function createScene(root: HTMLElement) {
   let fw = 0;
   let fh = 0;
   let fit = 1;
+  let phone = false;
   let P = -1;
   let lastScore = -1;
   let lastWhy = -1;
@@ -405,13 +408,15 @@ function createScene(root: HTMLElement) {
     trackSpan = Math.max(1, track.offsetHeight - window.innerHeight);
     fw = frameEl.clientWidth;
     fh = frameEl.clientHeight;
+    phone = window.innerWidth < 1024;
     fit = Math.min((fw - 48) / WORLD_W, (fh - 32) / WORLD_H);
     P = -1;
   };
 
   const write = (p: number) => {
-    const k = camAt(p);
-    const s = fit * k.zoom;
+    const k = phone ? camPhoneAt(p) : camAt(p);
+    // Phone keys frame vw world px across; capped so tablets don't over-zoom.
+    const s = "vw" in k ? fw / Math.max(k.vw, fw / 1.5) : fit * k.zoom;
     world.style.setProperty("--tx", (fw / 2 - k.fx * s).toFixed(2));
     world.style.setProperty("--ty", (fh / 2 - k.fy * s).toFixed(2));
     world.style.setProperty("--s", s.toFixed(4));
@@ -488,8 +493,8 @@ function createScene(root: HTMLElement) {
     // Denominator readout: the skipped factor leaves the total weight.
     readout.style.opacity = (range(p, 2.02, 2.1) * (1 - range(p, T.sheetsOut.from, T.sheetsOut.to))).toFixed(3);
     const ro = drop > 0.5
-      ? `Scored on 10 of 11 factors · total weight ${W_SCORED}`
-      : `Scored on 11 of 11 factors · total weight ${W_ALL}`;
+      ? `10 of 11 factors scored · weight ${W_SCORED}`
+      : `11 of 11 factors scored · weight ${W_ALL}`;
     if (ro !== lastReadout) {
       readout.textContent = ro;
       lastReadout = ro;
