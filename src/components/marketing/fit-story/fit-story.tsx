@@ -25,7 +25,7 @@
 import { useEffect, useRef } from "react";
 import { PracticeFitMark } from "@/components/practice-fit/brand/practice-fit-mark";
 import { PracticeFitWordmark } from "@/components/practice-fit/brand/practice-fit-wordmark";
-import { subscribeScene, range, settle, pace, clamp01 } from "@/components/marketing/scroll/scroll-loop";
+import { subscribeScene, ensureSceneLive, range, settle, pace, clamp01 } from "@/components/marketing/scroll/scroll-loop";
 import { cn } from "@/lib/utils";
 import {
   BAR_W,
@@ -207,8 +207,8 @@ export function FitStory() {
     const root = rootRef.current;
     if (!root) return;
     // Pinned at every width (phones get their own layout and camera);
-    // reduced motion never sets ocs-live, so it keeps the stacked snapshots.
-    if (!document.documentElement.classList.contains("ocs-live")) return;
+    // reduced motion never gets ocs-live, so it keeps the stacked snapshots.
+    if (!ensureSceneLive()) return;
     return subscribeScene(createScene(root));
   }, []);
 

@@ -109,3 +109,17 @@ export function pace(cur: number, target: number, dt: number, fwd: number, back:
  * allowed, so there is no layout swap after hydration.
  */
 export const SCENE_BOOT = `try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('ocs-live')}catch(e){}`;
+
+/**
+ * Same check as SCENE_BOOT, run from a scene's mount effect. Inline scripts
+ * in the server HTML only execute on a full page load; arriving through a
+ * client-side <Link> skips them, which left the stories on their stacked
+ * snapshots. Returns whether the pinned scene should run.
+ */
+export function ensureSceneLive(): boolean {
+  const html = document.documentElement;
+  if (!html.classList.contains("ocs-live") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    html.classList.add("ocs-live");
+  }
+  return html.classList.contains("ocs-live");
+}
