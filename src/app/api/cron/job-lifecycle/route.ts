@@ -26,6 +26,7 @@
  * scheduleJobIndexingSync (Google Indexing API + IndexNow), capped per run.
  */
 
+import { scheduleFounderAlertFlush } from "@/lib/founder-alerts/flush";
 import { NextResponse } from "next/server";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { scheduleJobIndexingSync } from "@/lib/seo/job-indexing";
@@ -110,6 +111,7 @@ export async function GET(request: Request) {
     MAX_INDEXING_SYNCS_PER_RUN
   );
   for (const id of toSync) scheduleJobIndexingSync(id);
+  if (report.published_ids.length) scheduleFounderAlertFlush();
 
   return NextResponse.json(report);
 }

@@ -35,6 +35,7 @@ import { SUPPORT_EMAIL } from "@/lib/contact";
 import { getAcquisition } from "@/lib/analytics/acquisition";
 import { recordGoal } from "@/lib/analytics/record-goal";
 import { after } from "next/server";
+import { scheduleFounderAlertFlush } from "@/lib/founder-alerts/flush";
 
 export interface SignUpState {
   ok: boolean;
@@ -226,6 +227,7 @@ export async function signUpEmployer(
     after(() =>
       recordGoal("signup_employer", { channel: acqAuthed.channel, tier })
     );
+    scheduleFounderAlertFlush();
 
     await admin.auth.admin.updateUserById(sessionUser.id, {
       user_metadata: {
@@ -324,6 +326,7 @@ export async function signUpEmployer(
   // Vantage goal — DSO created + owner linked. after() so the write survives the
   // serverless freeze once this action returns (fail-silent, never blocks signup).
   after(() => recordGoal("signup_employer", { channel: acq.channel, tier }));
+  scheduleFounderAlertFlush();
 
   await admin.auth.admin.updateUserById(authUserId, {
     user_metadata: {

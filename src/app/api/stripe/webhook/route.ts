@@ -40,6 +40,7 @@ import { mrrFromPrice } from "@/lib/crm/match";
 import { autoPauseOverflowForDowngrade } from "@/lib/billing/caps";
 import { scheduleJobIndexingSync } from "@/lib/seo/job-indexing";
 import { recordEvent, EVENT_TYPE_GOAL } from "@/lib/analytics/record-event";
+import { scheduleFounderAlertFlush } from "@/lib/founder-alerts/flush";
 
 // Raw body required for signature verification — opt out of any parsing.
 export const dynamic = "force-dynamic";
@@ -103,6 +104,10 @@ export async function POST(req: NextRequest) {
     }
     console.error(`[stripe-webhook] unrecoverable error on ${event.type}:`, err);
   }
+
+  // Subscription triggers may have queued a founder alert (new paid DSO,
+  // cancel, failed payment). Send it now rather than at the next sweep.
+  scheduleFounderAlertFlush();
 
   return NextResponse.json({ received: true });
 }
