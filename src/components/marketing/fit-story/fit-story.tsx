@@ -16,10 +16,13 @@
  *      ring. The score counts up inside it, with the reason line.
  *
  * Layout and engine mirror one-chair-story.tsx: stacked chapters with
- * finished snapshots by default (phones, reduced motion, no JS); a pinned
- * stage under html.ocs-live at >= 1024px, driven by the shared scroll loop,
- * paced to 1.6s per chapter forward and 0.45s back. Here the caption sits in
- * a band above a full-width stage (the board story splits left/right).
+ * finished snapshots for reduced motion / no JS; a pinned stage under
+ * html.ocs-live, driven by the shared scroll loop, paced to 1.6s per chapter
+ * forward and 0.45s back. Desktop (>= 1024px): caption band above a
+ * full-width stage with a camera over two sheets. Phones (< 1024px,
+ * 2026-12-07): their own object, a three-column match sheet that fills the
+ * screen (PhoneStage + createPhoneScene). The camera crop of the desktop
+ * scene it replaces left text tiny and never showed both sides at once.
  */
 
 import { useEffect, useRef } from "react";
@@ -30,7 +33,6 @@ import { cn } from "@/lib/utils";
 import {
   BAR_W,
   CAMERA,
-  CAMERA_PHONE,
   CHAPTERS,
   CHAPTER_COPY,
   CX,
@@ -51,6 +53,9 @@ import {
   W_SCORED,
   RING_LABELED,
   STRIP_L,
+  PHONE_DIM,
+  TP,
+  W_MAX,
   barPoints,
   ringLabel,
   rowCY,
@@ -198,6 +203,70 @@ function Snapshot({ chapter }: { chapter: number }) {
   );
 }
 
+
+/* ── Phone stage (< 1024px) ── */
+
+function PhoneStage() {
+  const pad = 26;
+  const vb = `${CX - RING_R - pad} ${RING_CY - RING_R - pad} ${(RING_R + pad) * 2} ${(RING_R + pad) * 2}`;
+  return (
+    <div className="pfm" aria-hidden>
+      <div className="pfm-sheet">
+        <div className="pfm-head">
+          <span className="pfm-h pfm-h-dim">Factor</span>
+          <span className="pfm-h" data-phead="cand">
+            Her answers
+          </span>
+          <span className="pfm-h" data-phead="prac">
+            The practice
+          </span>
+        </div>
+        <ol className="pfm-rows">
+          {ROWS.map((r, i) => {
+            const skipped = r.raw === null;
+            return (
+              <li key={r.key} className="pfm-row" data-prow={i}>
+                <span className="pfm-dim">
+                  <span className="pfm-dim-name">{PHONE_DIM[r.key] ?? r.dim}</span>
+                  <span className="pfm-meta" data-pmeta={i}>
+                    {skipped ? "Skipped" : `${r.raw}% match`}
+                  </span>
+                </span>
+                <span className="pfm-ans" data-ptype={`cand-${i}`} data-full={r.candA} />
+                <span className={cn("pfm-ans", skipped && "pfm-ans-skip")} data-ptype={`prac-${i}`} data-full={r.pracA} />
+                <span className="pfm-bar" style={{ width: `calc(var(--ans-w) * ${(r.weight / W_MAX).toFixed(4)})` }}>
+                  {!skipped && <span className="pfm-fill" style={{ transform: `scaleX(calc(var(--f, 0) * ${(r.raw! / 100).toFixed(2)}))` }} />}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="pfm-readout" data-preadout>
+          11 of 11 factors scored · weight {W_ALL}
+        </p>
+      </div>
+      <div className="pfm-finale">
+        <div className="pfm-ring">
+          <svg viewBox={vb} className="absolute inset-0 w-full h-full">
+            {ROWS.map((r, i) =>
+              r.raw === null ? null : (
+                <g key={r.key}>
+                  <path data-pring-track={i} className="pfs-track" strokeWidth={BAR_W} fill="none" />
+                  <path data-pring-fill={i} className="pfs-fill" strokeWidth={BAR_W} fill="none" />
+                </g>
+              ),
+            )}
+          </svg>
+          <ScoreCenter live className="pfm-center absolute inset-0" />
+        </div>
+        <p className="pfm-why">
+          <span data-pwhy data-full={WHY} />
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /* ── Component ── */
 
 export function FitStory() {
@@ -209,7 +278,7 @@ export function FitStory() {
     // Pinned at every width (phones get their own layout and camera);
     // reduced motion never gets ocs-live, so it keeps the stacked snapshots.
     if (!ensureSceneLive()) return;
-    return subscribeScene(createScene(root));
+    return subscribeScene(createStory(root));
   }, []);
 
   return (
@@ -316,6 +385,7 @@ export function FitStory() {
               </p>
             </div>
           </div>
+          <PhoneStage />
         </div>
       </div>
       <p className="ocs-footnote text-2xs text-slate-meta">
@@ -328,20 +398,6 @@ export function FitStory() {
 /* ═══════════════════════════════════════════════════════
    Scene engine
 ═══════════════════════════════════════════════════════ */
-
-function camPhoneAt(P: number) {
-  let a = CAMERA_PHONE[0];
-  let b = CAMERA_PHONE[CAMERA_PHONE.length - 1];
-  for (let i = 0; i < CAMERA_PHONE.length - 1; i++) {
-    if (P >= CAMERA_PHONE[i].at && P <= CAMERA_PHONE[i + 1].at) {
-      a = CAMERA_PHONE[i];
-      b = CAMERA_PHONE[i + 1];
-      break;
-    }
-  }
-  const t = a === b ? 1 : settle(range(P, a.at, b.at));
-  return { fx: a.fx + (b.fx - a.fx) * t, fy: a.fy + (b.fy - a.fy) * t, vw: a.vw + (b.vw - a.vw) * t };
-}
 
 function camAt(P: number) {
   let a = CAMERA[0];
@@ -398,7 +454,6 @@ function createScene(root: HTMLElement) {
   let fw = 0;
   let fh = 0;
   let fit = 1;
-  let phone = false;
   let P = -1;
   let lastScore = -1;
   let lastWhy = -1;
@@ -408,15 +463,13 @@ function createScene(root: HTMLElement) {
     trackSpan = Math.max(1, track.offsetHeight - window.innerHeight);
     fw = frameEl.clientWidth;
     fh = frameEl.clientHeight;
-    phone = window.innerWidth < 1024;
     fit = Math.min((fw - 48) / WORLD_W, (fh - 32) / WORLD_H);
     P = -1;
   };
 
   const write = (p: number) => {
-    const k = phone ? camPhoneAt(p) : camAt(p);
-    // Phone keys frame vw world px across; capped so tablets don't over-zoom.
-    const s = "vw" in k ? fw / Math.max(k.vw, fw / 1.5) : fit * k.zoom;
+    const k = camAt(p);
+    const s = fit * k.zoom;
     world.style.setProperty("--tx", (fw / 2 - k.fx * s).toFixed(2));
     world.style.setProperty("--ty", (fh / 2 - k.fy * s).toFixed(2));
     world.style.setProperty("--s", s.toFixed(4));
@@ -545,6 +598,176 @@ function createScene(root: HTMLElement) {
         write(P);
       }
       return moving || Math.abs(target - P) > 1e-4;
+    },
+  };
+}
+
+/* ── Phone scene (< 1024px) ──
+   Same timeline as desktop (typing T.candType/T.pracType, fill T.fill, drop
+   T.drop, sweep T.sweep) acting on the match sheet instead of a camera. JS
+   writes text and custom properties only; CSS does the drawing. */
+
+function createPhoneScene(root: HTMLElement) {
+  const stage = root.querySelector<HTMLElement>(".pfm")!;
+  const q = <T extends Element>(s: string) => stage.querySelector<T>(s)!;
+  const track = root.querySelector<HTMLElement>(".ocs-track")!;
+  const sheet = q<HTMLElement>(".pfm-sheet");
+  const finale = q<HTMLElement>(".pfm-finale");
+  const headCand = q<HTMLElement>('[data-phead="cand"]');
+  const headPrac = q<HTMLElement>('[data-phead="prac"]');
+  const rows = ROWS.map((_, i) => q<HTMLElement>(`[data-prow="${i}"]`));
+  const metas = ROWS.map((_, i) => q<HTMLElement>(`[data-pmeta="${i}"]`));
+  const typers = Array.from(stage.querySelectorAll<HTMLElement>("[data-ptype]")).map((el) => {
+    const [side, idx] = (el.dataset.ptype ?? "").split("-");
+    const t = side === "cand" ? T.candType : T.pracType;
+    const from = t.from + Number(idx) * t.step;
+    return { el, full: el.dataset.full ?? "", from, to: from + t.len, shown: -1 };
+  });
+  const readout = q<HTMLElement>("[data-preadout]");
+  const ring = ROWS.map((r, i) =>
+    r.raw === null
+      ? null
+      : { track: q<SVGPathElement>(`[data-pring-track="${i}"]`), fill: q<SVGPathElement>(`[data-pring-fill="${i}"]`) },
+  );
+  const center = q<HTMLElement>(".pfm-center");
+  const scoreEl = center.querySelector<HTMLElement>("[data-score]")!;
+  const chipEl = center.querySelector<HTMLElement>("[data-chip]")!;
+  const whyEl = q<HTMLElement>("[data-pwhy]");
+  const chapters = Array.from(root.querySelectorAll<HTMLElement>(".ocs-chapter"));
+  const steps = Array.from(root.querySelectorAll<HTMLElement>(".ocs-step > span"));
+
+  // Ring draw order: row order (matches the desktop strip), skipped excluded.
+  const ringOrder = ROWS.map((r, i) => (r.raw === null ? -1 : i)).filter((i) => i >= 0);
+
+  let trackTop = 0;
+  let trackSpan = 1;
+  let P = -1;
+  let lastReadout = "";
+  let lastScore = -1;
+  let lastWhy = -1;
+
+  const measure = () => {
+    trackTop = track.getBoundingClientRect().top + window.scrollY;
+    trackSpan = Math.max(1, track.offsetHeight - window.innerHeight);
+    P = -1;
+  };
+
+  const write = (p: number) => {
+    // Column emphasis: whose answers are being filled in right now.
+    headCand.style.setProperty("--on", (range(p, TP.candHead.from, TP.candHead.to) * (1 - range(p, TP.candHead.outFrom, TP.candHead.outTo))).toFixed(3));
+    headPrac.style.setProperty("--on", (range(p, TP.pracHead.from, TP.pracHead.to) * (1 - range(p, TP.pracHead.outFrom, TP.pracHead.outTo))).toFixed(3));
+
+    for (const t of typers) {
+      const n = Math.round(t.full.length * range(p, t.from, t.to));
+      if (n !== t.shown) {
+        t.el.textContent = t.full.slice(0, n);
+        t.shown = n;
+      }
+    }
+
+    const drop = settle(range(p, T.drop.from, T.drop.to));
+    ROWS.forEach((r, i) => {
+      const f = settle(range(p, T.fill.from + i * T.fill.step, T.fill.from + i * T.fill.step + T.fill.len));
+      const m = range(p, TP.meta.from + i * TP.meta.step, TP.meta.from + i * TP.meta.step + TP.meta.len);
+      const row = rows[i];
+      row.style.setProperty("--f", f.toFixed(3));
+      row.style.setProperty("--bar", clamp01(f * 3).toFixed(3));
+      metas[i].style.opacity = m.toFixed(3);
+      // Active pair: tint while its bar fills; the skipped row lights again
+      // for its chapter, then folds away.
+      const tFrom = T.fill.from + i * T.fill.step;
+      let hl = range(p, tFrom - 0.02, tFrom + 0.05) * (1 - range(p, tFrom + 0.16, tFrom + 0.26));
+      if (r.raw === null) {
+        hl = Math.max(hl, range(p, 3.22, 3.32) * (1 - range(p, 3.8, 3.92)));
+        row.style.setProperty("--gone", drop.toFixed(3));
+      }
+      row.style.setProperty("--hl", hl.toFixed(3));
+    });
+
+    readout.style.opacity = range(p, 2.02, 2.1).toFixed(3);
+    const ro = drop > 0.5 ? `10 of 11 factors scored · weight ${W_SCORED}` : `11 of 11 factors scored · weight ${W_ALL}`;
+    if (ro !== lastReadout) {
+      readout.textContent = ro;
+      lastReadout = ro;
+    }
+
+    // Chapter 5: the sheet steps back; the ring draws itself, then fills.
+    const out = settle(range(p, TP.sheetOut.from, TP.sheetOut.to));
+    sheet.style.setProperty("--out", out.toFixed(3));
+    finale.style.setProperty("--in", range(p, TP.sheetOut.from + 0.08, TP.sheetOut.to + 0.06).toFixed(3));
+
+    const sweepPos = -STRIP_L / 2 + STRIP_L * settle(range(p, T.sweep.from, T.sweep.to));
+    const sweeping = p >= T.sweep.from;
+    let sum = 0;
+    ringOrder.forEach((i, k) => {
+      const seg = ring[i]!;
+      const a = settle(range(p, TP.ringIn.from + k * TP.ringIn.step, TP.ringIn.from + k * TP.ringIn.step + TP.ringIn.len));
+      seg.track.setAttribute("d", a > 0 ? barPoints(i, W_SCORED, 1, 1, 0, Math.max(0.0001, a)) : "");
+      let frac = 0;
+      if (sweeping) {
+        const sp = stripSpan(i);
+        const cover = clamp01((sweepPos - sp.s0) / Math.max(1, sp.len));
+        frac = (ROWS[i].raw! / 100) * cover;
+        sum += ROWS[i].weight * ROWS[i].raw! * cover;
+      }
+      seg.fill.setAttribute("d", frac > 0 ? barPoints(i, W_SCORED, 1, 1, 0, frac) : "");
+    });
+
+    center.style.opacity = range(p, TP.center.from, TP.center.to).toFixed(3);
+    const sc = Math.round(sum / W_SCORED);
+    if (sc !== lastScore) {
+      scoreEl.textContent = String(sc);
+      lastScore = sc;
+    }
+    chipEl.style.opacity = range(p, T.chip.from, T.chip.to).toFixed(3);
+    const wn = Math.round(WHY.length * range(p, T.why.from, T.why.to));
+    if (wn !== lastWhy) {
+      whyEl.textContent = WHY.slice(0, wn);
+      lastWhy = wn;
+    }
+
+    chapters.forEach((el, i) => {
+      const inW = i === 0 ? 1 : range(p, i - 0.02, i + 0.06);
+      const outW = i === CHAPTERS - 1 ? 0 : range(p, i + 0.94, i + 1.0);
+      el.style.setProperty("--w", (inW * (1 - outW)).toFixed(3));
+      el.style.setProperty("--dir", (p < i + 0.5 ? 1 : -1).toString());
+    });
+    steps.forEach((el, i) => el.style.setProperty("--f", clamp01(p - i).toFixed(3)));
+  };
+
+  return {
+    measure,
+    frame(y: number, dt: number) {
+      const target = clamp01((y - trackTop) / trackSpan) * CHAPTERS;
+      if (P < 0) {
+        P = target;
+        write(P);
+        return false;
+      }
+      const next = pace(P, target, dt, FWD, BACK);
+      const moving = next !== P;
+      if (moving) {
+        P = next;
+        write(P);
+      }
+      return moving || Math.abs(target - P) > 1e-4;
+    },
+  };
+}
+
+/** Picks the desktop or phone scene for the current width; re-picks on resize. */
+function createStory(root: HTMLElement) {
+  const desktop = createScene(root);
+  const phone = createPhoneScene(root);
+  const mq = window.matchMedia("(max-width: 1023.98px)");
+  let active = mq.matches ? phone : desktop;
+  return {
+    measure() {
+      active = mq.matches ? phone : desktop;
+      active.measure();
+    },
+    frame(y: number, dt: number) {
+      return active.frame(y, dt);
     },
   };
 }
