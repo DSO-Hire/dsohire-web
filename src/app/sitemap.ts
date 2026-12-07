@@ -69,7 +69,6 @@ const ROUTES: SitemapRoute[] = [
   { path: "/practicefit", priority: 0.8, changeFrequency: "monthly" },
   // #115 FOH-6 — trust + comparison net.
   { path: "/security", priority: 0.6, changeFrequency: "monthly" },
-  { path: "/changelog", priority: 0.6, changeFrequency: "weekly" },
   { path: "/hiring-pulse", priority: 0.7, changeFrequency: "daily" },
   { path: "/switch", priority: 0.7, changeFrequency: "monthly" },
   { path: "/vs/job-boards", priority: 0.7, changeFrequency: "monthly" },

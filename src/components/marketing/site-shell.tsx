@@ -316,12 +316,6 @@ export function SiteFooter() {
               All policies
             </Link>
             <Link
-              href="/changelog"
-              className="hover:text-hero-foreground transition-colors"
-            >
-              Changelog
-            </Link>
-            <Link
               href="/employer/sign-in"
               className="hover:text-hero-foreground transition-colors"
             >

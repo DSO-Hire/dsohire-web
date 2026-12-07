@@ -53,7 +53,6 @@ ${PRICE_LINES}
 - [FAQ](${SITE}/faq): 50+ answers on pricing, posting, applying, fit scoring, privacy, and support.
 - [Dental hiring report](${SITE}/dental-hiring-report): Anonymized compensation bands, role mix, and hiring velocity from the DSO Hire platform.
 - [Security](${SITE}/security): How candidate and practice data is protected: row-level security, encryption in transit and at rest, audit logging, and the compliance roadmap.
-- [Changelog](${SITE}/changelog): Every user-visible improvement, as it ships.
 
 ## Guides
 
