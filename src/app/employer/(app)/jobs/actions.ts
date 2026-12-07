@@ -38,6 +38,7 @@ import {
 } from "@/lib/candidate/canonical-lists";
 import { recordGoal } from "@/lib/analytics/record-goal";
 import { after } from "next/server";
+import { scheduleFounderAlertFlush } from "@/lib/founder-alerts/flush";
 import { scheduleJobIndexingSync } from "@/lib/seo/job-indexing";
 import { SUPPORT_EMAIL } from "@/lib/contact";
 import {
@@ -332,7 +333,10 @@ export async function createJob(
 
   // Google for Jobs + IndexNow ping when the new job is publicly live.
   // Drafts are skipped inside the sync (never live, nothing to send).
-  if (parsed.status === "active") scheduleJobIndexingSync(job.id as string);
+  if (parsed.status === "active") {
+    scheduleJobIndexingSync(job.id as string);
+    scheduleFounderAlertFlush();
+  }
 
   redirect(`/employer/jobs/${job.id}`);
 }
@@ -1308,6 +1312,7 @@ export async function setJobStatus(
   // archive / back to draft -> URL_DELETED (wasLive skips the metadata probe).
   if (priorStatus !== newStatus) {
     scheduleJobIndexingSync(jobId, { wasLive: priorStatus === "active" });
+    if (newStatus === "active") scheduleFounderAlertFlush();
   }
 
   // Phase 4.8 follow-up — broadcast a job_filled inbox message to every

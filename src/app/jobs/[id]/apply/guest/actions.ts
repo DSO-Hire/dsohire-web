@@ -34,6 +34,7 @@ import { isKnockoutFailure } from "@/lib/screening/evaluate-knockout";
 import { composeName } from "@/lib/candidate/name";
 import { recordGoal } from "@/lib/analytics/record-goal";
 import { after } from "next/server";
+import { scheduleFounderAlertFlush } from "@/lib/founder-alerts/flush";
 import { parseResumeForApplication } from "@/lib/resume/parse-on-apply";
 
 export interface GuestApplyState {
@@ -468,6 +469,7 @@ export async function submitGuestApplication(
   // Vantage goal — guest application submitted. after() so the write survives
   // the serverless freeze (fail-silent).
   after(() => recordGoal("apply_submit", { guest: true }));
+  scheduleFounderAlertFlush();
 
   // Parse-on-apply (2026-07-10) — guests are the population that NEVER
   // runs the profile import wizard, so this is where the employer-side

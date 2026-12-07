@@ -3188,6 +3188,45 @@ export type Database = {
           },
         ]
       }
+      founder_alerts: {
+        Row: {
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          dedupe_key: string
+          dso_id: string | null
+          id: string
+          kind: string
+          last_error: string | null
+          payload: Json
+          sent_at: string | null
+        }
+        Insert: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          dedupe_key: string
+          dso_id?: string | null
+          id?: string
+          kind: string
+          last_error?: string | null
+          payload?: Json
+          sent_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          dedupe_key?: string
+          dso_id?: string | null
+          id?: string
+          kind?: string
+          last_error?: string | null
+          payload?: Json
+          sent_at?: string | null
+        }
+        Relationships: []
+      }
       inbox_archived_threads: {
         Row: {
           application_id: string
@@ -5022,6 +5061,27 @@ export type Database = {
           median_days: number
           role_category: string
         }[]
+      }
+      claim_founder_alerts: {
+        Args: { p_limit?: number }
+        Returns: {
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          dedupe_key: string
+          dso_id: string | null
+          id: string
+          kind: string
+          last_error: string | null
+          payload: Json
+          sent_at: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "founder_alerts"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       current_dso_id: { Args: never; Returns: string }
       current_dso_user_id: { Args: never; Returns: string }
