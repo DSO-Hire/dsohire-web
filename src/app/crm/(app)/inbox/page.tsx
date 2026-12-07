@@ -39,6 +39,7 @@ import {
 } from "./lib";
 import ScrollToLead from "./ScrollToLead";
 import SelectAll from "./SelectAll";
+import { buildDemoAccountIndex } from "@/lib/marketing/demo";
 import "../accounts/accounts.css";
 import "./inbox.css";
 
@@ -649,11 +650,12 @@ async function DemoOpens({
     supabase.from("demo_visits").select("id", { count: "exact", head: true }).is("for_key", null),
   ]);
   const visits = (visitsRes.data ?? []) as DemoVisit[];
-  const keys = visits.map((v) => v.for_key);
-  const { data: acctRows } = keys.length
-    ? await supabase.from("crm_accounts").select("id, name, demo_for_key").in("demo_for_key", keys)
+  // Match on the stored demo key OR the key the account name produces (most
+  // accounts have no stored key), same rule as the account page + alert.
+  const { data: acctRows } = visits.length
+    ? await supabase.from("crm_accounts").select("id, name, demo_for_key").is("archived_at", null).limit(5000)
     : { data: [] as Account[] };
-  const acctByKey = new Map(((acctRows ?? []) as Account[]).map((a) => [a.demo_for_key as string, a]));
+  const acctByKey = buildDemoAccountIndex((acctRows ?? []) as Account[]);
 
   const now = nowMs();
   const opens = visits.reduce((s, v) => s + (v.visits ?? 0), 0);
@@ -747,6 +749,11 @@ async function DemoOpens({
                       <td>
                         <b>{v.for_label ?? v.for_key}</b>
                         <div className="sl-sub">?for={v.for_key}</div>
+                        {!a ? (
+                          <div className="sl-sub">
+                            No CRM match. Often an email link scanner; no alert was sent.
+                          </div>
+                        ) : null}
                       </td>
                       <td className="r sl-num">{v.visits}</td>
                       <td>{fmtDate(v.created_at)}</td>

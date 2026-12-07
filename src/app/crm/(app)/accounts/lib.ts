@@ -4,7 +4,7 @@
    CSV cells. Shared by the list, the profile, the export route and the
    server actions. */
 
-import { DEMO_URL, forKey, sanitizeForLabel } from "@/lib/marketing/demo";
+import { DEMO_URL, demoKeysForAccount, sanitizeForLabel } from "@/lib/marketing/demo";
 import { ACCOUNT_STATUS_LABELS, isoPlusDays, oppMrr, todayIso } from "../format";
 
 /* ---------------- label and tone maps ---------------- */
@@ -130,17 +130,9 @@ export function demoLinkFor(name: string): string | null {
 }
 
 /* The demo_visits keys that belong to an account: its stored key plus the
-   key its current name produces (a link copied from this page). */
-export function demoKeysFor(a: { name: string; demo_for_key: string | null }): string[] {
-  const keys = new Set<string>();
-  if (a.demo_for_key) keys.add(a.demo_for_key);
-  const label = sanitizeForLabel(a.name);
-  if (label) {
-    const k = forKey(label);
-    if (k) keys.add(k);
-  }
-  return [...keys];
-}
+   key its current name produces (a link copied from this page). Shared with
+   the demo-open alert and the inbox via lib/marketing/demo. */
+export const demoKeysFor = demoKeysForAccount;
 
 /* ---------------- enrich, filter, sort ---------------- */
 

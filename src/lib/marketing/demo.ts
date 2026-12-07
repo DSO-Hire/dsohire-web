@@ -44,3 +44,33 @@ export function forKey(label: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
 }
+
+/**
+ * The demo_visits keys that belong to a CRM account: its stored demo key
+ * plus the key its current name produces (a link built from the account
+ * name, e.g. ?for=Rising+Tide+Dental+Partners). Most accounts have no
+ * stored key, so matching on the stored key alone misses real opens.
+ */
+export function demoKeysForAccount(a: { name: string; demo_for_key: string | null }): string[] {
+  const keys = new Set<string>();
+  if (a.demo_for_key) keys.add(a.demo_for_key);
+  const label = sanitizeForLabel(a.name);
+  if (label) {
+    const k = forKey(label);
+    if (k) keys.add(k);
+  }
+  return [...keys];
+}
+
+/** key -> account, for matching demo opens to CRM accounts. First account wins on a clash. */
+export function buildDemoAccountIndex<T extends { name: string; demo_for_key: string | null }>(
+  accounts: readonly T[],
+): Map<string, T> {
+  const index = new Map<string, T>();
+  for (const a of accounts) {
+    for (const k of demoKeysForAccount(a)) {
+      if (!index.has(k)) index.set(k, a);
+    }
+  }
+  return index;
+}
