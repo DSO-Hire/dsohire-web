@@ -48,34 +48,44 @@
 ============================================================ -->
 <table cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse: collapse; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #14233F;">
   <tr>
-    <td valign="top" width="114" style="width: 114px; padding: 0 18px 0 0;">
-      <img src="https://dsohire.com/email-signature-photo.jpg" alt="Cam Eslinger" width="96" height="96" style="display: block; width: 96px; height: 96px; border: 1px solid #14233F; outline: none; text-decoration: none;">
-    </td>
-    <td valign="top" width="100%" style="padding: 0;">
-      <div style="font-size: 19px; font-weight: 800; line-height: 1.15; color: #14233F; letter-spacing: -0.2px;">Cam Eslinger</div>
-      <div style="font-size: 13px; line-height: 1.4; color: #4A6278; padding-top: 3px;">Founder, DSO Hire</div>
-      <table cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse: collapse; margin: 12px 0 11px 0;">
-        <tr><td width="28" height="3" bgcolor="#4D7A60" style="width: 28px; height: 3px; font-size: 0; line-height: 0;">&nbsp;</td></tr>
+    <td style="padding: 0;">
+      <!-- Photo + details live in their own table so the footer row can't
+           steal width from the photo column. Outlook adds max-width:100%
+           to pasted images, so a squeezed column would crush the photo. -->
+      <table cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse: collapse;">
+        <tr>
+          <td valign="top" width="96" style="width: 96px; min-width: 96px; padding: 0;">
+            <img src="https://dsohire.com/email-signature-photo.jpg" alt="Cam Eslinger" width="96" height="96" style="display: block; width: 96px; min-width: 96px; max-width: 96px; height: 96px; border: 1px solid #14233F; outline: none; text-decoration: none;">
+          </td>
+          <td width="18" style="width: 18px; min-width: 18px; font-size: 0; line-height: 0;">&nbsp;</td>
+          <td valign="top" style="padding: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #14233F;">
+            <div style="font-size: 19px; font-weight: 800; line-height: 1.15; color: #14233F; letter-spacing: -0.2px;">Cam Eslinger</div>
+            <div style="font-size: 13px; line-height: 1.4; color: #4A6278; padding-top: 3px;">Founder, DSO Hire</div>
+            <table cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse: collapse; margin: 12px 0 11px 0;">
+              <tr><td width="28" height="3" bgcolor="#4D7A60" style="width: 28px; height: 3px; font-size: 0; line-height: 0;">&nbsp;</td></tr>
+            </table>
+            <div style="font-size: 13px; line-height: 1.75; color: #14233F; white-space: nowrap;">
+              <span style="color: #7A8B9A; font-size: 11px; font-weight: 700;">M</span>&nbsp;
+              <a href="tel:+19139723000" style="color: #14233F; text-decoration: none;">913.972.3000</a>
+              &nbsp;<span style="color: #C9C3B8;">|</span>&nbsp;
+              <a href="mailto:cam@dsohire.com" style="color: #14233F; text-decoration: none;">cam@dsohire.com</a><br>
+              <a href="https://dsohire.com" style="color: #14233F; text-decoration: none;">dsohire.com</a>
+              &nbsp;<span style="color: #C9C3B8;">|</span>&nbsp;
+              <a href="https://linkedin.com/company/dsohire" style="color: #14233F; text-decoration: none;">LinkedIn</a>
+            </div>
+          </td>
+        </tr>
       </table>
-      <div style="font-size: 13px; line-height: 1.75; color: #14233F;">
-        <span style="color: #7A8B9A; font-size: 11px; font-weight: 700;">M</span>&nbsp;
-        <a href="tel:+19139723000" style="color: #14233F; text-decoration: none;">913.972.3000</a>
-        &nbsp;<span style="color: #C9C3B8;">|</span>&nbsp;
-        <a href="mailto:cam@dsohire.com" style="color: #14233F; text-decoration: none;">cam@dsohire.com</a><br>
-        <a href="https://dsohire.com" style="color: #14233F; text-decoration: none;">dsohire.com</a>
-        &nbsp;<span style="color: #C9C3B8;">|</span>&nbsp;
-        <a href="https://linkedin.com/company/dsohire" style="color: #14233F; text-decoration: none;">LinkedIn</a>
-      </div>
     </td>
   </tr>
   <tr>
-    <td colspan="2" style="padding: 16px 0 0 0;">
+    <td style="padding: 16px 0 0 0;">
       <table cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse: collapse; border-top: 1px solid #DAD5CB;">
         <tr>
-          <td valign="middle" style="padding: 12px 14px 0 0;">
-            <a href="https://dsohire.com" style="text-decoration: none;"><img src="https://dsohire.com/email-signature-logo.png" alt="DSO Hire" width="104" height="37" style="display: block; width: 104px; height: 37px; border: 0; outline: none;"></a>
+          <td valign="middle" width="104" style="width: 104px; min-width: 104px; padding: 12px 14px 0 0;">
+            <a href="https://dsohire.com" style="text-decoration: none;"><img src="https://dsohire.com/email-signature-logo.png" alt="DSO Hire" width="104" height="37" style="display: block; width: 104px; min-width: 104px; max-width: 104px; height: 37px; border: 0; outline: none;"></a>
           </td>
-          <td valign="middle" style="padding: 12px 0 0 14px; border-left: 1px solid #DAD5CB; font-size: 12px; line-height: 1.45;">
+          <td valign="middle" style="padding: 12px 0 0 14px; border-left: 1px solid #DAD5CB; font-size: 12px; line-height: 1.45; white-space: nowrap;">
             <span style="color: #14233F; font-weight: 700;">Hiring built for dental groups.</span><br>
             <span style="color: #4A6278;">One flat fee for every location. No placement fees.</span>
           </td>
@@ -84,7 +94,7 @@
     </td>
   </tr>
   <tr>
-    <td colspan="2" style="padding: 12px 0 0 0; font-size: 10px; line-height: 1.4; color: #A9B2BB;">
+    <td style="padding: 12px 0 0 0; font-size: 10px; line-height: 1.4; color: #A9B2BB;">
       DSO Hire &middot; 4018 W 74th St., Prairie Village, KS 66208
     </td>
   </tr>
