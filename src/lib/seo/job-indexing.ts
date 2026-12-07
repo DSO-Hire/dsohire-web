@@ -36,7 +36,7 @@ import { isIndexNowEnabled, submitIndexNow } from "@/lib/seo/indexnow";
 
 /** Columns needed to decide indexability. */
 export const JOB_INDEXING_SELECT =
-  "id, status, deleted_at, visibility, confidential, expires_at, dso:dsos!jobs_dso_id_fkey(status, deleted_at, is_demo, slug)";
+  "id, status, deleted_at, visibility, confidential, distribution_enabled, expires_at, dso:dsos!jobs_dso_id_fkey(status, deleted_at, is_demo, slug)";
 
 export interface JobIndexingRow {
   id: string;
@@ -44,6 +44,8 @@ export interface JobIndexingRow {
   deleted_at: string | null;
   visibility: string;
   confidential: boolean;
+  /** Per-job "share outside DSO Hire" toggle. Off = stays on dsohire.com only. */
+  distribution_enabled: boolean;
   expires_at: string | null;
   dso: {
     status: string;
@@ -63,6 +65,8 @@ export function isJobIndexable(job: JobIndexingRow, now: Date = new Date()): boo
   if (job.deleted_at) return false;
   if (job.visibility !== "public") return false;
   if (job.confidential) return false;
+  // Off means the job stays on dsohire.com only: no Google for Jobs either.
+  if (job.distribution_enabled === false) return false;
   if (job.expires_at && new Date(job.expires_at).getTime() <= now.getTime()) return false;
   const dso = job.dso;
   if (!dso) return false;

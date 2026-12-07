@@ -167,6 +167,7 @@ function job(overrides: Partial<JobIndexingRow> = {}): JobIndexingRow {
     deleted_at: null,
     visibility: "public",
     confidential: false,
+    distribution_enabled: true,
     expires_at: null,
     dso: { status: "active", deleted_at: null, is_demo: false, slug: "acme-dental" },
     ...overrides,
@@ -185,6 +186,7 @@ test("isJobIndexable: every exclusion", () => {
   assert.equal(isJobIndexable(job({ deleted_at: "2026-10-01T00:00:00Z" }), NOW), false);
   assert.equal(isJobIndexable(job({ visibility: "internal_only" }), NOW), false);
   assert.equal(isJobIndexable(job({ confidential: true }), NOW), false);
+  assert.equal(isJobIndexable(job({ distribution_enabled: false }), NOW), false);
   assert.equal(isJobIndexable(job({ expires_at: "2026-10-19T11:59:59Z" }), NOW), false);
   assert.equal(isJobIndexable(job({ dso: null }), NOW), false);
   const dso = job().dso!;
