@@ -40,6 +40,32 @@ import {
   buildJobPostingJsonLd,
   type PublicJob,
 } from "@/lib/distribution/public-jobs";
+import { JOB_INDEXING_SELECT, isJobIndexable, type JobIndexingRow } from "@/lib/seo/job-indexing";
+import { privateJobLeaksParentName } from "@/lib/distribution/privacy";
+
+/**
+ * May this job leave dsohire.com (Google for Jobs markup + search indexing)?
+ * One rule with the Indexing API and feeds: isJobIndexable (active, public,
+ * not confidential, distribution on, not expired, real active DSO) AND, for a
+ * practice that hides its parent, its own text must not name the parent.
+ * When false the page still renders for direct visitors but carries no
+ * JobPosting JSON-LD and asks search engines not to index it.
+ */
+function jobMayLeaveDsoHire(input: {
+  row: JobIndexingRow;
+  isPublicAffiliated: boolean;
+  dsoName: string;
+  title: string | null;
+  description: string | null;
+}): boolean {
+  if (!isJobIndexable(input.row)) return false;
+  return !privateJobLeaksParentName({
+    isPublicAffiliated: input.isPublicAffiliated,
+    dsoName: input.dsoName,
+    title: input.title,
+    description: input.description,
+  });
+}
 import {
   getPracticeFit,
   getCachedPracticeFitNarrative,
@@ -98,15 +124,27 @@ const EMP_LABELS: Record<string, string> = {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
-  const { data: job } = await supabase
-    .from("jobs")
-    .select("title, description, role_category, status, deleted_at")
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data: job }, { data: affiliatedRpc }] = await Promise.all([
+    supabase
+      .from("jobs")
+      .select(`title, description, role_category, ${JOB_INDEXING_SELECT}, parent:dsos!jobs_dso_id_fkey(name)`)
+      .eq("id", id)
+      .maybeSingle(),
+    supabase.rpc("job_is_publicly_dso_affiliated", { p_job_id: id }),
+  ]);
 
   if (!job || (job.status as string) !== "active" || job.deleted_at) {
     return { title: "Job not found" };
   }
+
+  const parent = (job as unknown as { parent: { name: string } | null }).parent;
+  const mayLeave = jobMayLeaveDsoHire({
+    row: job as unknown as JobIndexingRow,
+    isPublicAffiliated: affiliatedRpc === true,
+    dsoName: parent?.name ?? "",
+    title: (job.title as string) ?? null,
+    description: (job.description as string) ?? null,
+  });
 
   const plainDescription = htmlToPlainText((job.description as string) ?? "").slice(
     0,
@@ -117,6 +155,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: `${job.title as string} · DSO Hire`,
     description: plainDescription,
     alternates: { canonical: `/jobs/${id}` },
+    // Only ever ADD noindex here (never index:true, which would override the
+    // site-wide pre-launch / demo noindex from the layout).
+    ...(mayLeave ? {} : { robots: { index: false, follow: true } }),
     openGraph: {
       title: job.title as string,
       description: plainDescription,
@@ -133,7 +174,7 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
   const { data: job } = await supabase
     .from("jobs")
     .select(
-      "id, dso_id, title, slug, description, employment_type, role_category, compensation_min, compensation_max, compensation_period, compensation_type, compensation_visible, variable_comp_enabled, variable_comp_target, variable_comp_structure, bonus_enabled, bonus_target, benefits, requirements, posted_at, expires_at, status, schedule_days, schedule_evenings, schedule_weekends, scope, external_links, corporate_function, work_mode, work_mode_detail, remote_state_restrictions, travel_expectation, travel_territory, reports_to, direct_reports_band, indirect_reports_band, authority_level, education_requirement, industry_experience, min_years_corporate_experience, max_years_corporate_experience, bonus_structure, equity_offered, equity_note, visibility, comp_model, guarantee_kind, guarantee_amount, guarantee_duration, percent_rate_min, percent_rate_max, percent_basis, percent_tiers_note, hygiene_exam_credited, hygienist_work_credited, lab_fee_policy, basis_exclusions_note, pay_cadence, est_annual_min, est_annual_max, worker_classification"
+      "id, dso_id, title, slug, description, employment_type, role_category, compensation_min, compensation_max, compensation_period, compensation_type, compensation_visible, variable_comp_enabled, variable_comp_target, variable_comp_structure, bonus_enabled, bonus_target, benefits, requirements, posted_at, expires_at, status, schedule_days, schedule_evenings, schedule_weekends, scope, external_links, corporate_function, work_mode, work_mode_detail, remote_state_restrictions, travel_expectation, travel_territory, reports_to, direct_reports_band, indirect_reports_band, authority_level, education_requirement, industry_experience, min_years_corporate_experience, max_years_corporate_experience, bonus_structure, equity_offered, equity_note, visibility, comp_model, guarantee_kind, guarantee_amount, guarantee_duration, percent_rate_min, percent_rate_max, percent_basis, percent_tiers_note, hygiene_exam_credited, hygienist_work_credited, lab_fee_policy, basis_exclusions_note, pay_cadence, est_annual_min, est_annual_max, worker_classification, confidential, distribution_enabled, deleted_at"
     )
     .eq("id", id)
     .maybeSingle();
@@ -149,7 +190,7 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
   ] = await Promise.all([
     supabase
       .from("dsos")
-      .select("id, name, slug, description, headquarters_city, headquarters_state")
+      .select("id, name, slug, description, headquarters_city, headquarters_state, status, deleted_at, is_demo")
       .eq("id", job.dso_id as string)
       .maybeSingle(),
     supabase
@@ -378,6 +419,29 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
         : null,
   };
   const jsonLd = buildJobPostingJsonLd(publicJob);
+  const showJobPostingJsonLd = jobMayLeaveDsoHire({
+    row: {
+      id,
+      status: job.status as string,
+      deleted_at: (job.deleted_at as string | null) ?? null,
+      visibility: job.visibility as string,
+      confidential: job.confidential === true,
+      distribution_enabled: job.distribution_enabled !== false,
+      expires_at: (job.expires_at as string | null) ?? null,
+      dso: dso
+        ? {
+            status: dso.status as string,
+            deleted_at: (dso.deleted_at as string | null) ?? null,
+            is_demo: dso.is_demo === true,
+            slug: dso.slug as string,
+          }
+        : null,
+    },
+    isPublicAffiliated,
+    dsoName,
+    title: job.title as string,
+    description: (job.description as string) ?? null,
+  });
 
   return (
     <SiteShell>
@@ -1052,13 +1116,12 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
         />
       )}
 
-      {/* JSON-LD JobPosting for Google for Jobs. E1.22 — internal-only jobs
-          are reachable by direct link but are NOT public postings, so we
-          suppress the structured data (this is also the hook the future
-          Google for Jobs feed uses to exclude internal roles). Keep in sync
-          with isJobIndexable() in src/lib/seo/job-indexing.ts, which decides
-          what is pushed to the Google Indexing API. */}
-      {(job.visibility as string) !== "internal_only" && (
+      {/* JSON-LD JobPosting for Google for Jobs, only when the job may leave
+          dsohire.com: the same isJobIndexable() rule the Indexing API uses
+          (internal-only, confidential, distribution off, expired all excluded)
+          plus the private-affiliation parent-name check. See
+          jobMayLeaveDsoHire above and src/lib/distribution/privacy.ts. */}
+      {showJobPostingJsonLd && (
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

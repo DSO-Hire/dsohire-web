@@ -24,6 +24,7 @@
 
 import { sanitizeTiptapHtml, htmlToPlainText } from "@/lib/html/sanitize-tiptap";
 import { isDistributionLive } from "@/lib/launch/gate";
+import { privateJobLeaksParentName, scopeRowsToDso } from "@/lib/distribution/privacy";
 
 // NOTE: the Supabase server client is imported LAZILY inside
 // getPublicJobsForDistribution (it pulls next/headers transitively). Keeping it
@@ -240,8 +241,31 @@ export async function getPublicJobsForDistribution(
   });
   if (error || !data) return [];
 
-  return (data as unknown as DistributionRpcRow[])
+  return selectDistributableJobs(data as unknown as DistributionRpcRow[], opts.dsoSlug);
+}
+
+/**
+ * Pure post-RPC pipeline every distribution surface goes through (exported so
+ * the privacy matrix test runs the exact production path). Privacy rules live
+ * in lib/distribution/privacy.ts: slug-scoped surfaces never list
+ * private-affiliation jobs under the DSO's slug, and a private-affiliation job
+ * whose own text names its parent never leaves DSO Hire at all.
+ */
+export function selectDistributableJobs(
+  rows: readonly DistributionRpcRow[],
+  dsoSlug?: string,
+): PublicJob[] {
+  return scopeRowsToDso(rows, dsoSlug)
     .filter((row) => !DEMO_DSO_SLUGS.has(row.dso_slug)) // redundant safety net
+    .filter(
+      (row) =>
+        !privateJobLeaksParentName({
+          isPublicAffiliated: row.is_public_affiliated,
+          dsoName: row.dso_name,
+          title: row.title,
+          description: row.description,
+        }),
+    )
     .map(mapRowToPublicJob);
 }
 
