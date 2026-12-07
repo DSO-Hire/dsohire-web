@@ -7,8 +7,12 @@
  *
  *   1. EXPIRY: jobs whose expires_at fell in the last 48h. If Google's
  *      metadata still shows the URL as live, send URL_DELETED.
- *   2. ACTIVATION: public jobs posted in the last 24h. If Google has no
- *      update at or after posted_at, send URL_UPDATED.
+ *   2. ACTIVATION: every live public job (newest first, up to
+ *      ROWS_PER_SWEEP). If Google has no update at or after posted_at, send
+ *      URL_UPDATED. Originally limited to jobs posted in the last 24h, which
+ *      meant a job that missed its real-time notice (e.g. posted before the
+ *      Indexing API key existed, Dec 2026) was never sent. The metadata read
+ *      skips jobs Google already has, so widening costs reads, not publishes.
  *
  * Google's metadata endpoint (read quota) is what tells us whether a URL was
  * already notified, so a job handled in real time costs no publish quota
@@ -38,7 +42,6 @@ export const maxDuration = 60;
 const MAX_PUBLISHES_PER_RUN = 100;
 const ROWS_PER_SWEEP = 100;
 const EXPIRY_LOOKBACK_MS = 48 * 60 * 60 * 1000;
-const ACTIVATION_LOOKBACK_MS = 24 * 60 * 60 * 1000;
 /** Stop starting new work this long into the run (maxDuration is 60s). */
 const TIME_BUDGET_MS = 50_000;
 
@@ -79,7 +82,7 @@ export async function GET(request: Request) {
     .select(select)
     .eq("status", "active")
     .is("deleted_at", null)
-    .gte("posted_at", new Date(started - ACTIVATION_LOOKBACK_MS).toISOString())
+    .not("posted_at", "is", null)
     .order("posted_at", { ascending: false })
     .limit(ROWS_PER_SWEEP);
   if (activeErr) errors.push(`activation query: ${activeErr.message}`);
