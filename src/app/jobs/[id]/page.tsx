@@ -36,6 +36,7 @@ import { ShareToLinkedIn } from "@/components/share-to-linkedin";
 import { loadJobAttachmentsWithUrls } from "@/lib/jobs/attachments";
 import { JobAttachmentsPublic } from "@/components/job-attachments-public";
 import { recordJobView } from "@/lib/analytics/record-view";
+import { withSourceParam } from "@/lib/analytics/source-param";
 import {
   buildJobPostingJsonLd,
   type PublicJob,
@@ -369,8 +370,10 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
   // applied (the guest route redirects any signed-in user to the account
   // route, so it only works when there is no session). When available it
   // leads: fewer steps, no account wall.
-  const accountApplyHref = `/jobs/${id}/apply`;
-  const guestApplyHref = `/jobs/${id}/apply/guest`;
+  // Carry ?source= (careers widget, feeds, LinkedIn...) into the application
+  // so it's credited to the channel, not just the job view.
+  const accountApplyHref = withSourceParam(`/jobs/${id}/apply`, sp.source);
+  const guestApplyHref = withSourceParam(`/jobs/${id}/apply/guest`, sp.source);
   const guestApplyAvailable =
     !existingApplicationId && !candidateAuthed && !viewer;
   const jobExpiresAt = (job.expires_at as string | null) ?? null;
