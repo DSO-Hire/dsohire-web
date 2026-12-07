@@ -9,6 +9,11 @@
   .instructions { max-width: 600px; margin-bottom: 28px; background: #FAF7F1; border: 1px solid #DAD5CB; border-left: 3px solid #4D7A60; padding: 14px 18px; font-size: 14px; line-height: 1.55; }
   .instructions strong { font-weight: 700; }
   .sig-card { max-width: 600px; background: #FFFFFF; border: 1px solid #DAD5CB; padding: 28px; }
+  .copy-row { max-width: 600px; margin: 0 0 14px 0; display: flex; align-items: center; gap: 12px; }
+  .copy-btn { background: #14233F; color: #FFFFFF; border: 0; padding: 11px 18px; font: 700 14px 'Helvetica Neue', Arial, sans-serif; cursor: pointer; transition: transform 120ms ease-out, background-color 120ms ease-out; }
+  .copy-btn:hover { background: #2F5D4F; }
+  .copy-btn:active { transform: scale(0.97); }
+  .copy-status { font-size: 13px; color: #2F5D4F; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -16,7 +21,7 @@
 <div class="instructions">
   <div><strong>Install</strong></div>
   <div style="margin-top: 6px;">
-    1. Click inside the white box, select the whole signature (click-drag from the photo to the address line), and copy.<br>
+    1. Click <strong>Copy signature</strong> below. (It copies the photo and logo too. Selecting by hand often leaves the photo behind.)<br>
     2. <strong>Outlook web (M365):</strong> Settings → Mail → Compose and reply → Email signature → paste → Save. Tick "include on new messages" and "on replies".<br>
     3. <strong>Apple Mail:</strong> Settings → Signatures → pick the cam@dsohire.com account → + → untick "Always match my default message font" → paste.<br>
     4. <strong>Gmail:</strong> Settings → See all settings → Signature → Create new → paste → Save changes at the bottom.<br>
@@ -24,7 +29,12 @@
   </div>
 </div>
 
-<div class="sig-card">
+<div class="copy-row">
+  <button type="button" class="copy-btn" id="copy-sig">Copy signature</button>
+  <span class="copy-status" id="copy-status" aria-live="polite"></span>
+</div>
+
+<div class="sig-card" id="sig">
 <!-- ============================================================
      DSO Hire: Cam Eslinger email signature (2026-12-07)
      Table layout + inline styles only (Outlook, Gmail, Apple Mail).
@@ -81,5 +91,38 @@
 </table>
 </div>
 
+<script>
+(function () {
+  var btn = document.getElementById('copy-sig');
+  var status = document.getElementById('copy-status');
+  var sig = document.getElementById('sig');
+  function done(msg) { status.textContent = msg; setTimeout(function () { status.textContent = ''; }, 4000); }
+  function fallback() {
+    var range = document.createRange();
+    range.selectNodeContents(sig);
+    var sel = window.getSelection();
+    sel.removeAllRanges(); sel.addRange(range);
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    sel.removeAllRanges();
+    done(ok ? 'Copied. Paste it into your signature settings.' : 'Copy failed. Press Cmd+A, copy, and delete the instructions after pasting.');
+  }
+  btn.addEventListener('click', function () {
+    var table = sig.querySelector('table');
+    var html = table.outerHTML;
+    if (navigator.clipboard && window.ClipboardItem) {
+      var item = new ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([sig.innerText], { type: 'text/plain' })
+      });
+      navigator.clipboard.write([item]).then(function () {
+        done('Copied. Paste it into your signature settings.');
+      }, fallback);
+    } else {
+      fallback();
+    }
+  });
+})();
+</script>
 </body>
 </html>
