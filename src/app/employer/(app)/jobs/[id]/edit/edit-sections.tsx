@@ -52,6 +52,7 @@ import { CompensationSection } from "../../compensation-section";
 // builder + children-slot pattern as the create wizard).
 import {
   CompModelBuilder,
+  salaryVsPercentFromSimple,
   type CompModelState,
 } from "../../comp-model-builder";
 import {
@@ -1270,6 +1271,17 @@ function DetailsSection({
           variableCompStructure={variableCompStructure}
           onVariableCompStructure={(v) => {
             setVariableCompStructure(v);
+            touch();
+          }}
+          onSwitchToSalaryVsPercent={() => {
+            setCompModelState(
+              salaryVsPercentFromSimple(compModelState, {
+                compMin,
+                compPeriod,
+                variableCompStructure,
+              })
+            );
+            setVariableCompEnabled(false);
             touch();
           }}
           bonusEnabled={bonusEnabled}

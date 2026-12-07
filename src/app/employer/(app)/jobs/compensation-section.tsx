@@ -27,9 +27,15 @@
  */
 
 import { useEffect } from "react";
-import { computeOte, formatUsd, type CompensationType } from "@/lib/comp/ote";
+import {
+  computeOte,
+  formatUsd,
+  looksLikeProductionPercent,
+  type CompensationType,
+} from "@/lib/comp/ote";
 import { PAY_TRANSPARENCY_DISCLAIMER } from "@/lib/compliance/pay-transparency";
 import { PayBenchmarkHint } from "./pay-benchmark-hint";
+import { Button } from "@/components/ui/button";
 
 /**
  * Pay-transparency enforcement, computed by the wizard from the job's
@@ -171,6 +177,15 @@ export interface CompensationSectionProps {
   bonusStructure: string;
   onBonusStructure: (v: string) => void;
 
+  /**
+   * Clinical wizards only. Switches the posting to the structured
+   * "Salary vs % (greater of)" model, seeded from these fields. When set,
+   * a production/collections % typed into variable pay is flagged and kept
+   * out of the OTE total, because dental production pay is greater-of, not
+   * stacked on base (lib/comp/ote.ts looksLikeProductionPercent).
+   */
+  onSwitchToSalaryVsPercent?: () => void;
+
   // Equity component (reuses jobs.equity_offered + equity_note)
   equityOffered: boolean;
   onEquityOffered: (v: boolean) => void;
@@ -254,12 +269,18 @@ export function CompensationSection(props: CompensationSectionProps) {
     ? COMP_TYPE_OPTIONS.filter((o) => o.value !== "doe")
     : COMP_TYPE_OPTIONS;
 
+  const clinical = !!props.onSwitchToSalaryVsPercent;
+  const productionPercent =
+    clinical &&
+    props.variableCompEnabled &&
+    looksLikeProductionPercent(props.variableCompStructure);
+
   const ote = computeOte({
     compensationType: props.compType,
     compensationMin: numOrNull(props.compMin),
     compensationMax: numOrNull(props.compMax),
     compensationPeriod: props.compPeriod,
-    variableCompEnabled: props.variableCompEnabled,
+    variableCompEnabled: props.variableCompEnabled && !productionPercent,
     variableCompTarget: numOrNull(props.variableCompTarget),
     bonusEnabled: props.bonusEnabled,
     bonusTarget: numOrNull(props.bonusTarget),
@@ -469,7 +490,11 @@ export function CompensationSection(props: CompensationSectionProps) {
           <ComponentRow
             accent={props.accent}
             label="Commission / variable pay"
-            hint="Production-based, deal commission, collections %, etc."
+            hint={
+              clinical
+                ? "Paid on top of the base. Paying a % of production or collections? Use Salary vs % above."
+                : "Production-based, deal commission, collections %, etc."
+            }
             enabled={props.variableCompEnabled}
             onEnabled={props.onVariableCompEnabled}
           >
@@ -494,6 +519,38 @@ export function CompensationSection(props: CompensationSectionProps) {
                 />
               </div>
             </div>
+            {productionPercent && (
+              <div
+                role="alert"
+                className="mt-4 border border-[var(--rule-strong)] bg-card p-4"
+              >
+                <p className="text-sm font-bold text-ink">
+                  This reads as production pay, which this field would add on
+                  top of the base.
+                </p>
+                <p className="mt-1 text-xs text-slate-body leading-snug">
+                  Most dental deals pay the greater of the base or the
+                  percentage, not both. Here, a {formatUsd(ote.base ?? 0)} base
+                  plus a{" "}
+                  {formatUsd(numOrNull(props.variableCompTarget) ?? 0)} target
+                  would show candidates{" "}
+                  {formatUsd(
+                    (ote.base ?? 0) + (numOrNull(props.variableCompTarget) ?? 0)
+                  )}
+                  , which overstates the job. Set it up as Salary vs % and add
+                  your estimated annual pay instead.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="heritage"
+                  className="mt-3"
+                  onClick={props.onSwitchToSalaryVsPercent}
+                >
+                  Switch to Salary vs % (greater of)
+                </Button>
+              </div>
+            )}
           </ComponentRow>
 
           {/* Bonus */}
@@ -548,6 +605,12 @@ export function CompensationSection(props: CompensationSectionProps) {
       </div>
 
       {/* ── OTE note ── */}
+      {productionPercent && !ote.hasVariable && (
+        <p className="mt-5 text-2xs text-slate-meta leading-snug" aria-live="polite">
+          Production pay isn&apos;t added to an On-Target Earnings total.
+          Candidates see the base and the percentage as written.
+        </p>
+      )}
       {ote.hasVariable && (
         <div
           className={`mt-5 border ${a.tintBorder} ${a.tintBg} p-4`}
