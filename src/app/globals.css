@@ -2443,8 +2443,9 @@ html {
   display: grid; grid-template-columns: var(--dim-w) minmax(0, 1fr) minmax(0, 1fr);
   column-gap: var(--gap); padding: 0 var(--px); align-items: center;
 }
-/* Rows keep 5px under the text for the bar, so it never crosses a line. */
-.pfm-row { padding-bottom: 8px; }
+/* The bar is drawn on the row's bottom divider (it replaces the hairline),
+   so it can never cross a line of text at any row height. */
+.pfm-row { padding-bottom: 3px; }
 .pfm-head { flex: none; height: 2.1rem; border-bottom: 1px solid var(--rule-strong); }
 .pfm-h {
   position: relative; display: inline-flex; align-items: center; gap: 0.3rem; justify-self: start;
@@ -2472,8 +2473,17 @@ html {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
 .pfm-ans-skip { color: var(--slate-meta); font-weight: 400; }
+/* Every bar sits in a faint full-width lane, so its length reads as a
+   share of the scale (how much the factor counts) instead of an underline
+   that stops short. Lane = full weight scale, track = this factor's
+   weight, fill = how closely the answers agree. */
+.pfm-row::before {
+  content: ""; position: absolute; left: calc(var(--px) + var(--dim-w) + var(--gap)); bottom: 0;
+  width: var(--ans-w); height: 3px; opacity: var(--bar, 0);
+  background: color-mix(in oklab, var(--ink) 6%, transparent);
+}
 .pfm-bar {
-  position: absolute; left: calc(var(--px) + var(--dim-w) + var(--gap)); bottom: 3px; height: 3px;
+  position: absolute; left: calc(var(--px) + var(--dim-w) + var(--gap)); bottom: 0; height: 3px;
   background: var(--rule-strong); opacity: var(--bar, 0);
 }
 .pfm-fill { display: block; height: 100%; background: var(--ink); transform-origin: 0 50%; }
