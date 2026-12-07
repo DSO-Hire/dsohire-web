@@ -8,6 +8,13 @@
  * emails the lead-notify list: "Bridgeway just opened the live demo."
  * Anonymous opens insert one row each (demo traffic count).
  *
+ * The alert only fires when the label matches a CRM account (stored demo
+ * key or the key its name produces). Email security scanners pre-open
+ * links and sometimes rewrite the ?for= text (Dec 2026: "Rising Tide Dental
+ * Partners" arrived as "Evfvat Gvef Efagby Cbegafef" from an old headless
+ * Chrome), which used to send a fake "just opened" alert. Unmatched opens
+ * are still recorded and show in /crm/inbox as "No CRM match".
+ *
  * If DEMO_EVENTS_SECRET is set on prod, the call must carry it in
  * x-demo-events-secret (set the same value on the demo project).
  */
@@ -16,7 +23,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email/send";
 import { leadNotifyList } from "@/lib/marketing/notify";
-import { sanitizeForLabel, forKey } from "@/lib/marketing/demo";
+import { sanitizeForLabel, forKey, buildDemoAccountIndex } from "@/lib/marketing/demo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -77,22 +84,36 @@ export async function POST(request: Request) {
     }
   }
 
+  // Alert only for opens that match a CRM account (see header).
+  const { data: accts } = await supabase
+    .from("crm_accounts")
+    .select("id, name, demo_for_key")
+    .is("archived_at", null)
+    .limit(5000);
+  const account = buildDemoAccountIndex(
+    (accts ?? []) as Array<{ id: string; name: string; demo_for_key: string | null }>,
+  ).get(key);
+  if (!account) {
+    return NextResponse.json({ ok: true, visits, matched: false });
+  }
+
   const quiet = !lastNotified || now.getTime() - new Date(lastNotified).getTime() > NOTIFY_QUIET_MS;
   if (quiet) {
     await supabase.from("demo_visits").update({ last_notified_at: now.toISOString() }).eq("for_key", key);
     try {
       await sendEmail({
         to: leadNotifyList(),
-        subject: `[DSO Hire] ${label} just opened the live demo${visits > 1 ? ` (visit ${visits})` : ""}`,
+        subject: `[DSO Hire] ${account.name} just opened the live demo${visits > 1 ? ` (visit ${visits})` : ""}`,
         template: "internal.demo_visit",
         text: [
           visits > 1
-            ? `${label} opened the live demo again (visit ${visits}).`
-            : `${label} opened the live demo for the first time.`,
+            ? `${account.name} opened the live demo again (visit ${visits}).`
+            : `${account.name} opened the live demo for the first time.`,
           "",
           "They're in the read-only employer app right now. A same-day follow-up lands while it's fresh.",
           "",
-          "All demo opens: https://dsohire.com/admin/leads",
+          `Account: https://dsohire.com/crm/accounts/${account.id}`,
+          "All demo opens: https://dsohire.com/crm/inbox?tab=demos",
         ].join("\n"),
       });
     } catch (err) {
@@ -100,5 +121,5 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, visits });
+  return NextResponse.json({ ok: true, visits, matched: true });
 }
