@@ -2414,6 +2414,103 @@ html {
   font-size: var(--text-xs); font-weight: 600; color: var(--slate-body); font-variant-numeric: tabular-nums;
 }
 
+/* Board story phone stage (2026-12-07): the real mobile pipeline (job
+   header, stage tabs with counts, one card list) instead of a camera
+   cropping the 1000px desktop board. Card positions come from the same
+   paths as desktop; --slot is the card's slot in its column. */
+.ocm { display: none; }
+@media (max-width: 1023.98px) {
+  html.ocs-live .ocb .ocs-frame { display: none; }
+  html.ocs-live .ocb .ocm { display: block; position: relative; overflow: hidden; order: -1; min-height: 0; }
+  html.ocs-live .ocb .ocs-chapters { height: 9rem; }
+  html.ocs-live .ocb .ocs-chapter-title { font-size: 1.25rem; }
+  html.ocs-live .ocb .ocs-chapter p { font-size: var(--text-xs); line-height: 1.45; }
+  html.ocs-live .ocb .ocs-chapter p.mt-4 { margin-top: 0.375rem; }
+}
+.ocm-stage {
+  position: absolute; left: 50%; top: 50%; transform: translate3d(-50%, -50%, 0);
+  width: min(calc(100% - 2rem), 34rem); height: min(calc(100% - 1.375rem), 44rem);
+  display: flex; flex-direction: column; overflow: hidden; container-type: size;
+  background: var(--card); border: 1px solid var(--rule-strong); box-shadow: var(--menu-shadow);
+}
+/* Short screens: keep the $0 payoff in view. Drop the footnote, the
+   subtitle and the Role row (the caption already says both). */
+@container (max-height: 26rem) {
+  .ocm-receipt > div > p { display: none; }
+}
+@container (max-height: 22rem) {
+  .ocm-receipt > div > div.text-xs { display: none; }
+  .ocm-receipt dl:first-of-type > div:first-child { display: none; }
+  .ocm-receipt dl { margin-top: 0.4rem; }
+  .ocm-receipt dl > div { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+  .ocm-receipt [data-f="zero"] { font-size: 1.875rem; }
+}
+.ocm-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.875rem; border-bottom: 1px solid var(--rule); }
+.ocm-status { position: relative; flex: none; display: inline-flex; align-items: center; height: 1.5rem; padding: 0 0.5rem; font-size: var(--text-2xs); font-weight: 700; }
+.ocm-draft { position: absolute; inset: 0; display: inline-flex; align-items: center; padding: 0 0.5rem; color: var(--slate-meta); background: color-mix(in oklab, var(--ink) 5%, transparent); opacity: calc(1 - var(--pub, 0)); }
+.ocm-live { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--heritage-deep); opacity: var(--pub, 0); }
+/* Tabs keep full labels at natural width (like the live mobile pipeline);
+   on narrow screens the strip slides to keep the active stage in view. */
+.ocm-tabs { position: relative; flex: none; overflow: hidden; border-bottom: 1px solid var(--rule-strong); }
+.ocm-strip {
+  position: relative; display: flex; justify-content: space-between; gap: 1.1rem; min-width: 100%; width: max-content;
+  padding: 0 0.875rem; transform: translate3d(calc(var(--strip-x, 0) * 1px), 0, 0);
+}
+.ocm-tab {
+  display: flex; flex-direction: column; align-items: center; gap: 0; flex: none; white-space: nowrap; padding: 0.3rem 0 0.35rem; line-height: 1.25;
+  font-size: var(--text-2xs); font-weight: 600; letter-spacing: -0.01em;
+  color: color-mix(in oklab, var(--ink) calc(var(--on, 0) * 100%), var(--slate-meta));
+}
+.ocm-tab b { font-weight: 800; }
+.ocm-ul { position: absolute; left: 0; bottom: -1px; width: calc(var(--ul-w, 0) * 1px); height: 2px; background: var(--heritage); transform: translate3d(calc(var(--ul-x, 0) * 1px), 0, 0); }
+.ocm-tools { flex: none; display: flex; align-items: center; gap: 0.375rem; padding: 0.3rem 0.875rem; border-bottom: 1px solid var(--rule); font-size: var(--text-2xs); color: var(--slate-meta); }
+.ocm-sort-a { padding: 0 0.375rem; opacity: calc(1 - var(--sorted, 0) * 0.55); }
+.ocm-sort-b {
+  display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.05rem 0.375rem; font-weight: 700; color: var(--heritage-deep);
+  background: color-mix(in oklab, var(--heritage) calc(var(--sorted, 0) * 12%), transparent);
+  opacity: calc(0.35 + var(--sorted, 0) * 0.65);
+}
+.ocm-list {
+  position: relative; flex: 1; min-height: 0; container-type: size;
+  /* A card that doesn't fit fades out at the bottom like a scrolling list. */
+  mask-image: linear-gradient(to bottom, black calc(100% - 1.75rem), transparent);
+}
+.ocm-card, .ocm-more {
+  --card-h: clamp(2.7rem, calc((100cqh - 2.1rem) / 5 - 6px), 4.25rem);
+  position: absolute; left: 0.75rem; right: 0.75rem; top: 0.45rem; height: var(--card-h);
+}
+.ocm-card {
+  opacity: var(--o, 0);
+  transform:
+    translate3d(calc(var(--dx, 0) * 1px), calc(var(--slot, 0) * (var(--card-h) + 6px)), 0)
+    scale(calc(1 + var(--lift, 0) * 0.02));
+  box-shadow: 0 calc(var(--lift, 0) * 14px) calc(var(--lift, 0) * 24px) -12px rgb(7 15 28 / calc(var(--lift, 0) * 0.16));
+}
+.ocm-cardface {
+  height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 0.15rem;
+  padding: 0.3rem 0.625rem; background: var(--card);
+  border: 1px solid var(--rule); border-left: 3px solid color-mix(in oklab, var(--heritage) 70%, transparent);
+  outline: 2px solid color-mix(in oklab, var(--heritage) calc(var(--hl, 0) * 100%), transparent); outline-offset: -1px;
+}
+.ocm-fit { opacity: var(--fit, 0); }
+.ocm-cmt { opacity: var(--cmt, 0); }
+.ocm-more { height: auto; transform: translate3d(0, calc(5 * (var(--card-h) + 6px)), 0); padding-left: 0.25rem; font-size: var(--text-2xs); font-weight: 600; color: var(--slate-meta); opacity: 0; }
+.ocm-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1rem; text-align: center; font-size: var(--text-xs); color: var(--slate-meta); opacity: 0; }
+.ocm-toast {
+  position: absolute; left: 0.75rem; right: 0.75rem; bottom: 0.75rem;
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.7rem;
+  background: var(--card); border: 1px solid var(--rule); box-shadow: var(--menu-shadow);
+  font-size: var(--text-xs); color: var(--slate-body);
+  opacity: var(--a, 0); transform: translate3d(0, calc((1 - var(--a, 0)) * 10px), 0);
+}
+.ocm-receipt { position: absolute; inset: 0; transform: translate3d(0, calc((1 - var(--in, 0)) * 104%), 0); }
+.ocm-receipt > div { padding: 0.9rem 1rem 0.75rem; border: 0; }
+.ocm-receipt > div > p { padding-top: 0.5rem; }
+.ocm-receipt dl { margin-top: 0.6rem; }
+.ocm-receipt dl > div { padding-top: 0.35rem; padding-bottom: 0.35rem; }
+.ocm-receipt [data-f="zero"] { font-size: 2.25rem; }
+.ocm-receipt .ocs-zero-line { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--zero, 0)); }
+
 /* PracticeFit phone stage (2026-12-07): a three-column match sheet that
    fills the screen (Factor · Her answer · The practice) instead of the
    desktop scene cropped by a camera. Rows share the height (flex), so the

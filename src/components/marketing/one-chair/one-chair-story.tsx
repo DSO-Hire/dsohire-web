@@ -12,9 +12,13 @@
  * - Stacked (default): each chapter is a caption plus a finished snapshot.
  *   This is what phones, reduced motion, no-JS and crawlers get. Nothing is
  *   ever hidden waiting for script.
- * - Pinned (html.ocs-live at >= 1024px): a sticky stage, ~118svh per
- *   chapter. An inline script sets `ocs-live` before first paint (only when
- *   motion is allowed), so there is no layout swap after hydration.
+ * - Pinned (html.ocs-live): a sticky stage, ~118svh per chapter. An inline
+ *   script sets `ocs-live` before first paint (only when motion is
+ *   allowed), so there is no layout swap after hydration. Desktop
+ *   (>= 1024px) films the board with a camera; phones (2026-12-07) get the
+ *   real mobile pipeline instead (PhonePipeline + createPhoneScene): stage
+ *   tabs and one card list, driven by the same card paths so the counts
+ *   always agree with the desktop board.
  *
  * Engine: subscribes to the shared scroll loop (scroll/scroll-loop.ts).
  * measure() reads layout on resize only; frame() turns the smoothed scroll
@@ -33,7 +37,6 @@ import {
   BOARD_W,
   CALLOUTS,
   CAMERA,
-  CAMERA_PHONE,
   CARDS,
   CHAPTERS,
   CHAPTER_COPY,
@@ -53,6 +56,8 @@ import {
   type StoryCard,
 } from "./data";
 import { BoardHeader, CardFace, Receipt } from "./board-parts";
+import { MessageCircle } from "lucide-react";
+import { PracticeFitMark } from "@/components/practice-fit/brand/practice-fit-mark";
 
 /** Runs before first paint: opt into the pinned layout only when motion is allowed. */
 export { SCENE_BOOT as OCS_BOOT } from "@/components/marketing/scroll/scroll-loop";
@@ -71,11 +76,11 @@ export function OneChairStory() {
     // Pinned at every width (phones get their own layout and camera);
     // reduced motion never gets ocs-live, so it keeps the stacked snapshots.
     if (!ensureSceneLive()) return;
-    return subscribeScene(createScene(root));
+    return subscribeScene(createStory(root));
   }, []);
 
   return (
-    <section ref={rootRef} className="ocs" aria-labelledby="ocs-title" style={{ "--n": CHAPTERS } as React.CSSProperties}>
+    <section ref={rootRef} className="ocs ocb" aria-labelledby="ocs-title" style={{ "--n": CHAPTERS } as React.CSSProperties}>
       <div className="ocs-track">
         <div className="ocs-sticky">
           <div className="ocs-captions">
@@ -148,10 +153,111 @@ export function OneChairStory() {
               <span className="text-slate-meta">just now</span>
             </div>
           </div>
+          <PhonePipeline />
         </div>
       </div>
       <p className="ocs-footnote text-2xs text-slate-meta">Sample board and names. Fee math from BLS OEWS May 2025 and a published agency rate card.</p>
     </section>
+  );
+}
+
+
+/* ── Phone pipeline (< 1024px): the real mobile pipeline, not a camera ── */
+
+const FIT_TONE_M: Record<string, string> = {
+  excellent: "bg-ink text-ivory border-ink",
+  strong: "bg-ink/15 text-ink border-ink/40",
+  solid: "bg-ink/5 text-ink/80 border-ink/20",
+  light: "bg-ink/10 text-ink/70 border-ink/20",
+  low: "bg-ink/5 text-ink/50 border-ink/15",
+};
+
+function PhoneCard({ c }: { c: StoryCard }) {
+  return (
+    <div className="ocm-cardface">
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <span className="text-sm font-bold text-ink truncate">
+          {c.name} <span className="text-2xs font-normal text-slate-meta tabular-nums">· {c.years}y</span>
+        </span>
+        <span className="text-2xs text-slate-meta tabular-nums shrink-0">{c.days}d in stage</span>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <span className="inline-flex items-center px-1.5 h-5 text-2xs font-semibold whitespace-nowrap border border-[var(--rule-strong)] text-slate-body">
+          {c.license}
+        </span>
+        <span className={`ocm-fit inline-flex items-center gap-0.5 h-5 border border-l-2 px-1 text-2xs font-semibold whitespace-nowrap ${FIT_TONE_M[c.bucket]}`}>
+          <PracticeFitMark className="h-2.5 w-2.5" />
+          {c.fitLabel}
+        </span>
+        {c.comments && (
+          <span className="ocm-cmt ml-auto inline-flex items-center gap-0.5 text-2xs text-slate-meta tabular-nums">
+            <MessageCircle className="h-3 w-3" />
+            {c.comments.count}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PhonePipeline() {
+  return (
+    <div className="ocm" aria-hidden>
+      <div className="ocm-stage">
+        <div className="ocm-head">
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-ink truncate">Dental hygienist</div>
+            <div className="text-2xs text-slate-meta truncate">Cherry Creek · Bridgeway Dental Partners</div>
+          </div>
+          <span className="ocm-status">
+            <span className="ocm-draft">Draft</span>
+            <span className="ocm-live">
+              <span className="block h-1.5 w-1.5 rounded-full bg-heritage" />
+              Published
+            </span>
+          </span>
+        </div>
+        <div className="ocm-tabs">
+          {/* Same pattern as the live mobile pipeline (mobile-stage-tabs.tsx):
+              full labels in a strip that slides to keep the active stage in view. */}
+          <div className="ocm-strip">
+            {STAGES.map((label, i) => (
+              <span key={label} className="ocm-tab" data-mtab={i}>
+                <span>{label}</span>
+                <b data-mcount={i} className="tabular-nums">0</b>
+              </span>
+            ))}
+            <span className="ocm-ul" />
+          </div>
+        </div>
+        <div className="ocm-tools">
+          <span>Sort</span>
+          <span className="ocm-sort-a">Applied</span>
+          <span className="ocm-sort-b">
+            <PracticeFitMark className="h-2.5 w-2.5" />
+            PracticeFit
+          </span>
+        </div>
+        <div className="ocm-list">
+          {CARDS.map((c) => (
+            <div key={c.id} className="ocm-card" data-mcard={c.id}>
+              <PhoneCard c={c} />
+            </div>
+          ))}
+          <div className="ocm-more">+{HIDDEN_NEW} more applicants</div>
+          <div className="ocm-empty">Applicants appear here as they apply.</div>
+        </div>
+        <div className="ocm-toast">
+          <span className="block h-1.5 w-1.5 rounded-full bg-heritage shrink-0" />
+          <span>
+            <b className="font-semibold text-ink">Dr. Imani Brooks</b> moved Megan Hale to Interview
+          </span>
+        </div>
+        <div className="ocm-receipt">
+          <Receipt counted={false} />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -323,20 +429,6 @@ function cardPos(c: StoryCard, P: number): { x: number; y: number; o: number; li
   return { x, y, o, lift, col: o > 0.5 ? col : -1 };
 }
 
-function camPhoneAt(P: number) {
-  let a = CAMERA_PHONE[0];
-  let b = CAMERA_PHONE[CAMERA_PHONE.length - 1];
-  for (let i = 0; i < CAMERA_PHONE.length - 1; i++) {
-    if (P >= CAMERA_PHONE[i].at && P <= CAMERA_PHONE[i + 1].at) {
-      a = CAMERA_PHONE[i];
-      b = CAMERA_PHONE[i + 1];
-      break;
-    }
-  }
-  const t = a === b ? 1 : settle(range(P, a.at, b.at));
-  return { fx: a.fx + (b.fx - a.fx) * t, fy: a.fy + (b.fy - a.fy) * t, vw: a.vw + (b.vw - a.vw) * t };
-}
-
 function camAt(P: number) {
   let a = CAMERA[0];
   let b = CAMERA[CAMERA.length - 1];
@@ -395,7 +487,6 @@ function createScene(root: HTMLElement) {
   let fw = 0;
   let fh = 0;
   let fit = 1;
-  let phone = false;
   const fieldOffsets: Record<string, Pt> = {};
 
   let P = -1; // displayed progress (paced)
@@ -407,7 +498,6 @@ function createScene(root: HTMLElement) {
     trackSpan = Math.max(1, track.offsetHeight - window.innerHeight);
     fw = frameEl.clientWidth;
     fh = frameEl.clientHeight;
-    phone = window.innerWidth < 1024;
     fit = Math.min((fw - 64) / BOARD_W, (fh - 96) / BOARD_H);
     svg.setAttribute("viewBox", `0 0 ${fw} ${fh}`);
     // Card fields anchor at their right edge (each is rightmost in its row).
@@ -435,11 +525,10 @@ function createScene(root: HTMLElement) {
 
   const write = (p: number) => {
     // Camera
-    const k = phone ? camPhoneAt(p) : camAt(p);
-    // Phone keys frame vw world px across; capped so tablets don't over-zoom.
-    const s = "vw" in k ? fw / Math.max(k.vw, fw / 1.5) : fit * k.zoom;
+    const k = camAt(p);
+    const s = fit * k.zoom;
     const tx = fw / 2 - k.fx * s;
-    const ty = fh / 2 - k.fy * s + (phone ? 0 : 24);
+    const ty = fh / 2 - k.fy * s + 24;
     cam.style.setProperty("--tx", tx.toFixed(2));
     cam.style.setProperty("--ty", ty.toFixed(2));
     cam.style.setProperty("--s", s.toFixed(4));
@@ -544,6 +633,157 @@ function createScene(root: HTMLElement) {
         write(P);
       }
       return moving || Math.abs(target - P) > 1e-4;
+    },
+  };
+}
+
+/* ── Phone scene (< 1024px) ──
+   Reads the same card paths as the desktop board (cardPos), so a card's
+   column and slot, the stage counts and every timing match. The visible
+   tab follows the hero: it's New until she leaves, then her column. A
+   card shows when its column is the visible tab; between columns it
+   slides sideways and fades. JS writes custom properties and a few
+   textContents only. */
+
+const colOf = (x: number) => (x - BOARD.pad) / (BOARD.colW + BOARD.gap);
+const slotOf = (y: number) => (y - slotY(0)) / (BOARD.cardH + BOARD.cardGap);
+
+function createPhoneScene(root: HTMLElement) {
+  const stage = root.querySelector<HTMLElement>(".ocm")!;
+  const q = <T extends Element>(s: string) => stage.querySelector<T>(s)!;
+  const track = root.querySelector<HTMLElement>(".ocs-track")!;
+  const head = q<HTMLElement>(".ocm-head");
+  const tools = q<HTMLElement>(".ocm-tools");
+  const tabEls = STAGES.map((_, i) => q<HTMLElement>(`[data-mtab="${i}"]`));
+  const counts = STAGES.map((_, i) => q<HTMLElement>(`[data-mcount="${i}"]`));
+  const cards = CARDS.map((c) => ({ c, el: q<HTMLElement>(`[data-mcard="${c.id}"]`) }));
+  const more = q<HTMLElement>(".ocm-more");
+  const empty = q<HTMLElement>(".ocm-empty");
+  const toast = q<HTMLElement>(".ocm-toast");
+  const receipt = q<HTMLElement>(".ocm-receipt");
+  const nums = {
+    salary: receipt.querySelector<HTMLElement>('[data-n="salary"]')!,
+    low: receipt.querySelector<HTMLElement>('[data-n="low"]')!,
+    high: receipt.querySelector<HTMLElement>('[data-n="high"]')!,
+  };
+  const chapters = Array.from(root.querySelectorAll<HTMLElement>(".ocs-chapter"));
+  const steps = Array.from(root.querySelectorAll<HTMLElement>(".ocs-step > span"));
+
+  const ul = q<HTMLElement>(".ocm-ul");
+  const strip = q<HTMLElement>(".ocm-strip");
+  let stripMax = 0;
+  let viewW = 0;
+  let trackTop = 0;
+  let trackSpan = 1;
+  let P = -1;
+  let lastText: string[] = [];
+  let tabBox: { x: number; w: number }[] = [];
+
+  const measure = () => {
+    trackTop = track.getBoundingClientRect().top + window.scrollY;
+    trackSpan = Math.max(1, track.offsetHeight - window.innerHeight);
+    tabBox = tabEls.map((el) => ({ x: el.offsetLeft, w: el.offsetWidth }));
+    viewW = strip.parentElement!.clientWidth;
+    stripMax = Math.max(0, strip.scrollWidth - viewW);
+    P = -1;
+  };
+
+  const write = (p: number) => {
+    head.style.setProperty("--pub", range(p, PUBLISHED_AT, PUBLISHED_AT + 0.06).toFixed(3));
+    tools.style.setProperty("--sorted", range(p, SORT_SWITCH, SORT_SWITCH + 0.05).toFixed(3));
+
+    const heroPos = cardPos(hero, p);
+    const tab = Math.max(0, colOf(heroPos.x));
+    // Underline glides between the measured tab boxes (columns differ in width).
+    const t0 = Math.min(STAGES.length - 1, Math.floor(tab));
+    const t1 = Math.min(STAGES.length - 1, t0 + 1);
+    const ft = tab - t0;
+    if (tabBox.length) {
+      const ux = tabBox[t0].x + (tabBox[t1].x - tabBox[t0].x) * ft;
+      const uw = tabBox[t0].w + (tabBox[t1].w - tabBox[t0].w) * ft;
+      ul.style.setProperty("--ul-x", ux.toFixed(1));
+      ul.style.setProperty("--ul-w", uw.toFixed(1));
+      // Narrow screens: slide the strip so the active tab stays centered-ish.
+      const shift = Math.min(stripMax, Math.max(0, ux + uw / 2 - viewW / 2));
+      strip.style.setProperty("--strip-x", (-shift).toFixed(1));
+    }
+    tabEls.forEach((el, i) => el.style.setProperty("--on", clamp01(1 - Math.abs(i - tab)).toFixed(3)));
+
+    const colCount = [0, 0, 0, 0, 0];
+    cards.forEach(({ c, el }, i) => {
+      const pos = cardPos(c, p);
+      const col = colOf(pos.x);
+      const vis = clamp01(1 - Math.abs(col - tab) * 1.6);
+      el.style.setProperty("--slot", slotOf(pos.y).toFixed(3));
+      el.style.setProperty("--dx", ((col - tab) * 56).toFixed(1));
+      el.style.setProperty("--o", (pos.o * vis).toFixed(3));
+      el.style.setProperty("--lift", pos.lift.toFixed(3));
+      el.style.setProperty("--fit", range(p, FIT_REVEAL.from + i * 0.04, FIT_REVEAL.from + i * 0.04 + 0.12).toFixed(3));
+      if (c.comments) el.style.setProperty("--cmt", range(p, c.comments.at, c.comments.at + 0.08).toFixed(3));
+      if (c.hero) el.style.setProperty("--hl", (range(p, 3.0, 3.1) * (1 - range(p, 4.4, 4.5))).toFixed(3));
+      if (pos.col >= 0) colCount[pos.col]++;
+    });
+    colCount[0] += Math.round(HIDDEN_NEW * range(p, COUNT_UP.from + 0.3, COUNT_UP.to));
+    const text = colCount.map(String);
+    counts.forEach((el, i) => {
+      if (lastText[i] !== text[i]) el.textContent = text[i];
+    });
+    lastText = text;
+
+    const onNew = clamp01(1 - tab * 1.6);
+    more.style.opacity = (range(p, COUNT_UP.from + 0.4, COUNT_UP.to) * onNew).toFixed(3);
+    empty.style.opacity = (range(p, 0.7, 0.8) * (1 - range(p, 1.0, 1.1))).toFixed(3);
+    toast.style.setProperty("--a", (range(p, TOAST.from, TOAST.from + 0.04) * (1 - range(p, TOAST.to - 0.04, TOAST.to))).toFixed(3));
+
+    const rc = settle(range(p, RECEIPT_LINES.countFrom, RECEIPT_LINES.countTo));
+    nums.salary.textContent = usd(RECEIPT_LINES.salary * rc);
+    nums.low.textContent = usd(RECEIPT_LINES.agencyLow * rc);
+    nums.high.textContent = usd(RECEIPT_LINES.agencyHigh * rc);
+    receipt.style.setProperty("--zero", settle(range(p, RECEIPT_LINES.zeroDraw.from, RECEIPT_LINES.zeroDraw.to)).toFixed(3));
+    receipt.style.setProperty("--in", settle(range(p, 4.5, 4.66)).toFixed(3));
+
+    chapters.forEach((el, i) => {
+      const inW = i === 0 ? 1 : range(p, i - 0.02, i + 0.06);
+      const outW = i === CHAPTERS - 1 ? 0 : range(p, i + 0.94, i + 1.0);
+      el.style.setProperty("--w", (inW * (1 - outW)).toFixed(3));
+      el.style.setProperty("--dir", (p < i + 0.5 ? 1 : -1).toString());
+    });
+    steps.forEach((el, i) => el.style.setProperty("--f", clamp01(p - i).toFixed(3)));
+  };
+
+  return {
+    measure,
+    frame(y: number, dt: number) {
+      const target = clamp01((y - trackTop) / trackSpan) * CHAPTERS;
+      if (P < 0) {
+        P = target;
+        write(P);
+        return false;
+      }
+      const next = pace(P, target, dt, FWD, BACK);
+      const moving = next !== P;
+      if (moving) {
+        P = next;
+        write(P);
+      }
+      return moving || Math.abs(target - P) > 1e-4;
+    },
+  };
+}
+
+/** Desktop camera scene or phone pipeline scene for the current width; re-picks on resize. */
+function createStory(root: HTMLElement) {
+  const desktop = createScene(root);
+  const phone = createPhoneScene(root);
+  const mq = window.matchMedia("(max-width: 1023.98px)");
+  let active = mq.matches ? phone : desktop;
+  return {
+    measure() {
+      active = mq.matches ? phone : desktop;
+      active.measure();
+    },
+    frame(y: number, dt: number) {
+      return active.frame(y, dt);
     },
   };
 }
