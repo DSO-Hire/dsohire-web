@@ -15,6 +15,7 @@
  * existing application surfaces previously saved cover letter + answers.
  */
 
+import { withSourceParam } from "@/lib/analytics/source-param";
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { ArrowLeft, MapPin, Briefcase } from "lucide-react";
@@ -79,7 +80,7 @@ export default async function ApplyPage({ params, searchParams }: PageProps) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    redirect(`/candidate/sign-up?next=${encodeURIComponent(`/jobs/${jobId}/apply`)}`);
+    redirect(`/candidate/sign-up?next=${encodeURIComponent(withSourceParam(`/jobs/${jobId}/apply`, sourceTag))}`);
   }
 
   // Job exists and is active
@@ -165,7 +166,7 @@ export default async function ApplyPage({ params, searchParams }: PageProps) {
     .maybeSingle();
 
   if (!rawCandidate) {
-    redirect(`/candidate/sign-up?next=${encodeURIComponent(`/jobs/${jobId}/apply`)}`);
+    redirect(`/candidate/sign-up?next=${encodeURIComponent(withSourceParam(`/jobs/${jobId}/apply`, sourceTag))}`);
   }
 
   const candidate = rawCandidate as unknown as CandidatePrefill & {
