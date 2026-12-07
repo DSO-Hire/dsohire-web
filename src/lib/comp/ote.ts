@@ -212,3 +212,57 @@ export function computeOte(input: OteInputs): OteResult {
 export function formatUsd(n: number): string {
   return `$${Math.round(n).toLocaleString("en-US")}`;
 }
+
+/* ───── Percentage-of-production variable pay (clinical roles) ───── */
+
+/**
+ * Dental production pay ("25% of adjusted production", "30% of collections")
+ * almost never stacks on top of a base: the associate earns the GREATER of
+ * the base and the percentage, or draws against it. The generic variable
+ * add-on is additive (base + target), so a production % entered there
+ * double-counts and inflates OTE. Dec 2026: a live listing showed ~$805K OTE
+ * ($180K base + $625K target) for a role whose own description put average
+ * pay at $482K.
+ *
+ * These helpers let the wizard steer that pay into the "Salary vs %" model
+ * and let the public page refuse to total it.
+ */
+export type ProductionPercentBasis = "production" | "adjusted_production" | "collections";
+
+const PERCENT_RE = /(\d{1,2}(?:\.\d+)?)\s*%/;
+const BASIS_RE = /\b(production|producing|collections?|collected)\b/i;
+
+/** True when free-text variable pay reads as "N% of production/collections". */
+export function looksLikeProductionPercent(structure: string | null | undefined): boolean {
+  if (!structure) return false;
+  return PERCENT_RE.test(structure) && BASIS_RE.test(structure);
+}
+
+/** Best-effort rate + basis from that free text, to seed the structured model. */
+export function parseProductionPercent(structure: string | null | undefined): {
+  rate: number | null;
+  basis: ProductionPercentBasis | null;
+} {
+  if (!looksLikeProductionPercent(structure)) return { rate: null, basis: null };
+  const s = structure as string;
+  const m = s.match(PERCENT_RE);
+  const rate = m ? Number(m[1]) : null;
+  const basis: ProductionPercentBasis = /collect/i.test(s)
+    ? "collections"
+    : /\b(adjusted|net)\b/i.test(s)
+      ? "adjusted_production"
+      : "production";
+  return { rate: rate != null && Number.isFinite(rate) ? rate : null, basis };
+}
+
+/**
+ * Should a clinical listing's variable target roll into the OTE total?
+ * No when the variable is a production/collections percentage.
+ */
+export function variableCountsTowardOte(input: {
+  isCorporate: boolean;
+  variableCompStructure: string | null | undefined;
+}): boolean {
+  if (input.isCorporate) return true;
+  return !looksLikeProductionPercent(input.variableCompStructure);
+}

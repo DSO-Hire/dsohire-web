@@ -49,6 +49,7 @@ import {
 } from "@/lib/practice-fit/matchability";
 import {
   CompModelBuilder,
+  salaryVsPercentFromSimple,
   EMPTY_COMP_MODEL_STATE,
   dealCardInputFromState,
   type CompModelState,
@@ -2257,6 +2258,16 @@ function DetailsStep({
         onVariableCompTarget={onVariableCompTarget}
         variableCompStructure={variableCompStructure}
         onVariableCompStructure={onVariableCompStructure}
+        onSwitchToSalaryVsPercent={() => {
+          onCompModelState(
+            salaryVsPercentFromSimple(compModelState, {
+              compMin,
+              compPeriod,
+              variableCompStructure,
+            })
+          );
+          onVariableCompEnabled(false);
+        }}
         bonusEnabled={bonusEnabled}
         onBonusEnabled={onBonusEnabled}
         bonusTarget={bonusTarget}

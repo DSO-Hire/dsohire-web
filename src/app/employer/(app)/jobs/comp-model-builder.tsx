@@ -36,6 +36,7 @@ import {
   type WorkerClassification,
   type DealCardInput,
 } from "@/lib/comp/model";
+import { parseProductionPercent } from "@/lib/comp/ote";
 
 /* ── Wizard-state shape (strings — raw input values) ── */
 
@@ -104,6 +105,31 @@ export function dealCardInputFromState(s: CompModelState): DealCardInput {
     estAnnualMin: num(s.estAnnualMin),
     estAnnualMax: num(s.estAnnualMax),
     workerClassification: s.workerClassification || null,
+  };
+}
+
+/**
+ * "Switch to Salary vs %" from the simple editor: a production % typed into
+ * the additive variable-pay field moves into the structured greater-of model,
+ * carrying the base over as the salary and parsing the rate + basis from the
+ * free text. Est. annual stays empty on purpose so the builder's nudge asks
+ * the employer for a real figure instead of us inventing one.
+ */
+export function salaryVsPercentFromSimple(
+  state: CompModelState,
+  simple: { compMin: string; compPeriod: string; variableCompStructure: string }
+): CompModelState {
+  const { rate, basis } = parseProductionPercent(simple.variableCompStructure);
+  const annual = !simple.compPeriod || simple.compPeriod === "annual";
+  return {
+    ...state,
+    compModel: "salary_vs_percent",
+    guaranteeKind: annual ? "annual_salary" : state.guaranteeKind,
+    guaranteeAmount: annual ? simple.compMin.trim() : state.guaranteeAmount,
+    guaranteeDuration: state.guaranteeDuration || "permanent",
+    percentRateMin:
+      rate != null ? String(rate) : state.percentRateMin || String(GP_PERCENT_DEFAULT),
+    percentBasis: basis ?? (state.percentBasis || "production"),
   };
 }
 

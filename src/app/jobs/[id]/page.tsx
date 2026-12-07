@@ -62,7 +62,7 @@ import {
   EDUCATION_REQUIREMENT_LABELS,
   INDUSTRY_EXPERIENCE_LABELS,
 } from "@/lib/corporate/job-fields";
-import { computeOte, formatUsd } from "@/lib/comp/ote";
+import { computeOte, formatUsd, variableCountsTowardOte } from "@/lib/comp/ote";
 import {
   formatDealCard,
   isPercentModel,
@@ -1247,6 +1247,15 @@ function CompensationGlance({ job }: { job: { [k: string]: unknown } }) {
   const bonusStructure = (job.bonus_structure as string | null)?.trim();
   const equityNote = (job.equity_note as string | null)?.trim();
 
+  // A clinical "% of production/collections" variable is greater-of pay,
+  // not additive: never total it into OTE (see lib/comp/ote.ts).
+  const variableInOte =
+    variableEnabled &&
+    variableCountsTowardOte({
+      isCorporate: job.scope === "corporate",
+      variableCompStructure: variableStructure,
+    });
+
   const ote = computeOte({
     compensationType:
       ((job.compensation_type as string | null) ?? "range") as
@@ -1258,13 +1267,14 @@ function CompensationGlance({ job }: { job: { [k: string]: unknown } }) {
     compensationMin: job.compensation_min as number | null,
     compensationMax: job.compensation_max as number | null,
     compensationPeriod: job.compensation_period as string | null,
-    variableCompEnabled: variableEnabled,
+    variableCompEnabled: variableInOte,
     variableCompTarget: job.variable_comp_target as number | null,
     bonusEnabled: bonusEnabled,
     bonusTarget: job.bonus_target as number | null,
   });
 
   const baseLine = formatComp(job);
+  const variableIsProductionPercent = variableEnabled && !variableInOte;
 
   return (
     <div className="space-y-1.5">
@@ -1279,7 +1289,8 @@ function CompensationGlance({ job }: { job: { [k: string]: unknown } }) {
             </span>
           </div>
           <div className="tabular text-sm text-hero-foreground/70">
-            {baseLine} base + {formatUsd(ote.variable)} target variable
+            {baseLine} base + {formatUsd(ote.variable)} target{" "}
+            {variableInOte ? "variable" : "bonus"}
           </div>
         </>
       ) : (
@@ -1288,7 +1299,9 @@ function CompensationGlance({ job }: { job: { [k: string]: unknown } }) {
 
       {variableEnabled && variableStructure && (
         <div className="text-sm text-hero-foreground/70">
-          <span className="font-semibold text-hero-foreground">Variable:</span>{" "}
+          <span className="font-semibold text-hero-foreground">
+            {variableIsProductionPercent ? "Production pay:" : "Variable:"}
+          </span>{" "}
           {variableStructure}
         </div>
       )}
