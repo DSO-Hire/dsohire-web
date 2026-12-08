@@ -61,8 +61,23 @@ export const HIRING_SHORTAGE_2026: ResearchReportMeta = {
   topic: "Hiring market",
 };
 
+export const WHERE_TO_POST_2026: ResearchReportMeta = {
+  slug: "where-to-post-dso-jobs",
+  title: "Where to post a job for a dental group or DSO (2026)",
+  shortTitle: "Where to post a job for a dental group or DSO",
+  description:
+    "The places a dental service organization can post a job in 2026, how each one charges, and what the bill looks like across many locations. Prices quoted from each vendor's own page, every number cited.",
+  datePublished: "2026-12-08",
+  dateModified: "2026-12-08",
+  dateLabel: "December 2026",
+  readMinutes: 8,
+  author: AUTHOR_CAM,
+  topic: "Job posting",
+};
+
 /** Newest first: /research sorts by datePublished, and ties keep this order. */
 export const RESEARCH_REPORTS: readonly ResearchReportMeta[] = [
+  WHERE_TO_POST_2026,
   HIRING_SHORTAGE_2026,
   STAFFING_COSTS_2026,
 ];

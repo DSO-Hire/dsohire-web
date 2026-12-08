@@ -63,6 +63,7 @@ ${PRICE_LINES}
 
 ## Research
 
+- [Where to post a job for a dental group or DSO (2026)](${SITE}/research/where-to-post-dso-jobs): Every place a dental service organization can post a job (dental job boards, Indeed, LinkedIn, dental hiring platforms, pay-per-hire marketplaces, Google for Jobs), how each one charges, and list-price math for ten roles across ten offices. 13 cited sources.
 - [What dental staffing agencies actually charge (2026)](${SITE}/research/dental-staffing-agency-costs-2026): Placement fees (published dental rate card: 20 to 30 percent of first-year salary), fee per role at BLS median wages, guarantee periods, temp app fees, job board costs. 39 cited sources.
 - [The dental hiring shortage, by the numbers (2026)](${SITE}/research/dental-hiring-shortage-2026): ADA HPI recruiting difficulty and fill rates, BLS 2025 to 2035 projections, HRSA shortage data, DSO affiliation trends, wages vs inflation. 24 cited sources.
 
