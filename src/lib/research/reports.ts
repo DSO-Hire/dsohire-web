@@ -68,7 +68,7 @@ export const WHERE_TO_POST_2026: ResearchReportMeta = {
   description:
     "The places a dental service organization can post a job in 2026, how each one charges, and what the bill looks like across many locations. Prices quoted from each vendor's own page, every number cited.",
   datePublished: "2026-12-08",
-  dateModified: "2026-12-08",
+  dateModified: "2026-12-09",
   dateLabel: "December 2026",
   readMinutes: 8,
   author: AUTHOR_CAM,
