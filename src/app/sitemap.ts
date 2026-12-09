@@ -81,6 +81,7 @@ const ROUTES: SitemapRoute[] = [
   { path: "/research", priority: 0.7, changeFrequency: "monthly" },
   { path: "/research/dental-staffing-agency-costs-2026", priority: 0.8, changeFrequency: "monthly" },
   { path: "/research/dental-hiring-shortage-2026", priority: 0.8, changeFrequency: "monthly" },
+  { path: "/research/where-to-post-dso-jobs", priority: 0.8, changeFrequency: "monthly" },
 
   // Pillar hiring guides (launch SEO spec, Phase 3).
   { path: "/guides", priority: 0.6, changeFrequency: "monthly" },
