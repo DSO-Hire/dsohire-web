@@ -40,12 +40,13 @@ export function organizationGraphJsonLd(): JsonLdObject {
         "@id": ORG_ID,
         name: "DSO Hire",
         url: SITE_URL,
-        // Existing canonical lockup PNG (logo canon rule: never re-typeset).
+        // Square monogram (rendered from public/logo-monogram.svg). Google
+        // wants a square Organization logo, at least 112x112.
         logo: {
           "@type": "ImageObject",
-          url: `${SITE_URL}/email-signature-logo.png`,
-          width: 800,
-          height: 284,
+          url: `${SITE_URL}/logo-square-512.png`,
+          width: 512,
+          height: 512,
         },
         description: ORG_DESCRIPTION,
         foundingDate: "2026",
