@@ -39,6 +39,7 @@ import { recordJobView } from "@/lib/analytics/record-view";
 import { withSourceParam } from "@/lib/analytics/source-param";
 import {
   buildJobPostingJsonLd,
+  pickEmployerLogoUrl,
   type PublicJob,
 } from "@/lib/distribution/public-jobs";
 import { JOB_INDEXING_SELECT, isJobIndexable, type JobIndexingRow } from "@/lib/seo/job-indexing";
@@ -191,13 +192,13 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
   ] = await Promise.all([
     supabase
       .from("dsos")
-      .select("id, name, slug, description, headquarters_city, headquarters_state, status, deleted_at, is_demo")
+      .select("id, name, slug, description, headquarters_city, headquarters_state, status, deleted_at, is_demo, logo_url")
       .eq("id", job.dso_id as string)
       .maybeSingle(),
     supabase
       .from("job_locations")
       .select(
-        "location:dso_locations(id, name, address_line1, city, state, postal_code, website, public_dso_affiliation, anonymize_name)"
+        "location:dso_locations(id, name, address_line1, city, state, postal_code, website, public_dso_affiliation, anonymize_name, logo_url)"
       )
       .eq("job_id", id),
     supabase.from("job_skills").select("skill").eq("job_id", id),
@@ -224,6 +225,7 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
       website: string | null;
       public_dso_affiliation: boolean | null;
       anonymize_name: boolean | null;
+      logo_url: string | null;
     } | null;
   }>)
     .map((row) => row.location)
@@ -420,6 +422,16 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
             period: (job.compensation_period as string | null) ?? "annual",
           }
         : null,
+    // Same masking rule as employerName: never the DSO logo on a
+    // private-affiliation job. No logo -> DSO Hire fallback in the builder.
+    employerLogoUrl: pickEmployerLogoUrl({
+      isPublicAffiliated,
+      dsoLogoUrl: (dso?.logo_url as string | null | undefined) ?? null,
+      locations: locations.map((loc) => ({
+        logoUrl: loc.logo_url,
+        anonymize_name: loc.anonymize_name,
+      })),
+    }),
   };
   const jsonLd = buildJobPostingJsonLd(publicJob);
   const showJobPostingJsonLd = jobMayLeaveDsoHire({

@@ -120,6 +120,11 @@ export interface PublicJob {
   locations: PublicJobLocation[];
   /** Present only when compensation is visible. */
   comp: { min: number; max: number | null; period: string } | null;
+  /**
+   * Logo of the employer named in employerName, already privacy-checked by
+   * pickEmployerLogoUrl(). null/undefined = use the DSO Hire fallback.
+   */
+  employerLogoUrl?: string | null;
 }
 
 export interface DistributionRpcRow {
@@ -270,6 +275,37 @@ export function selectDistributableJobs(
 }
 
 /** Canonical public URL for a job. */
+/**
+ * Square DSO Hire mark used as hiringOrganization.logo when the employer has
+ * no logo of its own (Cam's call, 2026-12-09: same approach as Indeed, so a
+ * listing never shows Google's bare letter tile). If Google ever objects,
+ * drop the fallback in buildJobPostingJsonLd and nothing else changes.
+ */
+export const DSO_HIRE_JOB_LOGO = `${SITE_URL}/logo-square-512.png`;
+
+/**
+ * Which employer logo may appear on a public job, following the same masking
+ * rule as employerName. Pure.
+ *   - Public-affiliated job: the DSO's logo (the DSO is the named employer).
+ *   - Private-affiliated job: never the DSO logo (it would reveal the parent).
+ *     A single, non-anonymized location may show its own practice logo,
+ *     because its practice name is already shown. Otherwise null.
+ * Only absolute https URLs are returned.
+ */
+export function pickEmployerLogoUrl(input: {
+  isPublicAffiliated: boolean;
+  dsoLogoUrl: string | null | undefined;
+  locations: ReadonlyArray<{ logoUrl: string | null | undefined; anonymize_name: boolean | null | undefined }>;
+}): string | null {
+  const safe = (u: string | null | undefined): string | null =>
+    typeof u === "string" && /^https:\/\/\S+$/.test(u.trim()) ? u.trim() : null;
+  if (input.isPublicAffiliated) return safe(input.dsoLogoUrl);
+  if (input.locations.length !== 1) return null;
+  const only = input.locations[0]!;
+  if (only.anonymize_name) return null;
+  return safe(only.logoUrl);
+}
+
 export function jobUrl(job: Pick<PublicJob, "id">): string {
   return `${SITE_URL}/jobs/${job.id}`;
 }
@@ -337,6 +373,7 @@ export function buildJobPostingJsonLd(job: PublicJob): Record<string, unknown> {
     hiringOrganization: {
       "@type": "Organization",
       name: job.employerName,
+      logo: job.employerLogoUrl ?? DSO_HIRE_JOB_LOGO,
       // sameAs only for public-affiliation — a private-affiliation slug would
       // leak the corporate identity through indexed schema.
       ...(job.isPublicAffiliated

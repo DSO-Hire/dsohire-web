@@ -21,6 +21,8 @@ import {
   getPublicJobsForDistribution,
   DEMO_DSO_SLUGS,
   type DistributionRpcRow,
+  pickEmployerLogoUrl,
+  DSO_HIRE_JOB_LOGO,
 } from "@/lib/distribution/public-jobs";
 import { isDistributionLive } from "@/lib/launch/gate";
 
@@ -257,4 +259,49 @@ test("publicJobToJson carries ?source= and leaks no PII", () => {
   // No candidate/applicant fields anywhere.
   const keys = Object.keys(json).join(",");
   assert.doesNotMatch(keys, /candidate|applicant|email|phone|resume/i);
+});
+
+/* ── Employer logo (hiringOrganization.logo) ── */
+
+test("pickEmployerLogoUrl follows the employer-name masking rule", () => {
+  const dso = "https://cdn.example.com/dso.png";
+  const loc = "https://cdn.example.com/practice.png";
+  // Public affiliation: the DSO is the named employer.
+  assert.equal(
+    pickEmployerLogoUrl({ isPublicAffiliated: true, dsoLogoUrl: dso, locations: [{ logoUrl: loc, anonymize_name: false }] }),
+    dso,
+  );
+  // Private affiliation never shows the DSO logo; a single named practice may show its own.
+  assert.equal(
+    pickEmployerLogoUrl({ isPublicAffiliated: false, dsoLogoUrl: dso, locations: [{ logoUrl: loc, anonymize_name: false }] }),
+    loc,
+  );
+  // Anonymized practice: no logo at all.
+  assert.equal(
+    pickEmployerLogoUrl({ isPublicAffiliated: false, dsoLogoUrl: dso, locations: [{ logoUrl: loc, anonymize_name: true }] }),
+    null,
+  );
+  // Private, several locations ("Multiple locations"): no logo.
+  assert.equal(
+    pickEmployerLogoUrl({
+      isPublicAffiliated: false,
+      dsoLogoUrl: dso,
+      locations: [{ logoUrl: loc, anonymize_name: false }, { logoUrl: loc, anonymize_name: false }],
+    }),
+    null,
+  );
+  // Only absolute https URLs.
+  assert.equal(pickEmployerLogoUrl({ isPublicAffiliated: true, dsoLogoUrl: "/logo.png", locations: [] }), null);
+  assert.equal(pickEmployerLogoUrl({ isPublicAffiliated: true, dsoLogoUrl: "javascript:alert(1)", locations: [] }), null);
+  assert.equal(pickEmployerLogoUrl({ isPublicAffiliated: true, dsoLogoUrl: null, locations: [] }), null);
+});
+
+test("JobPosting logo uses the employer logo, else the DSO Hire fallback", () => {
+  const base = mapRowToPublicJob(row({}));
+  const withLogo = buildJobPostingJsonLd({ ...base, employerLogoUrl: "https://cdn.example.com/dso.png" }) as {
+    hiringOrganization: { logo?: string };
+  };
+  assert.equal(withLogo.hiringOrganization.logo, "https://cdn.example.com/dso.png");
+  const fallback = buildJobPostingJsonLd(base) as { hiringOrganization: { logo?: string } };
+  assert.equal(fallback.hiringOrganization.logo, DSO_HIRE_JOB_LOGO);
 });

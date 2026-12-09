@@ -167,7 +167,7 @@ export function buildGuideArticleJsonLd(guide: Guide): Record<string, unknown> {
       url: SITE_URL,
       logo: {
         "@type": "ImageObject",
-        url: `${SITE_URL}/email-signature-logo.png`,
+        url: `${SITE_URL}/logo-square-512.png`,
       },
     },
   };

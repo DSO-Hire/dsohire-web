@@ -39,7 +39,7 @@ export function researchArticleJsonLd(
       "@id": ORG_ID,
       name: "DSO Hire",
       url: SITE_URL,
-      logo: { "@type": "ImageObject", url: `${SITE_URL}/email-signature-logo.png` },
+      logo: { "@type": "ImageObject", url: `${SITE_URL}/logo-square-512.png` },
     },
     // Unique, in bibliography order.
     citation: Array.from(new Set(sources.map((s) => s.url))),
