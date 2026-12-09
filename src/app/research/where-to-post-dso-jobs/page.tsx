@@ -11,8 +11,8 @@
  *   2026-10-19 dossier quote in docs/research/staffing-agency-costs-2026.md);
  *   Indeed free posts + per-job sponsored minimum, PPSA auto-enrollment (help
  *   article); LinkedIn one free post at a time, $10/day x 30 days = $300 or
- *   less (now on the Hiring Pro pricing page); Jobley, which now redirects to
- *   Job Medley, free to post and pay per hire ($5,600 dentist FT, $3,600
+ *   less (now on the Hiring Pro pricing page); Jobley (brand name; its site is
+ *   hosted at us.job-medley.com), free to post and pay per hire ($5,600 dentist FT, $3,600
  *   hygienist FT, $1,800 assistant FT, $1,500 receptionist FT).
  * Not verified: ADA CareerCenter prices (careercenter.ada.org returned 403),
  * so the page names it without a price. Tempfind left out: its pricing is
@@ -76,8 +76,8 @@ const SOURCES: ResearchSource[] = [
   /* 6 */ { label: "Indeed Help Center, Pay Per Started Application (PPSA) overview", url: "https://www.indeed.com/help/employers/articles/pay-per-started-application-ppsa-overview", kind: VENDOR },
   /* 7 */ { label: "LinkedIn Help, Post a job on LinkedIn", url: "https://www.linkedin.com/help/linkedin/answer/a517545", kind: VENDOR },
   /* 8 */ { label: "LinkedIn, Hiring Pro pricing overview", url: "https://business.linkedin.com/hire/hiring-pro/pricing", kind: VENDOR },
-  /* 9 */ { label: "Job Medley (formerly Jobley), Hire dental professionals", url: "https://us.job-medley.com/employer-dental/", kind: VENDOR },
-  /* 10 */ { label: "Job Medley (formerly Jobley), home page", url: "https://us.job-medley.com/", kind: VENDOR },
+  /* 9 */ { label: "Jobley, Dental job board and prices (hosted at us.job-medley.com)", url: "https://us.job-medley.com/employer-dental/", kind: VENDOR },
+  /* 10 */ { label: "Jobley, home page (hosted at us.job-medley.com)", url: "https://us.job-medley.com/", kind: VENDOR },
   /* 11 */ { label: "American Dental Association, ADA CareerCenter", url: "https://careercenter.ada.org/", kind: "Association job board (prices not verified; page refused automated access)" },
   /* 12 */ { label: "Google Search Central, Job posting (JobPosting) structured data", url: "https://developers.google.com/search/docs/appearance/structured-data/job-posting", kind: "Search engine documentation" },
   /* 13 */ { label: "DSO Hire, Pricing", url: "https://dsohire.com/pricing", kind: "DSO Hire (the publisher of this report), describing its own prices" },
@@ -100,11 +100,11 @@ const TEN_ROLES = {
 const FAQ = [
   {
     q: "Where should a dental service organization post a job?",
-    a: `A DSO has four kinds of places to post a job: dental job boards (DentalPost, the ADA CareerCenter), general job boards (Indeed, LinkedIn), dental hiring platforms built for multi-location groups (DSO Hire, DirectDental), and pay-per-hire marketplaces (Jobley, now Job Medley). Its own careers page should list every opening too, marked up so Google for Jobs can show it for free. Most groups combine a dental channel with a general board.`,
+    a: `A DSO has four kinds of places to post a job: dental job boards (DentalPost, the ADA CareerCenter), general job boards (Indeed, LinkedIn), dental hiring platforms built for multi-location groups (DSO Hire, DirectDental), and pay-per-hire marketplaces (Jobley). Its own careers page should list every opening too, marked up so Google for Jobs can show it for free. Most groups combine a dental channel with a general board.`,
   },
   {
     q: "How much does it cost to post a dental job?",
-    a: "List prices checked December 8, 2026: DentalPost charges $259 a month for one active job post at a time. DirectDental's Clinical plan is $399 a month plus $199 for each added location. Indeed lets many jobs post free and sells sponsorship billed per started application. LinkedIn allows one free job at a time; its own example of a promoted post is $10 a day for 30 days, $300 or less. Jobley (now Job Medley) is free to post and charges per hire, for example $3,600 for a full-time hygienist.",
+    a: "List prices checked December 8, 2026: DentalPost charges $259 a month for one active job post at a time. DirectDental's Clinical plan is $399 a month plus $199 for each added location. Indeed lets many jobs post free and sells sponsorship billed per started application. LinkedIn allows one free job at a time; its own example of a promoted post is $10 a day for 30 days, $300 or less. Jobley is free to post and charges per hire, for example $3,600 for a full-time hygienist.",
   },
   {
     q: "What is the cheapest way to post jobs for many dental locations?",
@@ -191,8 +191,8 @@ export default function WhereToPostReport() {
               <Cite n={[5, 6]} />{" "}LinkedIn allows one free job at a time.<Cite n={7} />
             </>,
             <>
-              <strong>Pay-per-hire marketplaces cost nothing until you hire.</strong>{" "}Jobley
-              (now Job Medley) charges $3,600 per full-time hygienist and $5,600 per
+              <strong>Pay-per-hire marketplaces cost nothing until you hire.</strong>{" "}Jobley charges
+               $3,600 per full-time hygienist and $5,600 per
               full-time dentist.<Cite n={9} />
             </>,
             <>
@@ -263,7 +263,7 @@ export default function WhereToPostReport() {
               "You want postings sent to partner boards for you",
             ],
             [
-              <>Jobley (now Job Medley)<Cite n={[9, 10]} /></>,
+              <>Jobley<Cite n={[9, 10]} /></>,
               "Pay-per-hire marketplace",
               "Free to post; per full-time hire: dentist $5,600, hygienist $3,600, assistant $1,800, front desk $1,500",
               "You hire rarely and would rather pay only on success",
@@ -283,7 +283,7 @@ export default function WhereToPostReport() {
           ]}
           footnote={
             <>
-              Job Medley also prices part-time hires at half the full-time fee and refunds 90
+              Jobley also prices part-time hires at half the full-time fee and refunds 90
               to 50 percent if a hire leaves within 30 days.<Cite n={9} />{" "}DSO Hire is the
               publisher of this report.
             </>
@@ -329,7 +329,7 @@ export default function WhereToPostReport() {
             </li>
             <li>
               Indeed is free for many jobs, and sponsorship depends on the job, so it has no
-              fixed total. Job Medley is $0 until you hire, then $3,600 per full-time
+              fixed total. Jobley is $0 until you hire, then $3,600 per full-time
               hygienist.<Cite n={[5, 9]} />
             </li>
           </ul>
