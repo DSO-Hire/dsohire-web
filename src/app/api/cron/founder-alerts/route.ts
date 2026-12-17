@@ -12,6 +12,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { beat } from "@/lib/admin/heartbeat";
 import { flushFounderAlerts } from "@/lib/founder-alerts/flush";
 import { checkApplicationHealth } from "@/lib/founder-alerts/health";
 import { retryMissedMessageEmails } from "@/lib/messages/notify";
@@ -24,6 +25,7 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET || request.headers.get("authorization") !== expected) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  await beat("founder-alerts");
   // Order matters: repair first, then look for what's still broken, then tell
   // the founder. Each step handles its own errors.
   const messages = await retryMissedMessageEmails();

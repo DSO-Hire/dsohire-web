@@ -22,6 +22,8 @@ export interface VantageOverview {
   last7: WindowCount;
   last30: WindowCount;
   live5min: number;
+  /** Bots, scrapers and our own visits left out of the last 30 days. */
+  filtered30: number;
 }
 export interface ChannelRow {
   channel: string;
@@ -51,6 +53,7 @@ const EMPTY_OVERVIEW: VantageOverview = {
   last7: EMPTY_WINDOW,
   last30: EMPTY_WINDOW,
   live5min: 0,
+  filtered30: 0,
 };
 
 function win(v: unknown): WindowCount {
@@ -69,6 +72,7 @@ export async function loadVantageOverview(): Promise<VantageOverview> {
       last7: win(d.last7),
       last30: win(d.last30),
       live5min: Number(d.live5min ?? 0),
+      filtered30: Number(d.filtered30 ?? 0),
     };
   } catch {
     return EMPTY_OVERVIEW;

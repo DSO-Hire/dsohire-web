@@ -16,6 +16,7 @@ import {
 } from "@/lib/supabase/server";
 import { isSuperadminEmail } from "@/lib/admin/gate";
 import { LEAD_KINDS, LEAD_KIND_LABELS, type LeadKind } from "@/lib/marketing/leads";
+import { markLeadSpam } from "../actions";
 import { LinkBuilder } from "./link-builder";
 
 export const metadata: Metadata = {
@@ -60,13 +61,14 @@ export default async function AdminLeadsPage({
     .select(
       "id, created_at, kind, contact, contact_type, name, company, audience, context, source_path, referrer, utm, status"
     )
+    .neq("status", "spam")
     .order("created_at", { ascending: false })
     .limit(300);
   if (kind) q = q.eq("kind", kind);
   const { data, error } = await q;
   const rows = (data ?? []) as LeadRow[];
 
-  const { data: all } = await admin.from("marketing_leads").select("kind");
+  const { data: all } = await admin.from("marketing_leads").select("kind").neq("status", "spam");
 
   // Live-demo opens (reported by the demo deployment's /demo route).
   const since30 = daysAgoIso(30);
@@ -210,6 +212,12 @@ export default async function AdminLeadsPage({
                     ? ` · ${Object.values(r.utm).filter(Boolean).join(" / ")}`
                     : ""}
                 </div>
+                <form action={markLeadSpam} className="mt-2">
+                  <input type="hidden" name="lead_id" value={r.id} />
+                  <button type="submit" className="text-xs font-semibold text-slate-meta underline-offset-4 hover:text-danger hover:underline">
+                    Not a real lead
+                  </button>
+                </form>
               </div>
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
                 {Object.entries(r.context ?? {}).map(([k, v]) => (

@@ -36,15 +36,12 @@ export function ResetDemoCard() {
   const [state, formAction] = useActionState(resetDemoData, initial);
   return (
     <section className="mt-12 border border-[var(--rule)] bg-card p-6">
-      <div className="text-2xs font-bold tracking-[2.5px] uppercase text-heritage-deep mb-2">
-        Demo controls · founder-only
-      </div>
       <h2 className="text-[0.889rem] font-extrabold text-ink">Reset demo data</h2>
       <p className="mt-1.5 mb-4 text-xs text-slate-body leading-relaxed max-w-[560px]">
         Wipes and reseeds the curated demo set (DSOs, candidates, pipelines, sourcing, analytics,
         pre-warmed fit scores) back to pristine between demos. Scoped to{" "}
-        <code className="text-xs">seed_batch=&apos;demo_v1&apos;</code> rows only — never touches real data.
-        Takes ~30–60s.
+        <code className="text-xs">seed_batch=&apos;demo_v1&apos;</code> rows only, never real data.
+        Takes up to a minute.
       </p>
       <form action={formAction}>
         <SubmitButton />

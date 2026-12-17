@@ -151,7 +151,7 @@ export async function getCandidateAccount(
   const { data: c, error } = await admin
     .from("candidates")
     .select(
-      "id, full_name, email, current_title, current_location_city, current_location_state, is_searchable, anonymous_mode, created_at",
+      "id, full_name, email, current_title, current_location_city, current_location_state, cv_visibility, anonymous_mode, created_at",
     )
     .eq("id", id)
     .is("deleted_at", null)
@@ -170,7 +170,6 @@ export async function getCandidateAccount(
   const location = city && state ? `${city}, ${state}` : city || state || null;
 
   const health: string[] = [];
-  if (!c.is_searchable) health.push("Not searchable");
   if (c.anonymous_mode) health.push("Anonymous mode on");
 
   return {
@@ -179,7 +178,7 @@ export async function getCandidateAccount(
     email: (c.email as string | null) ?? null,
     currentTitle: (c.current_title as string | null) ?? null,
     location,
-    isSearchable: Boolean(c.is_searchable),
+    isSearchable: c.cv_visibility === "open_to_work" || c.cv_visibility === "recruiters_only",
     anonymousMode: Boolean(c.anonymous_mode),
     createdAt: (c.created_at as string | null) ?? null,
     applicationsCount,

@@ -26,6 +26,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { beat } from "@/lib/admin/heartbeat";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { isGoogleIndexingEnabled } from "@/lib/seo/google-indexing";
 import {
@@ -52,6 +53,7 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET || request.headers.get("authorization") !== expected) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  await beat("google-jobs-sync");
 
   if (!isGoogleIndexingEnabled()) {
     return NextResponse.json({

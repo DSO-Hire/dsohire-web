@@ -1,319 +1,214 @@
 /**
- * /admin/analytics — Vantage founder dashboard (build spec §7).
- *
- * Founder-only (superadmin gate). The cockpit: where leads come from, which
- * pages convert, where the funnel leaks, and what each channel produced —
- * first-party + cookieless, no third-party tracker.
- *
- * All data is AGGREGATE and read via service_role-only RPCs (the analytics
- * schema is off the REST surface). Nothing here surfaces a raw visitor row,
- * PII, or anything EEO; channel attribution never links anonymous browsing to
- * an account.
+ * /admin/analytics: real people only. What counts as a person is decided in
+ * the analytics.people view: US or Canada, not a known bot pattern, not us,
+ * and they did something a person does (came from somewhere, opened a second
+ * page, or scrolled, tapped or typed).
  */
 
-import type { Metadata } from "next";
 import Link from "next/link";
-import { Activity, Globe, MousePointerClick, Users } from "lucide-react";
+import type { Metadata } from "next";
 import { requireSuperadmin } from "@/lib/admin/gate";
-import { ANALYTICS_PRODUCT_NAME } from "@/lib/analytics/product";
+import { changeNote, plural } from "@/lib/admin/format";
+import { loadPulse, weekOverWeek } from "@/lib/admin/ops";
 import {
-  loadVantageOverview,
+  goalVisitors,
   loadVantageChannels,
-  loadVantageTopPages,
   loadVantageGoals,
   loadVantageLoop,
-  goalVisitors,
-  type VantageOverview,
+  loadVantageOverview,
+  loadVantageTopPages,
 } from "@/lib/analytics/vantage-dashboard";
+import { Bars, Figures, List, PageHead, Quiet, Section } from "@/components/admin/ui";
 
-export const metadata: Metadata = {
-  title: `${ANALYTICS_PRODUCT_NAME} · Admin`,
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = { title: "Traffic · Admin", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-interface PageProps {
-  searchParams: Promise<{ days?: string }>;
-}
+const CHANNELS: Record<string, string> = {
+  Direct: "Typed in or unknown",
+  "Organic Search": "Google and other search",
+  "Organic Social": "LinkedIn and social",
+  "AI Assistant": "ChatGPT and other AI",
+  Referral: "Other websites",
+  Partner: "Partners and directories",
+};
 
-const WINDOWS = [7, 30] as const;
-
-export default async function VantageDashboard({ searchParams }: PageProps) {
+export default async function Traffic({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   await requireSuperadmin("/admin/analytics");
-
-  const sp = await searchParams;
-  const days = sp.days === "7" ? 7 : 30;
-
-  const [overview, channels, pages, goals, loop] = await Promise.all([
+  const days = (await searchParams).days === "7" ? 7 : 30;
+  const [overview, channels, pages, goals, loop, pulse] = await Promise.all([
     loadVantageOverview(),
     loadVantageChannels(days),
-    loadVantageTopPages(days, 15),
+    loadVantageTopPages(days, 12),
     loadVantageGoals(days),
     loadVantageLoop(),
+    loadPulse(),
   ]);
-
-  const windowVisitors =
-    days === 7 ? overview.last7.visitors : overview.last30.visitors;
-
-  const employerFunnel = [
-    { label: "Visitors", count: windowVisitors },
-    { label: "Employer sign-up", count: goalVisitors(goals, "signup_employer") },
-    { label: "Job posted", count: goalVisitors(goals, "job_post_create") },
-    { label: "Checkout started", count: goalVisitors(goals, "checkout_start") },
-    { label: "Paid", count: goalVisitors(goals, "checkout_success") },
-  ];
-  const candidateFunnel = [
-    { label: "Visitors", count: windowVisitors },
-    { label: "Candidate sign-up", count: goalVisitors(goals, "signup_candidate") },
-    { label: "Assessment done", count: goalVisitors(goals, "assessment_complete") },
-    { label: "Application sent", count: goalVisitors(goals, "apply_submit") },
-  ];
+  const series = pulse?.days ?? [];
+  const week = weekOverWeek(series, "people");
+  const visitors = days === 7 ? overview.last7.visitors : overview.last30.visitors;
+  // Until 2026-12-17 a sign-up only recorded the page before it, which was
+  // always one of ours. Those can't be told apart, so say "unknown".
+  const known = [...loop]
+    .reduce<typeof loop>((rows, r) => {
+      const channel = ["(unknown)", "Referral", "Direct"].includes(r.channel) ? "Direct" : r.channel;
+      const same = rows.find((x) => x.channel === channel);
+      if (!same) return [...rows, { ...r, channel }];
+      same.employer_signups += r.employer_signups;
+      same.employer_paying += r.employer_paying;
+      same.candidate_signups += r.candidate_signups;
+      return rows;
+    }, []);
+  const total = channels.reduce((n, c) => n + c.visitors, 0) || 1;
 
   return (
-    <div className="mx-auto max-w-[1100px]">
-      {/* Header */}
-      <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          <div className="text-2xs font-bold tracking-[3px] uppercase text-heritage-deep mb-1">
-            Founder analytics · first-party · cookieless
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-[-1px] text-ink">
-            {ANALYTICS_PRODUCT_NAME}
-          </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          {WINDOWS.map((w) => (
-            <Link
-              key={w}
-              href={`/admin/analytics?days=${w}`}
-              className={`px-3 py-1.5 text-2xs font-bold tracking-[1.5px] uppercase border transition-colors ${
-                days === w
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "border-[var(--rule-strong)] text-slate-body hover:bg-cream/60"
-              }`}
-            >
-              {w}d
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      {/* Live now */}
-      <div className="mt-6 inline-flex items-center gap-2 border border-[var(--rule)] bg-card px-4 py-2">
-        <Activity className="h-4 w-4 text-heritage" />
-        <span className="text-xs text-slate-body">
-          <span className="font-extrabold text-ink">{overview.live5min}</span>{" "}
-          visitor{overview.live5min === 1 ? "" : "s"} in the last 5 min
-        </span>
-      </div>
-
-      {/* Top-line stat cards */}
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <TopLineCard label="Today" win={overview.today} />
-        <TopLineCard label="Last 7 days" win={overview.last7} />
-        <TopLineCard label="Last 30 days" win={overview.last30} />
-      </div>
-
-      {/* Acquisition by channel */}
-      <Section title={`Acquisition by channel · last ${days} days`}>
-        {channels.length === 0 ? (
-          <Empty>No pageviews yet in this window.</Empty>
-        ) : (
-          <div className="space-y-2">
-            {channels.map((c) => {
-              const max = channels[0].visitors || 1;
-              const pct = Math.round((c.visitors / max) * 100);
-              return (
-                <div key={c.channel} className="flex items-center gap-3">
-                  <div className="w-36 shrink-0 text-xs text-ink font-semibold truncate">
-                    {c.channel}
-                  </div>
-                  <div className="flex-1 h-5 bg-cream/60 relative">
-                    <div
-                      className="h-full bg-heritage/70"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <div className="w-28 shrink-0 text-right text-xs text-slate-meta tabular-nums">
-                    <span className="text-ink font-bold">{c.visitors}</span> vis ·{" "}
-                    {c.pageviews} pv
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+    <>
+      <PageHead
+        title="Traffic"
+        actions={
+          <nav aria-label="Period" className="flex border border-[var(--rule-strong)]">
+            {[7, 30].map((d) => (
+              <Link
+                key={d}
+                href={`/admin/analytics?days=${d}`}
+                aria-current={days === d ? "true" : undefined}
+                className={`px-4 py-2 text-xs font-bold transition-colors ${days === d ? "bg-primary text-primary-foreground" : "bg-card text-slate-body hover:text-ink"}`}
+              >
+                {d} days
+              </Link>
+            ))}
+          </nav>
+        }
+      >
+        {overview.filtered30 > 0 && (
+          <>
+            Real people only. {plural(overview.filtered30, "visit")} from bots, scrapers and us in the last
+            30 days {overview.filtered30 === 1 ? "is" : "are"} left out.
+          </>
         )}
-      </Section>
+      </PageHead>
 
-      {/* Funnels */}
-      <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <Funnel title={`Employer funnel · last ${days} days`} rows={employerFunnel} />
-        <Funnel title={`Candidate funnel · last ${days} days`} rows={candidateFunnel} />
-      </div>
+      <Figures
+        items={[
+          { label: "On the site now", value: String(overview.live5min) },
+          { label: "Today", value: String(overview.today.visitors) },
+          { label: "Last 7 days", value: String(overview.last7.visitors), ...changeNote(week.now, week.before) },
+          { label: "Last 30 days", value: String(overview.last30.visitors) },
+          {
+            label: "Pages each",
+            value: overview.last30.visitors
+              ? (overview.last30.pageviews / overview.last30.visitors).toFixed(1)
+              : "0",
+            note: "30-day average",
+          },
+        ]}
+      />
 
-      {/* Top pages */}
-      <Section title={`Top pages · last ${days} days`}>
-        {pages.length === 0 ? (
-          <Empty>No pageviews yet in this window.</Empty>
-        ) : (
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-2xs font-bold tracking-[1.5px] uppercase text-slate-meta border-b border-[var(--rule)]">
-                <th className="text-left py-2 font-bold">Path</th>
-                <th className="text-right py-2 font-bold">Pageviews</th>
-                <th className="text-right py-2 font-bold">Visitors</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pages.map((p) => (
-                <tr key={p.path} className="border-b border-[var(--rule)]/60">
-                  <td className="py-1.5 text-ink font-mono text-xs truncate max-w-[520px]">
-                    {p.path}
-                  </td>
-                  <td className="py-1.5 text-right text-ink font-semibold tabular-nums">
-                    {p.pageviews}
-                  </td>
-                  <td className="py-1.5 text-right text-slate-body tabular-nums">
-                    {p.visitors}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Section>
-
-      {/* Closed-loop conversions by channel */}
-      <Section title="Closed loop · signups & paying by channel (all-time)">
-        {loop.length === 0 ? (
-          <Empty>No signups recorded yet.</Empty>
-        ) : (
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-2xs font-bold tracking-[1.5px] uppercase text-slate-meta border-b border-[var(--rule)]">
-                <th className="text-left py-2 font-bold">Channel</th>
-                <th className="text-right py-2 font-bold">Employer signups</th>
-                <th className="text-right py-2 font-bold">Paying</th>
-                <th className="text-right py-2 font-bold">Candidate signups</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loop.map((r) => (
-                <tr key={r.channel} className="border-b border-[var(--rule)]/60">
-                  <td className="py-1.5 text-ink font-semibold">{r.channel}</td>
-                  <td className="py-1.5 text-right text-ink tabular-nums">
-                    {r.employer_signups}
-                  </td>
-                  <td className="py-1.5 text-right tabular-nums">
-                    <span className="text-heritage-deep font-bold">
-                      {r.employer_paying}
-                    </span>
-                  </td>
-                  <td className="py-1.5 text-right text-slate-body tabular-nums">
-                    {r.candidate_signups}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Section>
-
-      <p className="mt-8 text-2xs text-slate-meta leading-relaxed">
-        {ANALYTICS_PRODUCT_NAME} is first-party + cookieless. Visitors are counted
-        via a daily-rotating salted hash (no cookies, no cross-day/-site
-        identity); raw IP &amp; User-Agent are never stored. Channel attribution
-        is aggregate-only and never links anonymous browsing to an account.
-      </p>
-    </div>
-  );
-}
-
-/* ───────────── presentational helpers ───────────── */
-
-function TopLineCard({ label, win }: { label: string; win: VantageOverview["today"] }) {
-  return (
-    <div className="border border-[var(--rule)] bg-card p-5">
-      <div className="text-2xs font-bold tracking-[2px] uppercase text-heritage-deep mb-3">
-        {label}
-      </div>
-      <div className="flex items-center gap-5">
-        <div>
-          <div className="flex items-center gap-1.5 text-slate-meta text-2xs mb-0.5">
-            <Users className="h-3.5 w-3.5" /> Visitors
-          </div>
-          <div className="text-2xl font-extrabold tracking-[-0.5px] text-ink tabular-nums">
-            {win.visitors}
-          </div>
-        </div>
-        <div>
-          <div className="flex items-center gap-1.5 text-slate-meta text-2xs mb-0.5">
-            <MousePointerClick className="h-3.5 w-3.5" /> Pageviews
-          </div>
-          <div className="text-2xl font-extrabold tracking-[-0.5px] text-ink tabular-nums">
-            {win.pageviews}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-4 border border-[var(--rule)] bg-card p-6">
-      <div className="text-2xs font-bold tracking-[2.5px] uppercase text-heritage-deep mb-4">
-        {title}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs text-slate-meta italic">{children}</p>;
-}
-
-function Funnel({
-  title,
-  rows,
-}: {
-  title: string;
-  rows: { label: string; count: number }[];
-}) {
-  const top = rows[0]?.count || 0;
-  return (
-    <section className="border border-[var(--rule)] bg-card p-6">
-      <div className="flex items-center gap-2 text-2xs font-bold tracking-[2.5px] uppercase text-heritage-deep mb-4">
-        <Globe className="h-3.5 w-3.5" /> {title}
-      </div>
-      <div className="space-y-2.5">
-        {rows.map((r, i) => {
-          const widthPct = top > 0 ? Math.max((r.count / top) * 100, 2) : 2;
-          const prev = i > 0 ? rows[i - 1].count : null;
-          const stepPct =
-            prev && prev > 0 ? Math.round((r.count / prev) * 100) : null;
-          return (
-            <div key={r.label}>
-              <div className="flex items-center justify-between text-xs mb-1">
-                <span className="text-ink font-semibold">{r.label}</span>
-                <span className="text-slate-meta tabular-nums">
-                  <span className="text-ink font-bold">{r.count}</span>
-                  {stepPct !== null && (
-                    <span className="ml-2 text-slate-meta">{stepPct}%</span>
-                  )}
-                </span>
-              </div>
-              <div className="h-4 bg-cream/60">
-                <div
-                  className="h-full bg-heritage/70"
-                  style={{ width: `${widthPct}%` }}
-                />
-              </div>
+      {series.length > 0 && (
+        <Section title="People per day, last 4 weeks" className="mt-10">
+          <div className="border border-[var(--rule-strong)] bg-card px-5 py-5">
+            <Bars
+              data={series.map((d) => d.people)}
+              className="h-28"
+              label={`People per day for 28 days: ${series.map((d) => d.people).join(", ")}`}
+            />
+            <div className="mt-2 flex justify-between text-xs text-slate-meta">
+              <span>4 weeks ago</span>
+              <span>Busiest day: {Math.max(...series.map((d) => d.people))}</span>
+              <span>Today</span>
             </div>
-          );
-        })}
+          </div>
+        </Section>
+      )}
+
+      <div className="mt-10 grid gap-10 xl:grid-cols-2">
+        <Section title="Where they came from">
+          {channels.length === 0 ? (
+            <Quiet>Nobody yet in this period.</Quiet>
+          ) : (
+            <List>
+              {channels.map((c) => (
+                <li key={c.channel} className="px-5 py-3.5">
+                  <div className="flex justify-between gap-4 text-sm">
+                    <span className="font-semibold text-ink">{CHANNELS[c.channel] ?? c.channel}</span>
+                    <span className="text-slate-body tabular">
+                      <strong className="font-bold text-ink">{c.visitors}</strong>, {Math.round((c.visitors / total) * 100)}%
+                    </span>
+                  </div>
+                  <div className="mt-2 h-1.5 bg-ivory-deep">
+                    <div className="h-full bg-heritage" style={{ width: `${(c.visitors / total) * 100}%` }} />
+                  </div>
+                </li>
+              ))}
+            </List>
+          )}
+        </Section>
+
+        <Section title="What they did">
+          <List>
+            {[
+              ["Visited", visitors],
+              ["Candidates who signed up", goalVisitors(goals, "signup_candidate")],
+              ["Finished an assessment", goalVisitors(goals, "assessment_complete")],
+              ["Applied to a job", goalVisitors(goals, "apply_submit")],
+              ["Groups that signed up", goalVisitors(goals, "signup_employer")],
+              ["Reached checkout", goalVisitors(goals, "checkout_start")],
+              ["Paid", goalVisitors(goals, "checkout_success")],
+            ].map(([label, n]) => (
+              <li key={label} className="flex justify-between gap-4 px-5 py-3.5 text-sm">
+                <span className="text-slate-body">{label}</span>
+                <span className="font-bold text-ink tabular">{n}</span>
+              </li>
+            ))}
+          </List>
+        </Section>
+
+        <Section title="Most visited pages">
+          {pages.length === 0 ? (
+            <Quiet>Nobody yet in this period.</Quiet>
+          ) : (
+            <List>
+              {pages.map((p) => (
+                <li key={p.path} className="flex justify-between gap-4 px-5 py-3 text-sm">
+                  <span className="min-w-0 truncate text-slate-body">{p.path === "/" ? "Home page" : p.path}</span>
+                  <span className="shrink-0 font-bold text-ink tabular">{p.visitors}</span>
+                </li>
+              ))}
+            </List>
+          )}
+        </Section>
+
+        <Section title="Sign-ups by source, all time">
+          <div className="overflow-x-auto border border-[var(--rule-strong)] bg-card">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-[var(--rule-strong)] text-left text-xs text-slate-meta">
+                  <th className="px-5 py-3 font-normal">Source</th>
+                  <th className="px-3 py-3 text-right font-normal">Groups</th>
+                  <th className="px-3 py-3 text-right font-normal">Paying</th>
+                  <th className="px-5 py-3 text-right font-normal">Candidates</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--rule-strong)]">
+                {known.map((r) => (
+                  <tr key={r.channel}>
+                    <td className="px-5 py-3 text-slate-body">
+                      {CHANNELS[r.channel] ?? r.channel}
+                    </td>
+                    <td className="px-3 py-3 text-right font-bold text-ink tabular">{r.employer_signups}</td>
+                    <td className="px-3 py-3 text-right font-bold text-heritage-deep tabular">{r.employer_paying}</td>
+                    <td className="px-5 py-3 text-right font-bold text-ink tabular">{r.candidate_signups}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
       </div>
-    </section>
+
+      <p className="mt-10 max-w-[680px] text-xs leading-relaxed text-slate-meta">
+        A visitor is counted once a day with a code that changes daily, so someone who comes back tomorrow
+        counts again. No cookies, and nothing here is linked to a person&apos;s account.
+      </p>
+    </>
   );
 }

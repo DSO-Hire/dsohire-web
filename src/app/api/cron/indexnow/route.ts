@@ -15,6 +15,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { beat } from "@/lib/admin/heartbeat";
 import sitemap from "@/app/sitemap";
 import { submitIndexNow } from "@/lib/seo/indexnow";
 
@@ -27,6 +28,7 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET || request.headers.get("authorization") !== expected) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  await beat("indexnow");
 
   try {
     const entries = await sitemap();

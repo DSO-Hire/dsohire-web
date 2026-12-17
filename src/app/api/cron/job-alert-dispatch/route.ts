@@ -36,6 +36,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { beat } from "@/lib/admin/heartbeat";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { dispatchNotification } from "@/lib/notifications/dispatcher";
 import { unsubscribePageUrlForEvent } from "@/lib/notifications/unsubscribe";
@@ -106,6 +107,7 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET || authHeader !== expected) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  await beat("job-alert-dispatch");
 
   const url = new URL(request.url);
   const dryRun = url.searchParams.get("dryRun") === "1";
