@@ -23,7 +23,8 @@ export interface BoardFilters {
 }
 
 export const DEFAULT_SORT = "newest";
-export const DEFAULT_WITHIN = "25";
+/** Wide on purpose: 25 miles from Austin misses Georgetown. */
+export const DEFAULT_WITHIN = "50";
 
 export function jobsHref(f: BoardFilters, extra: Array<[string, string]> = []): string {
   const p: Array<[string, string]> = [];
