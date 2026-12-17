@@ -136,13 +136,23 @@ export async function inviteTeammate(
   // Check for an existing pending invite
   const { data: existingInvite } = await supabase
     .from("dso_invitations")
-    .select("id")
+    .select("id, expires_at")
     .eq("dso_id", dsoUser.dso_id)
-    .ilike("email", email)
+    .ilike("email", email.replace(/[\\%_]/g, "\\$&"))
     .is("accepted_at", null)
     .is("revoked_at", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
     .maybeSingle();
-  if (existingInvite) {
+  // An expired invite shouldn't stand in the way of a new one.
+  const expired =
+    existingInvite && new Date(existingInvite.expires_at as string).getTime() < Date.now();
+  if (existingInvite && expired) {
+    await supabase
+      .from("dso_invitations")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("id", existingInvite.id as string);
+  } else if (existingInvite) {
     return {
       ok: false,
       error: "You already invited that email. Revoke the existing invite first if you want to resend.",

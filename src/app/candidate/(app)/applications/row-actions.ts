@@ -28,6 +28,7 @@
  */
 
 import { after } from "next/server";
+import { notifyApplicationWithdrawn } from "@/lib/applications/notify-withdrawn";
 import { revalidatePath } from "next/cache";
 import {
   createSupabaseServerClient,
@@ -187,6 +188,7 @@ export async function withdrawApplication(input: {
     senderRole: "candidate",
     body: "The candidate withdrew their application.",
   }));
+  after(() => notifyApplicationWithdrawn(input.applicationId));
 
   revalidatePath("/candidate/applications");
   revalidatePath(`/candidate/applications/${input.applicationId}`);

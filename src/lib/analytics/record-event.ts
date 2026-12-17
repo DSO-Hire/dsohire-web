@@ -14,6 +14,8 @@ import type { Utm } from "./strip-path";
 
 export const EVENT_TYPE_PAGEVIEW = 1 as const;
 export const EVENT_TYPE_GOAL = 2 as const;
+/** First scroll, tap or key press on a page: how we tell a reader from a bot. */
+export const EVENT_TYPE_ENGAGED = 3 as const;
 
 export interface VantageEventInput {
   eventType: number;

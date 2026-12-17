@@ -20,7 +20,12 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { computeVisitorId, computeSessionId } from "@/lib/analytics/visitor-hash";
 import { getCurrentSaltHex } from "@/lib/analytics/salt";
-import { recordEvent, EVENT_TYPE_PAGEVIEW } from "@/lib/analytics/record-event";
+import {
+  recordEvent,
+  EVENT_TYPE_ENGAGED,
+  EVENT_TYPE_PAGEVIEW,
+} from "@/lib/analytics/record-event";
+import { INTERNAL_DEVICE_COOKIE, isLiveSite } from "@/lib/analytics/recording";
 import { deriveDevice } from "@/lib/analytics/derive";
 import { isBotUA, isReferrerSpam } from "@/lib/analytics/bots";
 import { stripPath } from "@/lib/analytics/strip-path";
@@ -63,6 +68,8 @@ function handle(
 ): NextResponse {
   try {
     const ua = req.headers.get("user-agent") || "";
+    // Local and preview runs, and our own devices, are not visitors.
+    if (!isLiveSite() || req.cookies.get(INTERNAL_DEVICE_COOKIE)?.value === "1") return respond();
     // Bot UA gate — drop without recording.
     if (isBotUA(ua)) return respond();
 
@@ -103,7 +110,7 @@ function handle(
       const visitorId = computeVisitorId(salt, ip, ua, host);
       const sessionId = computeSessionId(visitorId, utcDate, host);
       await recordEvent({
-        eventType: EVENT_TYPE_PAGEVIEW,
+        eventType: name === "engaged" ? EVENT_TYPE_ENGAGED : EVENT_TYPE_PAGEVIEW,
         eventName: name,
         visitorId,
         sessionId,

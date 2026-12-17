@@ -19,6 +19,7 @@ export type Channel =
   | "Paid Social"
   | "Email"
   | "Referral"
+  | "AI Assistant"
   | "Partner";
 
 // Host → friendly source. Collapses the many faces of each network.
@@ -64,8 +65,6 @@ const SOCIAL_NETWORKS = [
   "linkedin",
   "lnkd.in",
   "twitter",
-  "t.co",
-  "x.com",
   "reddit",
   "youtube",
   "tiktok",
@@ -109,6 +108,27 @@ function hostMatches(host: string, markers: string[]): boolean {
   return markers.some((m) => host.includes(m));
 }
 
+// Too short to match as a substring: "chatgpt.com" contains "t.co" and
+// "netflix.com" contains "x.com".
+const EXACT_SOCIAL = new Set(["t.co", "x.com"]);
+
+const AI_ASSISTANTS = [
+  "chatgpt.com",
+  "openai.com",
+  "perplexity.ai",
+  "claude.ai",
+  "gemini.google.com",
+  "copilot.microsoft.com",
+];
+
+function isSocial(value: string): boolean {
+  return EXACT_SOCIAL.has(value.replace(/^www\./, "")) || hostMatches(value, SOCIAL_NETWORKS);
+}
+
+function isOwnHost(host: string): boolean {
+  return host === "dsohire.com" || host === "www.dsohire.com";
+}
+
 /** Normalize a referrer host to a friendly source name, or null if none. */
 export function normalizeReferrer(host: string | null): string | null {
   if (!host) return null;
@@ -128,13 +148,14 @@ export function classifyChannel(
 ): Channel {
   const medium = (utm.medium || "").toLowerCase().trim();
   const source = (utm.source || "").toLowerCase().trim();
-  const host = (referrerHost || "").toLowerCase();
+  const rawHost = (referrerHost || "").toLowerCase();
+  // Moving between our own pages isn't a referral.
+  const host = isOwnHost(rawHost) ? "" : rawHost;
 
   const sourceIsSearch = hostMatches(source, SEARCH_ENGINES);
-  const sourceIsSocial = SOCIAL_NETWORKS.some((s) => source.includes(s));
+  const sourceIsSocial = isSocial(source);
   const hostIsSearch = host !== "" && hostMatches(host, SEARCH_ENGINES);
-  const hostIsSocial =
-    host !== "" && SOCIAL_NETWORKS.some((s) => host.includes(s));
+  const hostIsSocial = host !== "" && isSocial(host);
   const hostIsPartner = host !== "" && hostMatches(host, PARTNER_HOSTS);
 
   // Paid first — medium is the strongest signal.
@@ -146,6 +167,8 @@ export function classifyChannel(
 
   // Email.
   if (EMAIL_MEDIUMS.has(medium)) return "Email";
+
+  if (hostMatches(host, AI_ASSISTANTS) || hostMatches(source, AI_ASSISTANTS)) return "AI Assistant";
 
   // Explicit social medium, or organic social referrer.
   if (SOCIAL_MEDIUMS.has(medium) || sourceIsSocial) return "Organic Social";

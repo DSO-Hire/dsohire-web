@@ -190,6 +190,19 @@ export function formatFounderAlert(row: FounderAlertRow, siteUrl: string): Forma
       };
     }
     case "broken": {
+      if (str(p.check) === "account_deletion") {
+        const text =
+          "Someone's account passed its 30 days and their profile was erased, but their login wouldn't delete. Their email address is still in our sign-in system.";
+        return {
+          subject: "BROKEN: an account deletion didn't finish",
+          text,
+          pushTitle: "Something broke",
+          pushMessage: "An account deletion didn't finish.",
+          priority: 5,
+          tags: ["rotating_light"],
+          url: `${siteUrl}/admin/health`,
+        };
+      }
       const title = str(p.title) ?? "a job";
       const problem = BROKEN_LABELS[str(p.check) ?? ""] ?? "A step in an application didn't go through.";
       return {

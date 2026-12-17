@@ -8,7 +8,8 @@
  * Possible states:
  *   - Token doesn't exist / expired / revoked / already accepted → 404
  *     copy with explanation
- *   - User not signed in → CTA to sign in (preserves return URL)
+ *   - User not signed in → name + emailed code, which signs them in and
+ *     joins the team in one go (<JoinForm>)
  *   - User signed in but already a member of a DIFFERENT DSO → blocked
  *     (the unique constraint on dso_users.auth_user_id only allows one
  *     DSO per auth user)
@@ -27,7 +28,9 @@ import {
   createSupabaseServerClient,
   createSupabaseServiceRoleClient,
 } from "@/lib/supabase/server";
+import { getLiveMembership } from "@/lib/team/accept-invite";
 import { acceptInvitation } from "../actions";
+import { JoinForm } from "./join-form";
 import { SUPPORT_MAILTO } from "@/lib/contact";
 import type { Metadata } from "next";
 
@@ -147,40 +150,15 @@ export default async function InviteAcceptPage({ params }: PageProps) {
         {role === "hiring_manager" && (
           <HmScopeBadge locations={scopeLocationLabels} />
         )}
-        <p className="mt-6 text-sm text-slate-body leading-[1.7]">
-          Sign in or create an account first — the email you use must match{" "}
-          <strong className="text-ink font-semibold">
-            {invitation.email as string}
-          </strong>
-          .
-        </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link
-            href={`/employer/sign-in?next=${encodeURIComponent(`/employer/invite/${token}`)}`}
-            className="inline-flex items-center gap-2.5 px-9 py-4 bg-primary text-primary-foreground text-xs font-bold tracking-[2px] uppercase hover:bg-primary/90 transition-colors"
-          >
-            Sign In to Accept
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-          <Link
-            href={`/employer/sign-up?next=${encodeURIComponent(`/employer/invite/${token}`)}`}
-            className="inline-flex items-center gap-2.5 px-7 py-4 border border-[var(--rule-strong)] text-ink text-xs font-bold tracking-[2px] uppercase hover:bg-cream transition-colors"
-          >
-            New to DSO Hire? Sign Up
-          </Link>
-        </div>
+        <JoinForm token={token} email={invitation.email as string} teamName={dsoName} />
       </AcceptShell>
     );
   }
 
-  // Check if this auth user already has a dso_users row (anywhere)
-  const { data: existingMembership } = await admin
-    .from("dso_users")
-    .select("id, dso_id, role")
-    .eq("auth_user_id", user.id)
-    .maybeSingle();
+  // A membership in a deleted company doesn't count; accepting replaces it.
+  const existingMembership = await getLiveMembership(admin, user.id);
 
-  if (existingMembership) {
+  if (existingMembership && !existingMembership.deleted) {
     if (existingMembership.dso_id === invitation.dso_id) {
       return (
         <AcceptShell>
