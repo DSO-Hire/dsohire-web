@@ -20,12 +20,18 @@ import { cn } from "@/lib/utils";
 import { US_STATES } from "@/lib/us-states";
 
 interface JobsStateFilterProps {
-  /** Canonical 2-letter codes already selected (from the URL). */
-  defaultValues: string[];
+  /** Canonical 2-letter codes currently selected. */
+  value: string[];
+  onChange: (codes: string[]) => void;
+  /** Trigger styling, shared with the other filter chips. */
+  className?: string;
 }
 
-export function JobsStateFilter({ defaultValues }: JobsStateFilterProps) {
-  const [selected, setSelected] = React.useState<string[]>(defaultValues);
+export function JobsStateFilter({
+  value: selected,
+  onChange,
+  className,
+}: JobsStateFilterProps) {
   const [open, setOpen] = React.useState(false);
   const [filter, setFilter] = React.useState("");
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -46,14 +52,14 @@ export function JobsStateFilter({ defaultValues }: JobsStateFilterProps) {
   }, [open]);
 
   function toggle(code: string) {
-    setSelected((cur) =>
-      cur.includes(code) ? cur.filter((c) => c !== code) : [...cur, code]
+    onChange(
+      selected.includes(code) ? selected.filter((c) => c !== code) : [...selected, code]
     );
   }
 
   const summary =
     selected.length === 0
-      ? "Any state"
+      ? "State"
       : selected.length === 1
         ? `${US_STATES.find((s) => s.code === selected[0])?.name ?? selected[0]} (${selected[0]})`
         : `${selected.length} states`;
@@ -70,10 +76,7 @@ export function JobsStateFilter({ defaultValues }: JobsStateFilterProps) {
             aria-label="Filter by state"
             aria-haspopup="listbox"
             aria-expanded={open}
-            className={cn(
-              "flex w-full items-center justify-between gap-2 bg-transparent px-0 py-0 text-left text-sm text-ink transition-colors focus:outline-none",
-              selected.length === 0 && "text-slate-meta"
-            )}
+            className={cn("outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
           >
             <span className="truncate">{summary}</span>
             <ChevronDown className="h-3.5 w-3.5 flex-shrink-0 text-slate-meta" />
@@ -101,7 +104,7 @@ export function JobsStateFilter({ defaultValues }: JobsStateFilterProps) {
                   type="button"
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    setSelected([]);
+                    onChange([]);
                   }}
                   className="flex shrink-0 items-center gap-1 px-2 py-1 text-xs font-semibold text-slate-meta hover:text-ink"
                   title="Clear all"

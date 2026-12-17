@@ -1,40 +1,55 @@
 /**
- * /jobs — public job board.
+ * /jobs: the public job board.
  *
- * Powered by the search_jobs_public Postgres function (security definer, so
- * RLS doesn't add per-row checks on every search). Filters: query text,
- * state, employment type, role category, posted-within-days.
+ * The server does the searching (search_jobs_public) and masks every row into
+ * a BoardJob before it leaves; the client components apply filters instantly
+ * and show the chosen role beside the list. The URL is the whole state, so
+ * any filtered view can be shared, saved as an alert, or reached with Back.
  *
- * Two view modes via the `view` searchParam:
- *   - default → list of job cards
- *   - "map"   → JobsMap (privacy-preserving radius circles)
- *
- * Filters apply to BOTH views. The map shows a deduped list of locations
- * with their geocoded lat/lng, and groups the matching jobs at each one.
+ *   board-controls.tsx  filters, tabs, sort, list/map
+ *   board-list.tsx      the list and its live preview
+ *   lib/jobs/board-*    URL building, pay wording, masking (unit tested)
  */
 
 import Link from "next/link";
-import { ArrowRight, MapPin, Search, List, Map as MapIcon } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Eyebrow } from "@/components/brand/eyebrow";
-import { Tag } from "@/components/brand/tag";
 import { SiteShell } from "@/components/marketing/site-shell";
 import { LeadHandoff } from "@/components/marketing/lead-handoff";
 import { Button } from "@/components/ui/button";
 import { JobsMap, type JobsMapLocation } from "@/components/jobs-map";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { JobsStateFilter } from "./jobs-state-filter";
-import { LocationAutocompleteField } from "@/components/ui/location-autocomplete-input";
 import { normalizeStateInput } from "@/lib/us-states";
 import { CORPORATE_FUNCTIONS } from "@/lib/corporate/functions";
-import { ListSort } from "@/components/ui/list-sort";
 import { geocodeCityState } from "@/lib/geocoding/mapbox";
+import { htmlToPlainText } from "@/lib/html/sanitize-tiptap";
 import {
   MIN_COMP_OPTIONS,
   parseMinComp,
   effectiveAnnualMax,
   type SavedSearchFilters,
 } from "@/lib/jobs/saved-search-filters";
+import {
+  clearedFilters,
+  DEFAULT_WITHIN,
+  hasActiveFilters,
+  jobsHref,
+  type BoardFilters,
+} from "@/lib/jobs/board-filters";
+import {
+  annualPayForSort,
+  boardEmployer,
+  boardPay,
+  boardPlace,
+  postedLabel,
+  publicPracticeName,
+  summarize,
+  type BoardJob,
+  type EmployerLocation,
+} from "@/lib/jobs/board-view";
 import { SaveSearchButton } from "./save-search-button";
+import { BoardFilterBar, BoardProvider, BoardResults, BoardToolbar } from "./board-controls";
+import { BoardList } from "./board-list";
 import type { Metadata } from "next";
 
 /** E7.4 — Allowed radius values for the Near-me filter. Anything else
@@ -76,7 +91,7 @@ const ROLE_LABELS: Record<string, string> = {
   dental_assistant: "Dental Assistant",
   sterilization_tech: "Sterilization Tech",
   lab_tech: "Dental Lab Tech",
-  front_office: "Front Desk / Patient Coordinator",
+  front_office: "Front Desk",
   treatment_coordinator: "Treatment Coordinator",
   financial_coordinator: "Financial / Insurance Coordinator",
   scheduling_coordinator: "Scheduling Coordinator",
@@ -109,9 +124,9 @@ const ROLE_FILTER_ORDER: ReadonlyArray<keyof typeof ROLE_LABELS> = [
 ];
 
 const EMP_LABELS: Record<string, string> = {
-  full_time: "Full Time",
-  part_time: "Part Time",
-  contract: "Temporary / locum-style",
+  full_time: "Full time",
+  part_time: "Part time",
+  contract: "Temporary",
   prn: "PRN",
   locum: "Locum",
 };
@@ -119,11 +134,11 @@ const EMP_LABELS: Record<string, string> = {
 // Sort options for the public /jobs board. RPC returns by relevance/recency
 // already, but candidates skim differently — give them control.
 const JOBS_SORT_OPTIONS = [
-  { value: "newest", label: "Newest first" },
-  { value: "fit", label: "Best PracticeFit" },
-  { value: "oldest", label: "Oldest first" },
+  { value: "newest", label: "Newest" },
+  { value: "fit", label: "Best fit" },
+  { value: "oldest", label: "Oldest" },
   { value: "pay", label: "Highest pay" },
-  { value: "title", label: "Title (A→Z)" },
+  { value: "title", label: "Title, A to Z" },
 ] as const;
 type JobsSortKey = (typeof JOBS_SORT_OPTIONS)[number]["value"];
 
@@ -158,45 +173,26 @@ interface PageProps {
   }>;
 }
 
-/** 5G.b — surface tab metadata. */
-type JobsSurface = "practice" | "corporate";
-const SURFACE_OPTIONS: Array<{
-  value: JobsSurface;
-  label: string;
-  /** Scopes that belong to this surface. */
-  scopes: ReadonlyArray<"location" | "regional" | "corporate">;
-  /** Heritage on practice; slate-blue on corporate per the locked corporate-roles spec. */
-  activeClasses: string;
-  inactiveClasses: string;
-  chipBgClass: string;
-  emptyHeading: string;
-  emptyBody: string;
-}> = [
-  {
-    value: "practice",
+/** Practice (location + regional) vs corporate roles, with the empty copy for each. */
+type JobsSurface = BoardFilters["surface"];
+const SURFACES: Record<
+  JobsSurface,
+  { label: string; scopes: readonly string[]; emptyHeading: string; emptyBody: string }
+> = {
+  practice: {
     label: "Practice roles",
     scopes: ["location", "regional"],
-    activeClasses: "bg-card text-ink border-[var(--rule-strong)] border-b-2 border-b-heritage",
-    inactiveClasses: "bg-card text-ink border-[var(--rule-strong)] hover:border-heritage",
-    chipBgClass: "bg-heritage-deep/10 text-heritage-deep",
-    emptyHeading: "No practice roles match these filters.",
-    emptyBody:
-      "Try widening your state, role, or posted-within filters, or browse Corporate Roles for DSO-wide leadership openings.",
+    emptyHeading: "No practice roles match yet.",
+    emptyBody: "Try a wider area, another role, or a longer posting window.",
   },
-  {
-    value: "corporate",
+  corporate: {
     label: "Corporate roles",
     scopes: ["corporate"],
-    // Slate-blue accent per the spec — visually distinct from practice without
-    // departing from the brand palette.
-    activeClasses: "bg-card text-ink border-[var(--rule-strong)] border-b-2 border-b-corporate",
-    inactiveClasses: "bg-card text-ink border-[var(--rule-strong)] hover:border-corporate",
-    chipBgClass: "bg-corporate/10 text-corporate",
     emptyHeading: "No corporate roles open right now.",
     emptyBody:
-      "DSO-wide leadership openings (CEO, CFO, regional director, etc.) post here. Check back, or browse Practice Roles for chairside + office hires.",
+      "Leadership and support-center openings post here. Practice roles are on the other tab.",
   },
-];
+};
 
 /** Map URL chip values to integer days for the RPC's posted_within_days arg. */
 const POSTED_FILTER_OPTIONS = [
@@ -220,12 +216,6 @@ export default async function PublicJobsPage({ searchParams }: PageProps) {
         .filter((s): s is string => Boolean(s))
     )
   );
-  // Carry every selected state through any href/filter rebuild as repeated
-  // ?state= params (mirrors how the multi-select form submits them).
-  const pushStates = (params: Array<[string, string]>) => {
-    for (const code of selectedStates) params.push(["state", code]);
-  };
-
   const sortKey: JobsSortKey =
     (JOBS_SORT_OPTIONS.find((o) => o.value === sp.sort)?.value as
       | JobsSortKey
@@ -327,10 +317,9 @@ export default async function PublicJobsPage({ searchParams }: PageProps) {
   // bump on both tabs.
   const activeSurface: JobsSurface =
     sp.surface === "corporate" ? "corporate" : "practice";
-  const activeSurfaceConfig =
-    SURFACE_OPTIONS.find((s) => s.value === activeSurface) ?? SURFACE_OPTIONS[0]!;
-  const practiceScopes = new Set<string>(SURFACE_OPTIONS[0]!.scopes);
-  const corporateScopes = new Set<string>(SURFACE_OPTIONS[1]!.scopes);
+  const surface = SURFACES[activeSurface];
+  const practiceScopes = new Set<string>(SURFACES.practice.scopes);
+  const corporateScopes = new Set<string>(SURFACES.corporate.scopes);
   const practiceJobs = allJobs.filter((j) =>
     practiceScopes.has((j.scope as string) ?? "location")
   );
@@ -397,7 +386,7 @@ export default async function PublicJobsPage({ searchParams }: PageProps) {
       ? supabase
           .from("job_locations")
           .select(
-            "job_id, location:dso_locations(id, name, city, state, latitude, longitude, public_dso_affiliation)"
+            "job_id, location:dso_locations(id, name, city, state, latitude, longitude, public_dso_affiliation, anonymize_name)"
           )
           .in("job_id", jobIds)
       : Promise.resolve({ data: [] }),
@@ -421,10 +410,7 @@ export default async function PublicJobsPage({ searchParams }: PageProps) {
   // along with their public_dso_affiliation flags. Used below to
   // compute the displayed employer name per job (most-private inherits
   // per Q3 + practice-name fallback for single-location private jobs).
-  const jobAffiliationLocations = new Map<
-    string,
-    Array<{ name: string; isPublic: boolean }>
-  >();
+  const jobAffiliationLocations = new Map<string, EmployerLocation[]>();
 
   for (const row of (jobLocationRows ?? []) as unknown as Array<{
     job_id: string;
@@ -436,6 +422,7 @@ export default async function PublicJobsPage({ searchParams }: PageProps) {
       latitude: number | null;
       longitude: number | null;
       public_dso_affiliation: boolean;
+      anonymize_name: boolean | null;
     } | null;
   }>) {
     if (!row.location) continue;
@@ -445,7 +432,9 @@ export default async function PublicJobsPage({ searchParams }: PageProps) {
     const affList = jobAffiliationLocations.get(row.job_id) ?? [];
     affList.push({
       name: row.location.name,
+      city: row.location.city,
       isPublic: row.location.public_dso_affiliation,
+      anonymize: row.location.anonymize_name === true,
     });
     jobAffiliationLocations.set(row.job_id, affList);
 
@@ -472,7 +461,11 @@ export default async function PublicJobsPage({ searchParams }: PageProps) {
       } else {
         dedupedLocations.set(row.location.id, {
           id: row.location.id,
-          name: row.location.name,
+          name: publicPracticeName({
+            name: row.location.name,
+            city: row.location.city,
+            anonymize: row.location.anonymize_name === true,
+          }),
           city: row.location.city,
           state: row.location.state,
           latitude: row.location.latitude,
@@ -497,41 +490,20 @@ export default async function PublicJobsPage({ searchParams }: PageProps) {
   const showMap = sp.view === "map" && allowMap;
   const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? null;
 
-  // Resolve each job's displayed employer name for the public viewer
-  // (Phase 4.5.b launch-blocker). Same rule as the SQL helper:
-  //   - Every linked location public → DSO name
-  //   - Any linked location private → practice name (single-loc) or
-  //     "Multiple locations" (multi-loc)
-  // Note: this list view doesn't have job.scope loaded, so corporate /
-  // regional jobs are handled via their location set being empty (no
-  // private location to flip the inherit). Corporate jobs that DO get
-  // listed here will fall through to the all-public path since they
-  // have no job_locations rows; that matches the helper SQL behavior.
-  const displayedEmployerNameByJob = new Map<string, string>();
-  for (const job of jobs) {
-    const dso = dsoMap.get(job.dso_id);
-    const fallbackDsoName = dso?.name ?? "DSO";
-    const affLocs = jobAffiliationLocations.get(job.id) ?? [];
-    const allPublic = affLocs.length === 0 || affLocs.every((l) => l.isPublic);
-    if (allPublic) {
-      displayedEmployerNameByJob.set(job.id, fallbackDsoName);
-    } else {
-      // At least one private location → mask. Single-loc → practice
-      // name; multi-loc → neutral "Multiple locations" since showing
-      // one practice name out of N would mislead candidates.
-      const displayed =
-        affLocs.length === 1 ? affLocs[0]!.name : "Multiple locations";
-      displayedEmployerNameByJob.set(job.id, displayed);
-    }
-  }
-
-  // Map view's per-pin job tooltip should also follow the affiliation
-  // rule. Patch the pre-built dedupedLocations entries — replace the
-  // raw DSO name with the displayed name we just computed.
+  // Who each job says it is from, masked by the affiliation rules.
+  const employerByJob = new Map(
+    jobs.map((job) => [
+      job.id,
+      boardEmployer(dsoMap.get(job.dso_id)?.name ?? "Dental group", jobAffiliationLocations.get(job.id) ?? []),
+    ])
+  );
+  // The map payload reaches the browser too: same name, and no group id when
+  // the group is private.
   for (const loc of mapLocations) {
     for (const j of loc.jobs) {
-      const displayed = displayedEmployerNameByJob.get(j.id);
-      if (displayed) j.dso_name = displayed;
+      const employer = employerByJob.get(j.id);
+      j.dso_name = employer?.name ?? "Dental group";
+      if (!employer?.isGroup) j.dso_id = "";
     }
   }
 
@@ -540,10 +512,10 @@ export default async function PublicJobsPage({ searchParams }: PageProps) {
   // they don't redundantly apply. Anonymous viewers get no badge.
   const appliedJobIds = new Set<string>();
   let viewerIsCandidate = false;
+  const {
+    data: { user: viewer },
+  } = await supabase.auth.getUser();
   {
-    const {
-      data: { user: viewer },
-    } = await supabase.auth.getUser();
     if (viewer && jobs.length > 0) {
       const { data: cand } = await supabase
         .from("candidates")
@@ -565,680 +537,202 @@ export default async function PublicJobsPage({ searchParams }: PageProps) {
     }
   }
 
-  // Preserve current filters when toggling view modes
-  const filterParams: Array<[string, string]> = [];
-  if (sp.q) filterParams.push(["q", sp.q]);
-  pushStates(filterParams);
-  if (sp.employment) filterParams.push(["employment", sp.employment]);
-  if (sp.category) filterParams.push(["category", sp.category]);
-  if (postedFilterValue) filterParams.push(["posted", postedFilterValue]);
-  if (minCompValue) filterParams.push(["comp", minCompValue]);
-  // 5G.b — surface lives in filterParams too so tab state survives any
-  // view toggle / sort change / filter submit. Practice is default, so
-  // we only push when explicitly on Corporate.
-  if (activeSurface === "corporate") filterParams.push(["surface", "corporate"]);
-  if (activeFunctionSlug) filterParams.push(["function", activeFunctionSlug]);
-  // E7.4 — radius filter survives any other filter change. Only carry
-  // through when BOTH near + within are present (valid pairing).
-  if (nearParsed && withinMilesParsed !== null) {
-    filterParams.push(["near", `${nearParsed.city}, ${nearParsed.state}`]);
-    filterParams.push(["within", String(withinMilesParsed)]);
-  }
-
-  /** Helper used by the posted-within chip strip + surface tabs. Pulls
-      the function filter through whenever we're staying on Corporate. */
-  const carryFunctionParam = (
-    params: Array<[string, string]>,
-    keepFunction: boolean
-  ) => {
-    if (keepFunction && activeFunctionSlug) {
-      params.push(["function", activeFunctionSlug]);
-    }
-    return params;
+  const filters: BoardFilters = {
+    q: sp.q?.trim() ?? "",
+    states: selectedStates,
+    employment: sp.employment && EMP_LABELS[sp.employment] ? sp.employment : "",
+    category: sp.category && ROLE_LABELS[sp.category] ? sp.category : "",
+    posted: postedFilterValue ?? "",
+    comp: minCompValue ?? "",
+    near: nearParsed && withinMilesParsed !== null ? `${nearParsed.city}, ${nearParsed.state}` : "",
+    within: withinMilesParsed !== null ? String(withinMilesParsed) : DEFAULT_WITHIN,
+    surface: activeSurface,
+    fn: activeFunctionSlug ?? "",
+    sort: sortKey,
+    view: showMap ? "map" : "list",
   };
-
-  /** E7.4 — helper: append the active near + within params to any carry-through
-      list when both are present. Keeps the build helpers below DRY. */
-  const pushNearWithin = (params: Array<[string, string]>) => {
-    if (nearParsed && withinMilesParsed !== null) {
-      params.push(["near", `${nearParsed.city}, ${nearParsed.state}`]);
-      params.push(["within", String(withinMilesParsed)]);
-    }
-  };
-
-  /** 5G.b — Build an href that switches to a given surface, preserving filters.
-      Switching tabs clears the function filter (it only applies on corporate). */
-  const buildSurfaceHref = (surface: JobsSurface): string => {
-    const params: Array<[string, string]> = [];
-    if (sp.q) params.push(["q", sp.q]);
-    pushStates(params);
-    if (sp.employment) params.push(["employment", sp.employment]);
-    if (sp.category) params.push(["category", sp.category]);
-    if (postedFilterValue) params.push(["posted", postedFilterValue]);
-    if (minCompValue) params.push(["comp", minCompValue]);
-    if (sortKey !== "newest") params.push(["sort", sortKey]);
-    if (surface === "corporate") params.push(["surface", "corporate"]);
-    pushNearWithin(params);
-    // Don't carry the function filter across a surface switch.
-    return buildHref("/jobs", params);
-  };
-
-  /** 5G.c follow-up — Build an href that toggles the corporate function filter. */
-  const buildFunctionHref = (slug: string | null): string => {
-    const params: Array<[string, string]> = [];
-    if (sp.q) params.push(["q", sp.q]);
-    pushStates(params);
-    if (sp.employment) params.push(["employment", sp.employment]);
-    if (sp.category) params.push(["category", sp.category]);
-    if (postedFilterValue) params.push(["posted", postedFilterValue]);
-    if (minCompValue) params.push(["comp", minCompValue]);
-    if (sortKey !== "newest") params.push(["sort", sortKey]);
-    params.push(["surface", "corporate"]);
-    if (slug) params.push(["function", slug]);
-    pushNearWithin(params);
-    return buildHref("/jobs", params);
-  };
-
-  /** Build an href that toggles the posted filter chip on or off. */
-  const buildPostedHref = (value: PostedFilterValue | null): string => {
-    const params: Array<[string, string]> = [];
-    if (sp.q) params.push(["q", sp.q]);
-    pushStates(params);
-    if (sp.employment) params.push(["employment", sp.employment]);
-    if (sp.category) params.push(["category", sp.category]);
-    if (minCompValue) params.push(["comp", minCompValue]);
-    if (showMap) params.push(["view", "map"]);
-    if (sortKey !== "newest") params.push(["sort", sortKey]);
-    if (value) params.push(["posted", value]);
-    pushNearWithin(params);
-    // 5G.b/c — carry surface + function (function only matters on corporate).
-    if (activeSurface === "corporate") params.push(["surface", "corporate"]);
-    carryFunctionParam(params, activeSurface === "corporate");
-    return buildHref("/jobs", params);
-  };
-  // Empty-state inputs. "Filters active" = anything that narrows the board
-  // (surface tab and sort are navigation, not filters). "Board empty" =
-  // zero roles on either surface with nothing narrowing it, i.e. there is
-  // genuinely nothing posted yet.
-  const filtersActive = Boolean(
-    sp.q ||
-      selectedStates.length > 0 ||
-      sp.employment ||
-      sp.category ||
-      postedFilterValue ||
-      minCompValue ||
-      activeFunctionSlug ||
-      radiusActive
-  );
+  const filtersActive = hasActiveFilters(filters);
   const boardEmpty = allJobs.length === 0 && !filtersActive;
-  const clearFiltersHref = buildHref(
-    "/jobs",
-    activeSurface === "corporate" ? [["surface", "corporate"]] : []
-  );
+
+  const now = new Date();
+  const boardJobs: BoardJob[] = jobs.map((job) => ({
+    id: job.id,
+    title: job.title,
+    role: ROLE_LABELS[job.role_category] ?? "",
+    employment: EMP_LABELS[job.employment_type] ?? "",
+    employer: employerByJob.get(job.id)?.name ?? "Dental group",
+    place: boardPlace(locationMap.get(job.id) ?? []),
+    pay: boardPay(job),
+    posted: postedLabel(job.posted_at, now),
+    isNew:
+      job.posted_at !== null &&
+      now.getTime() - new Date(job.posted_at).getTime() < 3 * 86_400_000,
+    days: job.schedule_days ?? [],
+    evenings: job.schedule_evenings === true,
+    weekends: job.schedule_weekends === true,
+    benefits: job.benefits ?? [],
+    summary: summarize(htmlToPlainText(job.description ?? "")),
+    applied: appliedJobIds.has(job.id),
+  }));
+
   // Flat, human-readable snapshot of the active filters, saved with a
   // job-alert signup so the alert can match what they were looking for.
   const jobAlertContext: Record<string, string> = {
     surface: activeSurface,
-    ...(sp.q ? { query: sp.q } : {}),
+    ...(filters.q ? { query: filters.q } : {}),
     ...(selectedStates.length ? { states: selectedStates.join(", ") } : {}),
-    ...(sp.category
-      ? { role: ROLE_LABELS[sp.category] ?? sp.category }
-      : {}),
-    ...(sp.employment
-      ? { employment: EMP_LABELS[sp.employment] ?? sp.employment }
-      : {}),
-    ...(postedFilterValue ? { posted: postedFilterValue } : {}),
-    ...(minCompValue ? { min_pay: minCompValue } : {}),
-    ...(activeFunctionSlug ? { corporate_function: activeFunctionSlug } : {}),
-    ...(nearParsed && withinMilesParsed !== null
-      ? {
-          near: `${nearParsed.city}, ${nearParsed.state}`,
-          within_miles: String(withinMilesParsed),
-        }
-      : {}),
+    ...(filters.category ? { role: ROLE_LABELS[filters.category] } : {}),
+    ...(filters.employment ? { employment: EMP_LABELS[filters.employment] } : {}),
+    ...(filters.posted ? { posted: filters.posted } : {}),
+    ...(filters.comp ? { min_pay: filters.comp } : {}),
+    ...(filters.fn ? { corporate_function: filters.fn } : {}),
+    ...(filters.near ? { near: filters.near, within_miles: filters.within } : {}),
   };
 
-  // Sort travels with the list view but is meaningless on the map (which
-  // groups by location), so we deliberately drop it from mapViewHref.
-  const listViewParams =
-    sortKey === "newest"
-      ? filterParams
-      : [...filterParams, ["sort", sortKey] as [string, string]];
-  const listViewHref = buildHref("/jobs", listViewParams);
-  const mapViewHref = buildHref("/jobs", [...filterParams, ["view", "map"]]);
-
-  // Save-search CTA — serialize the CURRENT filter state into the shape
+  // Save-search: serialize the CURRENT filter state into the shape
   // candidate_saved_searches stores (lib/jobs/saved-search-filters.ts).
   // Radius is stored pre-geocoded so the alert dispatcher never needs
   // a Mapbox call.
   const savedSearchFilters: SavedSearchFilters = {
-    ...(sp.q ? { q: sp.q } : {}),
+    ...(filters.q ? { q: filters.q } : {}),
     ...(selectedStates.length ? { states: selectedStates } : {}),
-    ...(sp.employment ? { employment: sp.employment } : {}),
-    ...(sp.category ? { category: sp.category } : {}),
+    ...(filters.employment ? { employment: filters.employment } : {}),
+    ...(filters.category ? { category: filters.category } : {}),
     ...(postedWithinDays ? { posted_within_days: postedWithinDays } : {}),
     ...(minCompAmount !== null ? { min_comp: minCompAmount } : {}),
     ...(activeSurface === "corporate" ? { surface: "corporate" as const } : {}),
     ...(activeFunctionSlug ? { corporate_function: activeFunctionSlug } : {}),
-    ...(nearGeo && nearParsed && withinMilesParsed !== null
+    ...(nearGeo && withinMilesParsed !== null
       ? {
-          near_label: `${nearParsed.city}, ${nearParsed.state}`,
+          near_label: filters.near,
           near_lat: nearGeo.lat,
           near_lng: nearGeo.lng,
           within_miles: withinMilesParsed,
         }
       : {}),
   };
-  // Signed-out path: through sign-up (house rule — no dead ends), carrying
-  // ?next= back to this exact search with save=1 so the save completes
-  // right after auth.
-  const currentSearchWithSave = buildHref("/jobs", [
-    ...listViewParams,
-    ["save", "1"],
-  ]);
+  // Signed-out path: through sign-up, carrying ?next= back to this exact
+  // search with save=1 so the save completes right after auth.
   const saveSearchSignUpHref = `/candidate/sign-up?next=${encodeURIComponent(
-    currentSearchWithSave
+    jobsHref({ ...filters, view: "list" }, [["save", "1"]])
   )}`;
 
   return (
     <SiteShell>
-      <section className="pt-[140px] pb-12 px-6 sm:px-14 max-w-[1240px] mx-auto">
-        <div className="flex items-center gap-3.5 mb-6">
-          <span className="block w-7 h-px bg-heritage" />
-          <Eyebrow className="text-heritage-deep">
-            Open Roles at Multi-Location Dental Groups
-          </Eyebrow>
-        </div>
-        <h1 className="text-4xl sm:text-7xl font-extrabold tracking-[-2px] leading-[1.02] text-ink mb-5 max-w-[1080px]">
-          Find your next dental role.{" "}
-          <br className="hidden sm:inline" />
-          <em className="not-italic">
-            Directly with dental groups.
-          </em>
+      <section className="mx-auto max-w-[1240px] px-6 pt-28 sm:px-14 sm:pt-32">
+        <h1 className="text-4xl font-extrabold leading-[1.02] tracking-[-0.045em] text-ink sm:text-6xl">
+          Find your next dental role.
         </h1>
-        <p className="text-base sm:text-lg text-slate-body leading-relaxed max-w-[640px]">
-          Real openings from real dental groups: never staffing agencies,
-          recruiter reposts, or middlemen. Every employer agrees to our
-          Acceptable Use Policy.{" "}
+        <p className="mt-4 max-w-[46rem] text-base leading-relaxed text-slate-body sm:text-lg">
+          Posted by the dental groups hiring. You apply straight to them.{" "}
           <Link
             href="/companies"
-            className="text-heritage hover:text-heritage-deep underline underline-offset-2 font-semibold"
+            className="font-semibold text-heritage-deep underline decoration-heritage/40 underline-offset-4 transition-colors hover:text-ink"
           >
-            Browse dental groups →
+            See who&apos;s hiring
           </Link>
         </p>
-
-        {/* 5G.b — Surface tabs: Practice Roles | Corporate Roles. Two tabs
-            with live counts; visual accent (heritage vs slate-blue) makes
-            the two surfaces distinct at-a-glance. Lives above the search
-            form so the candidate picks which world they're shopping
-            before filters apply. */}
-        <div className="mt-12 flex flex-wrap items-center gap-2">
-          {SURFACE_OPTIONS.map((surface) => {
-            const isActive = surface.value === activeSurface;
-            const count =
-              surface.value === "practice" ? practiceCount : corporateCount;
-            return (
-              <Link
-                key={surface.value}
-                href={buildSurfaceHref(surface.value)}
-                aria-current={isActive ? "page" : undefined}
-                className={
-                  "inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold border transition-colors " +
-                  (isActive ? surface.activeClasses : surface.inactiveClasses)
-                }
-              >
-                {surface.label}
-                <span
-                  className={
-                    "inline-flex items-center justify-center min-w-[24px] h-[20px] px-1.5 text-2xs font-extrabold tracking-[0.5px] tabular " +
-                    surface.chipBgClass
-                  }
-                >
-                  {count}
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* 5G.c follow-up — corporate function filter chip strip, only
-            on the Corporate tab. Click a chip to narrow; click "All" or
-            the active chip to clear. Slate-blue accent matches the
-            Corporate tab. Hidden on the Practice tab. */}
-        {activeSurface === "corporate" && (
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <Eyebrow className="mr-2">Function</Eyebrow>
-            <Link
-              href={buildFunctionHref(null)}
-              className={
-                "px-3 py-1.5 text-xs font-semibold border transition-colors " +
-                (activeFunctionSlug === null
-                  ? "bg-card text-ink border-[var(--rule-strong)] border-b-2 border-b-corporate"
-                  : "bg-card text-ink border-[var(--rule-strong)] hover:border-corporate")
-              }
-            >
-              All
-            </Link>
-            {CORPORATE_FUNCTIONS.map((fn) => {
-              const isActive = activeFunctionSlug === fn.slug;
-              return (
-                <Link
-                  key={fn.slug}
-                  href={buildFunctionHref(isActive ? null : fn.slug)}
-                  className={
-                    "px-3 py-1.5 text-xs font-semibold border transition-colors " +
-                    (isActive
-                      ? "bg-card text-ink border-[var(--rule-strong)] border-b-2 border-b-corporate"
-                      : "bg-card text-ink border-[var(--rule-strong)] hover:border-corporate")
-                  }
-                >
-                  {fn.label}
-                </Link>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Filters only earn their space when there's a board to narrow.
-            On an empty board they pushed the job-alert capture below the
-            fold on phones (2026-09-28). */}
-        {!boardEmpty && (
-          <>
-        {/* Search bar */}
-        <form
-          method="get"
-          className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto] gap-px bg-[var(--rule)] border border-[var(--rule)] bg-card"
-        >
-          {showMap && <input type="hidden" name="view" value="map" />}
-          {/* C1.10 — posted filter is chip-based (below the form). Hidden
-              input here keeps the selection alive when the user re-submits
-              keyword/role/state/employment via the search bar. */}
-          {postedFilterValue && (
-            <input type="hidden" name="posted" value={postedFilterValue} />
-          )}
-          {/* 5G.b — keep the active surface alive when the user re-submits
-              the search/filter form. */}
-          {activeSurface === "corporate" && (
-            <input type="hidden" name="surface" value="corporate" />
-          )}
-          {/* 5G.c follow-up — same trick for the function filter. */}
-          {activeFunctionSlug && (
-            <input
-              type="hidden"
-              name="function"
-              value={activeFunctionSlug}
-            />
-          )}
-          {/* E7.4 — keep radius filter alive across keyword/role/etc.
-              re-submits. Both must be present or the filter is a no-op,
-              so only emit the pair (no half-states in the URL). */}
-          {nearParsed && withinMilesParsed !== null && (
-            <>
-              <input
-                type="hidden"
-                name="near"
-                value={`${nearParsed.city}, ${nearParsed.state}`}
-              />
-              <input
-                type="hidden"
-                name="within"
-                value={String(withinMilesParsed)}
-              />
-            </>
-          )}
-          <SearchField
-            label="Keyword"
-            name="q"
-            placeholder="e.g. implants, Spanish-speaking, weekends"
-            defaultValue={sp.q}
-          />
-          <SearchField
-            label="Role"
-            name="category"
-            select
-            options={[
-              { value: "", label: "Any role" },
-              ...ROLE_FILTER_ORDER.map((v) => ({
-                value: v,
-                label: ROLE_LABELS[v],
-              })),
-            ]}
-            defaultValue={sp.category}
-          />
-          <div className="px-7 py-5 border-r border-[var(--rule)]">
-            <Eyebrow className="mb-1.5">State</Eyebrow>
-            <JobsStateFilter
-              defaultValues={selectedStates}
-            />
-          </div>
-          <SearchField
-            label="Employment"
-            name="employment"
-            select
-            options={[
-              { value: "", label: "Any" },
-              ...Object.entries(EMP_LABELS).map(([v, l]) => ({
-                value: v,
-                label: l,
-              })),
-            ]}
-            defaultValue={sp.employment}
-          />
-          {/* Comp filter — the pay-transparency moat, finally usable in
-              search. Filters on est_annual_max ("this role can pay at
-              least X"); roles with no published range are excluded and
-              counted in the note under the results header. */}
-          <SearchField
-            label="Min pay"
-            name="comp"
-            select
-            options={[
-              { value: "", label: "Any" },
-              ...MIN_COMP_OPTIONS.map((o) => ({
-                value: o.value,
-                label: o.label,
-              })),
-            ]}
-            defaultValue={minCompValue ?? ""}
-            noBorderRight
-          />
-          <button
-            type="submit"
-            className="inline-flex items-center justify-center gap-2 px-9 bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 transition-colors min-h-[80px]"
-          >
-            <Search className="h-4 w-4" />
-            Search
-          </button>
-        </form>
-
-        {/* C1.10 — Date posted chip filter. Click a chip to apply,
-            click the same chip again (or "All") to clear. Persists
-            through all other filter submissions via the hidden input
-            above. */}
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          <Eyebrow className="mr-2">Posted</Eyebrow>
-          <Link
-            href={buildPostedHref(null)}
-            className={
-              "px-3 py-1.5 text-xs font-semibold border transition-colors " +
-              (postedFilterValue === null
-                ? "bg-card text-ink border-[var(--rule-strong)] border-b-2 border-b-heritage"
-                : "bg-card text-ink border-[var(--rule-strong)] hover:border-heritage")
-            }
-          >
-            All
-          </Link>
-          {POSTED_FILTER_OPTIONS.map((opt) => {
-            const isActive = postedFilterValue === opt.value;
-            return (
-              <Link
-                key={opt.value}
-                href={buildPostedHref(isActive ? null : opt.value)}
-                className={
-                  "px-3 py-1.5 text-xs font-semibold border transition-colors " +
-                  (isActive
-                    ? "bg-card text-ink border-[var(--rule-strong)] border-b-2 border-b-heritage"
-                    : "bg-card text-ink border-[var(--rule-strong)] hover:border-heritage")
-                }
-              >
-                {opt.label}
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* E7.4 — Near filter. Plain GET form so it's server-rendered
-            (no client island) and the URL stays the source of truth.
-            Hidden inputs carry every OTHER active filter through so the
-            user doesn't lose their context when narrowing by radius. */}
-        <form
-          method="get"
-          action="/jobs"
-          className="mt-3 flex flex-wrap items-center gap-2"
-        >
-          {sp.q && <input type="hidden" name="q" value={sp.q} />}
-          {selectedStates.map((code) => (
-            <input key={code} type="hidden" name="state" value={code} />
-          ))}
-          {sp.employment && (
-            <input type="hidden" name="employment" value={sp.employment} />
-          )}
-          {sp.category && (
-            <input type="hidden" name="category" value={sp.category} />
-          )}
-          {postedFilterValue && (
-            <input type="hidden" name="posted" value={postedFilterValue} />
-          )}
-          {minCompValue && (
-            <input type="hidden" name="comp" value={minCompValue} />
-          )}
-          {activeSurface === "corporate" && (
-            <input type="hidden" name="surface" value="corporate" />
-          )}
-          {activeFunctionSlug && (
-            <input type="hidden" name="function" value={activeFunctionSlug} />
-          )}
-          {sortKey !== "newest" && (
-            <input type="hidden" name="sort" value={sortKey} />
-          )}
-          {showMap && <input type="hidden" name="view" value="map" />}
-
-          <Eyebrow className="mr-2">Near</Eyebrow>
-          <div className="min-w-[240px]">
-            <LocationAutocompleteField
-              combinedName="near"
-              defaultCity={nearParsed?.city ?? ""}
-              defaultState={nearParsed?.state ?? ""}
-              placeholder="City, e.g. Austin, TX"
-            />
-          </div>
-          <select
-            name="within"
-            defaultValue={
-              withinMilesParsed !== null ? String(withinMilesParsed) : "25"
-            }
-            className="px-3 py-1.5 text-xs border border-[var(--rule-strong)] bg-card text-ink focus:outline-none focus:border-heritage"
-          >
-            {WITHIN_MILES_OPTIONS.map((m) => (
-              <option key={m} value={String(m)}>
-                {m} mi
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            className="px-3 py-1.5 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
-          >
-            Apply
-          </button>
-          {radiusActive && (
-            <Link
-              href={buildHref(
-                "/jobs",
-                filterParams.filter(([k]) => k !== "near" && k !== "within")
-              )}
-              className="px-3 py-1.5 text-xs font-semibold border border-[var(--rule-strong)] text-slate-body bg-card hover:border-heritage transition-colors"
-            >
-              Clear
-            </Link>
-          )}
-          {/* Geocoder failed (Mapbox returned no match for the city/state).
-              Surface a quiet hint instead of silently showing un-filtered
-              results — otherwise the user thinks the filter is active. */}
-          {radiusActive && nearGeo === null && (
-            <span className="text-2xs text-slate-meta italic ml-1">
-              Couldn&apos;t find that location; showing all results.
-            </span>
-          )}
-        </form>
-          </>
-        )}
       </section>
 
-      {/* Results */}
-      <section className="px-6 sm:px-14 pb-24 max-w-[1240px] mx-auto">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-          <Eyebrow>
-            {boardEmpty
-              ? "Early access"
-              : jobs.length === 0
-              ? "No jobs found"
-              : jobs.length === 1
-                ? "1 open role"
-                : <><span className="tabular">{jobs.length}</span> open roles</>}
-            {showMap && mapLocations.length > 0 && (
-              <span className="ml-2 text-slate-body normal-case tracking-normal font-normal">
-                · across <span className="tabular">{mapLocations.length}</span>{" "}
-                {mapLocations.length === 1 ? "location" : "locations"}
-              </span>
-            )}
-          </Eyebrow>
-
-          <div className={boardEmpty ? "hidden" : "flex items-center gap-3"}>
-            <SaveSearchButton
-              filters={savedSearchFilters}
-              viewerIsCandidate={viewerIsCandidate}
-              signUpHref={saveSearchSignUpHref}
-              autoSave={sp.save === "1"}
-            />
-
-            {!showMap && jobs.length > 1 && (
-              <ListSort
-                basePath="/jobs"
-                options={JOBS_SORT_OPTIONS}
-                activeValue={sortKey}
-                defaultValue="newest"
-              />
-            )}
-
-            {/* List/Map toggle — 5G.b: hidden on Corporate tab (map is
-                meaningless without practice coords). */}
-            {allowMap && (
-              <div className="inline-flex border border-[var(--rule-strong)]">
-                <Link
-                  href={listViewHref}
-                className={`inline-flex items-center gap-2 px-4 py-2 text-2xs font-semibold transition-colors ${
-                  showMap
-                    ? "bg-cream text-slate-body hover:text-ink"
-                    : "bg-cream text-ink shadow-[inset_0_-2px_0_0_var(--heritage)]"
-                }`}
-                aria-current={showMap ? undefined : "page"}
-              >
-                <List className="h-3.5 w-3.5" />
-                List
-              </Link>
-              <Link
-                href={mapViewHref}
-                className={`inline-flex items-center gap-2 px-4 py-2 text-2xs font-semibold transition-colors border-l border-[var(--rule-strong)] ${
-                  showMap
-                    ? "bg-cream text-ink shadow-[inset_0_-2px_0_0_var(--heritage)]"
-                    : "bg-cream text-slate-body hover:text-ink"
-                }`}
-                aria-current={showMap ? "page" : undefined}
-              >
-                <MapIcon className="h-3.5 w-3.5" />
-                Map
-              </Link>
-            </div>
-            )}
-          </div>
-        </div>
-
-        {/* Comp-filter honesty note — roles with no published pay range
-            can't match a pay floor; say so instead of letting them vanish. */}
-        {minCompAmount !== null && hiddenNoCompCount > 0 && (
-          <p className="mb-5 -mt-1 text-2xs italic text-slate-meta">
-            <span className="tabular">{hiddenNoCompCount}</span>{" "}
-            {hiddenNoCompCount === 1 ? "role" : "roles"} hidden: no published
-            pay range.{" "}
-            <Link
-              href={buildHref(
-                "/jobs",
-                listViewParams.filter(([k]) => k !== "comp")
-              )}
-              className="not-italic font-semibold text-heritage underline underline-offset-2 hover:text-heritage-deep"
-            >
-              Clear pay filter
-            </Link>
-          </p>
-        )}
-
-        {sortKey === "fit" && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-l-4 border-heritage bg-cream/70 p-4">
-            <p className="max-w-[640px] text-xs leading-relaxed text-slate-body">
-              {viewerIsCandidate
-                ? "PracticeFit ranks every open role to your profile: your role, location, pay, schedule, and dental experience. See your full ranked board on your dashboard."
-                : "PracticeFit ranks roles to your profile: your role, location, pay, schedule, and dental experience. Create a free candidate account to unlock it."}
-            </p>
-            <Link
-              href={viewerIsCandidate ? "/candidate/jobs" : "/candidate/sign-up"}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap bg-heritage px-4 py-2 text-sm font-bold text-primary-foreground hover:bg-heritage-deep"
-            >
-              {viewerIsCandidate ? "Open your PracticeFit board" : "Sign up free"}
-            </Link>
-          </div>
-        )}
-
-        {/* EMPTY BOARD: zero roles anywhere and no filters narrowing it.
-            Honest early-access block with a job-alert capture instead of
-            a dead end (applies to both list and map views). */}
+      <section className="mx-auto max-w-[1240px] px-6 pb-24 pt-8 sm:px-14">
         {boardEmpty ? (
           <EmptyBoardEarlyAccess />
-        ) : /* MAP VIEW */ showMap ? (
-          <JobsMap
-            locations={mapLocations}
-            mapboxToken={mapboxToken}
-            heatmapEnabled={sp.heatmap === "1"}
-          />
-        ) : /* LIST VIEW */ jobs.length === 0 ? (
-          filtersActive ? (
-            <NoFilterMatches
-              heading={activeSurfaceConfig.emptyHeading}
-              body={activeSurfaceConfig.emptyBody}
-              clearHref={clearFiltersHref}
-              alertContext={jobAlertContext}
-            />
-          ) : (
-            <div className="border border-[var(--rule)] bg-cream p-12 text-center max-w-[640px] mx-auto">
-              <h3 className="text-lg font-extrabold tracking-[-0.4px] text-ink mb-2">
-                {activeSurfaceConfig.emptyHeading}
-              </h3>
-              <p className="text-sm text-slate-body leading-relaxed mb-4">
-                {activeSurfaceConfig.emptyBody}
-              </p>
-              <p className="text-xs text-slate-meta leading-relaxed">
-                Or{" "}
-                <Link
-                  href="/candidate/sign-up"
-                  className="text-heritage underline underline-offset-2 hover:text-heritage-deep font-semibold"
-                >
-                  create a free candidate account
-                </Link>{" "}
-                so you&apos;re ready to apply the moment the right role opens.
-              </p>
-            </div>
-          )
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-px bg-[var(--rule)] border border-[var(--rule)]">
-            {jobs.map((job) => {
-              const locs = locationMap.get(job.id) ?? [];
-              const displayed =
-                displayedEmployerNameByJob.get(job.id) ?? "DSO";
-              return (
-                <JobCard
-                  key={job.id}
-                  job={job}
-                  dsoName={displayed}
-                  locations={locs}
-                  applied={appliedJobIds.has(job.id)}
+          <BoardProvider filters={filters}>
+            <BoardFilterBar
+              roles={ROLE_FILTER_ORDER.map((v) => ({ value: v, label: ROLE_LABELS[v] }))}
+              employment={Object.entries(EMP_LABELS).map(([value, label]) => ({ value, label }))}
+              pay={MIN_COMP_OPTIONS.map((o) => ({ value: o.value, label: `${o.label} a year` }))}
+              posted={POSTED_FILTER_OPTIONS.map(({ value, label }) => ({ value, label }))}
+              functions={CORPORATE_FUNCTIONS.map((f) => ({ value: f.slug, label: f.label }))}
+              distances={WITHIN_MILES_OPTIONS.map((m) => ({ value: String(m), label: `${m} miles` }))}
+              placeNotFound={radiusActive && nearGeo === null}
+            />
+            <div className="mt-8">
+              <BoardToolbar
+                tabs={[
+                  { value: "practice", label: SURFACES.practice.label, count: practiceCount },
+                  { value: "corporate", label: SURFACES.corporate.label, count: corporateCount },
+                ]}
+                sorts={JOBS_SORT_OPTIONS}
+                showSort={!showMap && jobs.length > 1}
+                showViews={allowMap && jobs.length > 0}
+              >
+                <SaveSearchButton
+                  filters={savedSearchFilters}
+                  viewerIsCandidate={viewerIsCandidate}
+                  signUpHref={saveSearchSignUpHref}
+                  autoSave={sp.save === "1"}
                 />
-              );
-            })}
-          </div>
+              </BoardToolbar>
+            </div>
+            <h2 className="sr-only" aria-live="polite">
+              {jobs.length === 1 ? "1 open role" : `${jobs.length} open roles`}
+            </h2>
+
+            {/* Roles with no published pay can't match a pay floor. Say so
+                instead of letting them vanish. */}
+            {minCompAmount !== null && hiddenNoCompCount > 0 && (
+              <p className="pt-4 text-xs text-slate-body">
+                {hiddenNoCompCount === 1
+                  ? "1 more role doesn't publish its pay, so it's hidden."
+                  : `${hiddenNoCompCount} more roles don't publish their pay, so they're hidden.`}
+              </p>
+            )}
+            {sortKey === "fit" && <FitNote candidate={viewerIsCandidate} />}
+
+            <BoardResults>
+              {jobs.length === 0 ? (
+                filtersActive ? (
+                  <NoFilterMatches
+                    heading={surface.emptyHeading}
+                    body={surface.emptyBody}
+                    clearHref={jobsHref(clearedFilters(filters))}
+                    alertContext={jobAlertContext}
+                  />
+                ) : (
+                  <div className="max-w-[60ch] py-14">
+                    <h3 className="text-xl font-extrabold tracking-[-0.02em] text-ink">
+                      {surface.emptyHeading}
+                    </h3>
+                    <p className="mt-2 text-base leading-relaxed text-slate-body">
+                      {surface.emptyBody}
+                    </p>
+                  </div>
+                )
+              ) : showMap ? (
+                <div className="pt-6">
+                  <JobsMap
+                    locations={mapLocations}
+                    mapboxToken={mapboxToken}
+                    heatmapEnabled={sp.heatmap === "1"}
+                  />
+                </div>
+              ) : (
+                <BoardList jobs={boardJobs} viewerId={viewer?.id ?? null} />
+              )}
+            </BoardResults>
+          </BoardProvider>
         )}
       </section>
     </SiteShell>
+  );
+}
+
+function FitNote({ candidate }: { candidate: boolean }) {
+  return (
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-4 bg-card px-6 py-5">
+      <p className="max-w-[60ch] text-sm leading-relaxed text-slate-body">
+        {candidate
+          ? "PracticeFit ranks every role against your profile. Your full ranked board is in your dashboard."
+          : "PracticeFit ranks roles against how you like to work: schedule, pay, location and experience. It's free with a candidate account."}
+      </p>
+      <Button asChild variant="heritage">
+        <Link href={candidate ? "/candidate/jobs" : "/candidate/sign-up"}>
+          {candidate ? "Open my ranked board" : "Sign up free"}
+        </Link>
+      </Button>
+    </div>
   );
 }
 
@@ -1256,74 +750,17 @@ interface JobRow {
   /** Good-faith expected annual earnings (comp-model atoms) — nullable. */
   est_annual_min: number | null;
   est_annual_max: number | null;
+  compensation_type: string | null;
   posted_at: string | null;
+  description: string | null;
+  benefits: string[] | null;
+  schedule_days: string[] | null;
+  schedule_evenings: boolean | null;
+  schedule_weekends: boolean | null;
   /** 5G.b — drives Practice vs Corporate surface filter. */
   scope: "location" | "regional" | "corporate";
   /** 5G.c — corporate function slug, null on non-corporate jobs. */
   corporate_function: string | null;
-}
-
-function JobCard({
-  job,
-  dsoName,
-  locations,
-  applied,
-}: {
-  job: JobRow;
-  dsoName: string;
-  locations: Array<{ city: string | null; state: string | null }>;
-  /** True when the signed-in candidate already applied to this job. */
-  applied: boolean;
-}) {
-  return (
-    <Link
-      href={`/jobs/${job.id}`}
-      className="group block bg-card p-7 hover:bg-cream motion-safe:transition-all motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-2 flex flex-col"
-    >
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <Eyebrow>
-          {ROLE_LABELS[job.role_category] ?? job.role_category} ·{" "}
-          {EMP_LABELS[job.employment_type] ?? job.employment_type}
-        </Eyebrow>
-        {applied && (
-          <Tag tone="heritage">Applied</Tag>
-        )}
-      </div>
-      <div className="text-lg font-extrabold tracking-[-0.4px] text-ink mb-1 leading-tight">
-        {job.title}
-      </div>
-      <div className="text-sm text-slate-body mb-4">
-        {dsoName}
-        {locations.length > 0 && (
-          <>
-            {" · "}
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="h-3 w-3 inline" />
-              {formatLocations(locations)}
-            </span>
-          </>
-        )}
-      </div>
-
-      <div className="mt-auto pt-4 border-t border-[var(--rule)] flex justify-between items-end">
-        <div>
-          {job.compensation_visible && job.compensation_min !== null && (
-            <div className="text-sm font-extrabold text-ink leading-none tabular">
-              {formatCompensation(job)}
-            </div>
-          )}
-          {job.compensation_visible && job.compensation_period && (
-            <div className="text-2xs font-semibold text-slate-meta mt-1.5">
-              {compensationPeriodLabel(job.compensation_period)}
-            </div>
-          )}
-        </div>
-        <div className="w-7 h-7 border border-[var(--rule-strong)] flex items-center justify-center text-heritage-light group-hover:bg-ink group-hover:text-heritage group-hover:border-ink transition-colors">
-          <ArrowRight className="h-3.5 w-3.5" />
-        </div>
-      </div>
-    </Link>
-  );
 }
 
 /** Board-level empty state: nothing posted yet, no filters narrowing it. */
@@ -1400,11 +837,11 @@ function NoFilterMatches({
   alertContext: Record<string, string>;
 }) {
   return (
-    <div className="border border-[var(--rule)] bg-cream p-8 sm:p-12 max-w-[720px] mx-auto">
-      <h3 className="text-lg font-extrabold tracking-[-0.4px] text-ink mb-2">
+    <div className="max-w-[720px] py-14">
+      <h3 className="mb-2 text-xl font-extrabold tracking-[-0.02em] text-ink">
         {heading}
       </h3>
-      <p className="text-sm text-slate-body leading-relaxed mb-5">{body}</p>
+      <p className="mb-5 text-base leading-relaxed text-slate-body">{body}</p>
       <Button asChild variant="outline" size="sm">
         <Link href={clearHref}>Clear filters</Link>
       </Button>
@@ -1424,18 +861,12 @@ function NoFilterMatches({
   );
 }
 
-function buildHref(base: string, params: Array<[string, string]>): string {
-  if (params.length === 0) return base;
-  const search = new URLSearchParams(params).toString();
-  return `${base}?${search}`;
-}
-
 /**
  * Sort the public jobs list by candidate-selectable key.
  *
  * "newest" mirrors the RPC's default ordering (no-op fallback by posted_at
- * desc with null-safe tie-break). "pay" prefers compensation_max desc but
- * skips jobs with hidden comp by sorting them after visible ones — both
+ * desc with null-safe tie-break). "pay" compares roles by
+ * yearly value (hourly x 2080), with hidden pay sorted last — both
  * groups stay internally newest-first so the UX still reads as
  * recency-aware. "title" is straightforward locale-sensitive A→Z.
  */
@@ -1454,15 +885,9 @@ function sortJobsList(rows: JobRow[], sortKey: JobsSortKey): JobRow[] {
       return ta - tb;
     });
   } else if (sortKey === "pay") {
-    // Effective comp signal: max if present, else min. Hidden comp goes
-    // to the bottom of the list (still recency-sorted within the group).
-    const payOf = (j: JobRow): number => {
-      if (!j.compensation_visible) return -1;
-      return j.compensation_max ?? j.compensation_min ?? 0;
-    };
     sorted.sort((a, b) => {
-      const pa = payOf(a);
-      const pb = payOf(b);
+      const pa = annualPayForSort(a);
+      const pb = annualPayForSort(b);
       if (pb !== pa) return pb - pa;
       const ta = a.posted_at ? new Date(a.posted_at).getTime() : 0;
       const tb = b.posted_at ? new Date(b.posted_at).getTime() : 0;
@@ -1474,88 +899,4 @@ function sortJobsList(rows: JobRow[], sortKey: JobsSortKey): JobRow[] {
     );
   }
   return sorted;
-}
-
-function formatLocations(
-  locs: Array<{ city: string | null; state: string | null }>
-): string {
-  if (locs.length === 0) return "";
-  if (locs.length === 1) {
-    return [locs[0].city, locs[0].state].filter(Boolean).join(", ");
-  }
-  const states = Array.from(new Set(locs.map((l) => l.state).filter(Boolean)));
-  if (states.length === 1) return `${locs.length} locations · ${states[0]}`;
-  return `${locs.length} locations`;
-}
-
-function formatCompensation(job: JobRow): string {
-  if (job.compensation_min === null) return "";
-  const fmt = new Intl.NumberFormat("en-US");
-  if (job.compensation_max === null) return `$${fmt.format(job.compensation_min)}`;
-  if (job.compensation_period === "annual") {
-    const minK = Math.round(job.compensation_min / 1000);
-    const maxK = Math.round(job.compensation_max / 1000);
-    return `$${minK}K–$${maxK}K`;
-  }
-  return `$${fmt.format(job.compensation_min)}–$${fmt.format(job.compensation_max)}`;
-}
-
-function compensationPeriodLabel(p: string): string {
-  return { hourly: "Per hour", daily: "Per day", annual: "Annual" }[p] ?? p;
-}
-
-function SearchField({
-  label,
-  name,
-  placeholder,
-  defaultValue,
-  maxLength,
-  uppercase,
-  select,
-  options,
-  noBorderRight,
-}: {
-  label: string;
-  name: string;
-  placeholder?: string;
-  defaultValue?: string;
-  maxLength?: number;
-  uppercase?: boolean;
-  select?: boolean;
-  options?: Array<{ value: string; label: string }>;
-  noBorderRight?: boolean;
-}) {
-  return (
-    <div
-      className={`px-7 py-5 ${
-        noBorderRight ? "" : "border-r border-[var(--rule)]"
-      }`}
-    >
-      <Eyebrow className="mb-1.5">{label}</Eyebrow>
-      {select && options ? (
-        <select
-          name={name}
-          defaultValue={defaultValue ?? ""}
-          className="w-full bg-transparent text-sm text-ink outline-none focus:outline-none"
-        >
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <input
-          type="text"
-          name={name}
-          placeholder={placeholder}
-          defaultValue={defaultValue}
-          maxLength={maxLength}
-          className={`w-full bg-transparent text-sm text-ink placeholder:text-slate-meta outline-none focus:outline-none ${
-            uppercase ? "uppercase" : ""
-          }`}
-        />
-      )}
-    </div>
-  );
 }

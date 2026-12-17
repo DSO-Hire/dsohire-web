@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * SaveSearchButton — "Save this search · get alerts" CTA on public /jobs.
+ * SaveSearchButton — "Get alerts" CTA on public /jobs.
  *
  * Auth-aware (house rule — see lib/marketing/candidate-cta.ts): the server
  * component resolves whether the viewer is a candidate and passes it down.
@@ -64,7 +64,7 @@ export function SaveSearchButton({
     } catch {
       setState({
         phase: "error",
-        message: "Something went wrong — try again.",
+        message: "Something went wrong. Try again.",
       });
     }
   }, [filters]);
@@ -86,7 +86,7 @@ export function SaveSearchButton({
     return (
       <span className="inline-flex flex-wrap items-center gap-2 text-xs font-semibold text-heritage-deep">
         <Check className="h-3.5 w-3.5" />
-        {state.existed ? "Search already saved" : "Search saved — alerts on"}
+        {state.existed ? "Search already saved" : "Search saved, alerts are on"}
         <Link
           href="/candidate/settings/credentials"
           className="underline underline-offset-2 hover:text-ink"
@@ -101,10 +101,10 @@ export function SaveSearchButton({
     return (
       <Link
         href={signUpHref}
-        className="inline-flex items-center gap-2 border border-[var(--rule-strong)] bg-card px-4 py-2 text-2xs font-semibold text-ink transition-colors hover:border-heritage"
+        className="inline-flex h-11 items-center gap-2 border border-[var(--rule-strong)] bg-card px-3.5 text-sm font-semibold text-slate-body transition-colors duration-150 hover:border-heritage hover:text-ink sm:h-10"
       >
         <BellPlus className="h-3.5 w-3.5 text-heritage" />
-        Save this search · get alerts
+        <span><span className="hidden sm:inline">Get </span><span className="capitalize sm:normal-case">alerts</span></span>
       </Link>
     );
   }
@@ -115,10 +115,10 @@ export function SaveSearchButton({
         type="button"
         onClick={() => void runSave()}
         disabled={state.phase === "saving"}
-        className="inline-flex items-center gap-2 border border-[var(--rule-strong)] bg-card px-4 py-2 text-2xs font-semibold text-ink transition-colors hover:border-heritage disabled:opacity-60"
+        className="inline-flex h-11 items-center gap-2 border border-[var(--rule-strong)] bg-card px-3.5 text-sm font-semibold text-slate-body transition-colors duration-150 hover:border-heritage hover:text-ink disabled:opacity-60 sm:h-10"
       >
         <BellPlus className="h-3.5 w-3.5 text-heritage" />
-        {state.phase === "saving" ? "Saving…" : "Save this search · get alerts"}
+        {state.phase === "saving" ? "Saving…" : "Get alerts"}
       </button>
       {state.phase === "error" && (
         <span
