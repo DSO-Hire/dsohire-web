@@ -145,7 +145,7 @@ export function SignOut({ name }: { name: string }) {
       <form action="/employer/sign-out" method="post">
         <button
           type="submit"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-hero-foreground/60 transition-colors hover:text-hero-foreground"
+          className="inline-flex items-center gap-2 whitespace-nowrap text-xs font-semibold text-hero-foreground/60 transition-colors hover:text-hero-foreground"
         >
           <LogOut className="size-3.5" />
           Sign out
@@ -162,7 +162,12 @@ interface Hit {
   href: string;
 }
 
-/** Cmd-K: jump to a page, or find any customer, candidate or job. */
+const OPEN_PALETTE = "admin:palette";
+
+/**
+ * Cmd-K: jump to a page, or find any customer, candidate or job. Mount once;
+ * two copies would both answer the shortcut.
+ */
 export function AdminPalette({ founder }: { founder: boolean }) {
   const router = useRouter();
   const listId = useId();
@@ -179,8 +184,13 @@ export function AdminPalette({ founder }: { founder: boolean }) {
         setOpen((v) => !v);
       }
     };
+    const onOpen = () => setOpen(true);
     addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
+    addEventListener(OPEN_PALETTE, onOpen);
+    return () => {
+      removeEventListener("keydown", onKey);
+      removeEventListener(OPEN_PALETTE, onOpen);
+    };
   }, []);
 
   const term = q.trim().toLowerCase();
@@ -223,16 +233,6 @@ export function AdminPalette({ founder }: { founder: boolean }) {
   };
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-3 border border-hero-foreground/15 px-3 py-2 text-sm text-hero-foreground/70 transition-colors hover:border-hero-foreground/35 hover:text-hero-foreground"
-      >
-        <Search className="size-4 shrink-0" />
-        <span className="flex-1 text-left">Find anything</span>
-        <kbd className="hidden font-sans text-xs text-hero-foreground/50 lg:inline">⌘K</kbd>
-      </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           showCloseButton={false}
@@ -287,6 +287,20 @@ export function AdminPalette({ founder }: { founder: boolean }) {
           )}
         </DialogContent>
       </Dialog>
-    </>
+  );
+}
+
+/** Opens the palette. The phone bar and the rail each have one. */
+export function SearchButton() {
+  return (
+    <button
+      type="button"
+      onClick={() => dispatchEvent(new Event(OPEN_PALETTE))}
+      className="flex w-full items-center gap-2.5 border border-hero-foreground/15 px-3 py-2 text-sm text-hero-foreground/70 transition-colors hover:border-hero-foreground/35 hover:text-hero-foreground"
+    >
+      <Search className="size-4 shrink-0" />
+      <span className="flex-1 text-left">Search</span>
+      <kbd className="hidden shrink-0 font-sans text-xs text-hero-foreground/50 lg:inline">⌘K</kbd>
+    </button>
   );
 }

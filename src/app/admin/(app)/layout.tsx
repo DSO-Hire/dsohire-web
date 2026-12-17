@@ -14,7 +14,7 @@ import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSuperadminEmail } from "@/lib/admin/gate";
 import { INTERNAL_DEVICE_COOKIE } from "@/lib/analytics/recording";
-import { AdminMobileMenu, AdminNav, AdminPalette, SignOut } from "@/components/admin/admin-nav";
+import { AdminMobileMenu, AdminNav, AdminPalette, SearchButton, SignOut } from "@/components/admin/admin-nav";
 import { MarkDevice } from "@/components/admin/client";
 import { BrandLockup } from "@/components/marketing/site-shell";
 
@@ -40,13 +40,14 @@ export default async function AdminAppLayout({ children }: { children: ReactNode
   return (
     <div className="min-h-dvh bg-ivory lg:flex">
       {founder && !marked && <MarkDevice />}
+      <AdminPalette founder={founder} />
 
       <div className="sticky top-0 z-40 flex items-center gap-3 bg-hero px-4 py-2 text-hero-foreground lg:hidden">
         <Link href="/admin" aria-label="Today" className="shrink-0">
           <BrandLockup dark height={26} />
         </Link>
         <div className="ml-auto w-40">
-          <AdminPalette founder={founder} />
+          <SearchButton />
         </div>
         <AdminMobileMenu founder={founder} name={name} />
       </div>
@@ -56,7 +57,7 @@ export default async function AdminAppLayout({ children }: { children: ReactNode
           <Link href="/admin" className="mb-6 block" aria-label="Today">
             <BrandLockup dark height={30} />
           </Link>
-          <AdminPalette founder={founder} />
+          <SearchButton />
         </div>
         <nav aria-label="Admin" className="flex-1 overflow-y-auto pb-5">
           <AdminNav founder={founder} />

@@ -50,7 +50,7 @@ export function Figures({ items }: { items: Figure[] }) {
         const body = (
           <>
             <dt className="text-xs text-slate-meta">{f.label}</dt>
-            <dd className="mt-1.5 text-2xl font-extrabold leading-none tracking-[-0.03em] text-ink tabular sm:text-3xl">
+            <dd className="mt-1.5 text-2xl font-extrabold leading-none tracking-[-0.03em] text-ink sm:text-3xl">
               {f.value}
             </dd>
             {f.note && (
@@ -60,7 +60,8 @@ export function Figures({ items }: { items: Figure[] }) {
             )}
           </>
         );
-        const cell = "relative border-b border-r border-[var(--rule-strong)] px-4 py-4 sm:px-5";
+        const cell =
+          "relative border-b border-r border-[var(--rule-strong)] px-4 py-4 last:odd:col-span-2 sm:px-5 sm:last:odd:col-span-1";
         return f.href ? (
           <div key={f.label} className={cn(cell, "transition-colors hover:bg-ivory-deep/50")}>
             {body}

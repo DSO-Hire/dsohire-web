@@ -206,7 +206,7 @@ export function buildAttention(input: {
         j.views === 0
           ? "Nobody has seen it yet. It needs sharing."
           : `${plural(j.views, "person", "people")} looked, ${j.starts} started. ${
-              j.starts === 0 ? "More eyes would help." : "They're stopping partway through."
+              j.starts < 3 ? "More eyes would help." : "They're stopping partway through."
             }`,
       href: `/admin/job/${j.id}`,
       linkLabel: "Open job",
