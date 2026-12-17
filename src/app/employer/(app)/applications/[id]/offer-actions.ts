@@ -535,7 +535,7 @@ export async function sendOffer(
     previewSource.length > 280
       ? `${previewSource.slice(0, 277)}…`
       : previewSource;
-  void dispatchInboxRichCard({
+  after(() => dispatchInboxRichCard({
     applicationId,
     senderUserId: user.id,
     senderRole: "employer",
@@ -550,9 +550,9 @@ export async function sendOffer(
       sent_at: new Date().toISOString(),
       status: "sent",
     },
-  });
+  }));
 
-  void recordAuditEvent({
+  after(() => recordAuditEvent({
     dsoId: jobDsoId,
     actorUserId: user.id,
     actorDsoUserId: (dsoUser as Record<string, unknown>).id as string,
@@ -569,7 +569,7 @@ export async function sendOffer(
       recipient_email: candidateEmail,
       subject: subject.trim(),
     },
-  });
+  }));
 
   revalidatePath(`/employer/applications/${applicationId}`);
   return { ok: true, sendId, status: "sent" };

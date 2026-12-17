@@ -81,7 +81,7 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
 
   if (!process.env.RESEND_API_KEY) {
     console.warn(`[email] RESEND_API_KEY missing — skipping send for "${template}"`);
-    void logEmail({
+    await logEmail({
       toEmail: Array.isArray(to) ? to.join(", ") : to,
       fromEmail: from,
       template,
@@ -119,7 +119,7 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
 
     if (error) {
       console.error(`[email] resend.send failed for "${template}":`, error);
-      void logEmail({
+      await logEmail({
         toEmail: Array.isArray(to) ? to.join(", ") : to,
         fromEmail: from,
         template,
@@ -132,7 +132,7 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
       return { ok: false, error: error.message ?? "Email send failed." };
     }
 
-    void logEmail({
+    await logEmail({
       toEmail: Array.isArray(to) ? to.join(", ") : to,
       fromEmail: from,
       template,
@@ -147,7 +147,7 @@ export async function sendEmail(params: SendEmailParams): Promise<SendEmailResul
   } catch (err) {
     console.error(`[email] exception while sending "${template}":`, err);
     const message = err instanceof Error ? err.message : "Unknown exception";
-    void logEmail({
+    await logEmail({
       toEmail: Array.isArray(to) ? to.join(", ") : to,
       fromEmail: from,
       template,

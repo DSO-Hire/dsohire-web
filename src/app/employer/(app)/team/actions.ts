@@ -18,6 +18,7 @@
  * as a generic insert error).
  */
 
+import { after } from "next/server";
 import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
 import {
@@ -206,7 +207,7 @@ export async function inviteTeammate(
   // ALWAYS_DISPATCH_EVENTS regardless, so the only thing the dispatcher
   // would add is the dispatch_log row. Revisit when we add a
   // pre-account recipient type to the dispatcher (Phase 4.5.f).
-  void sendEmail({
+  after(() => sendEmail({
     to: email,
     subject: `You're invited to join ${(dso?.name as string | undefined) ?? "a DSO"} on DSO Hire`,
     template: "employer.team_invite",
@@ -219,10 +220,10 @@ export async function inviteTeammate(
       acceptUrl: `${SITE_URL}/employer/invite/${token}`,
       expiresInDays: INVITATION_TTL_DAYS,
     }),
-  });
+  }));
 
   // Audit log
-  void recordAuditEvent({
+  after(() => recordAuditEvent({
     dsoId: dsoUser.dso_id as string,
     actorUserId: user.id,
     actorDsoUserId: dsoUser.id as string,
@@ -237,7 +238,7 @@ export async function inviteTeammate(
       role,
       scoped_location_count: scopedLocationIds?.length ?? 0,
     },
-  });
+  }));
 
   revalidatePath("/employer/team");
   return {
@@ -345,7 +346,7 @@ export async function changeTeammateRole(formData: FormData): Promise<void> {
         .eq("id", dsoUserId)
         .maybeSingle();
       const targetName = (targetRow?.full_name as string | null) ?? "a teammate";
-      void recordAuditEvent({
+      after(() => recordAuditEvent({
         dsoId: target.dso_id as string,
         actorUserId: user.id,
         eventKind: "team.role_changed",
@@ -357,7 +358,7 @@ export async function changeTeammateRole(formData: FormData): Promise<void> {
           from_role: target.role,
           to_role: newRole,
         },
-      });
+      }));
     }
   }
 

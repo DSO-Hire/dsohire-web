@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { TabStrip } from "@/components/ui/tab-strip";
 import {
   Briefcase,
@@ -105,6 +106,15 @@ export function WorkspaceTabs({
     window.addEventListener("hashchange", followHash);
     return () => window.removeEventListener("hashchange", followHash);
   }, [followHash]);
+
+  // ?compose=offer (a move into the Offer stage, here or on the board) opens
+  // the offer composer. Its pane has to be showing, or the composer opens
+  // invisibly behind another tab. <OfferSection> clears the param.
+  const composeOffer = useSearchParams().get("compose") === "offer" && offer !== null;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (composeOffer) setActive("offer");
+  }, [composeOffer]);
 
   const tabs: Array<{ id: TabId; label: string; badge?: number }> = [
     { id: "profile", label: "Profile" },

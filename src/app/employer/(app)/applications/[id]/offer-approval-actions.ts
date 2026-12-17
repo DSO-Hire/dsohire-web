@@ -14,6 +14,7 @@
  * gate was active, but tiers can change).
  */
 
+import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import {
   createSupabaseServerClient,
@@ -259,7 +260,7 @@ export async function approveOffer(
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 277);
-  void dispatchInboxRichCard({
+  after(() => dispatchInboxRichCard({
     applicationId: ctx.applicationId,
     senderUserId: ctx.senderAuthId ?? ctx.callerAuthId,
     senderRole: "employer",
@@ -274,7 +275,7 @@ export async function approveOffer(
       sent_at: new Date().toISOString(),
       status: "sent",
     },
-  });
+  }));
 
   await recordAuditEvent({
     dsoId: ctx.dsoId,

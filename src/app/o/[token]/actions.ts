@@ -31,12 +31,14 @@
  * than a forensic-grade identity proof.
  */
 
+import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
 import { looksLikeOfferToken } from "@/lib/offers/tokens";
 import { DECLINE_REASON_CODES } from "@/lib/offers/decline-reasons";
+import { resolveCandidateContact } from "@/lib/candidate/contact";
 import { sendEmail } from "@/lib/email/send";
 import { dispatchInboxSystemMessage } from "@/lib/inbox/dispatch-system";
 import { recordAuditEvent } from "@/lib/audit/record";
@@ -167,18 +169,18 @@ export async function recordAcceptance(
   });
 
   // 3. Side effects (fire-and-forget — none should roll the response back).
-  void dispatchInboxSystemMessage({
+  after(() => dispatchInboxSystemMessage({
     applicationId: ctx.applicationId,
     eventKind: "stage_changed",
     senderRole: "candidate",
     body: `${ctx.candidateName} accepted the offer for ${ctx.jobTitle}.`,
-  });
+  }));
 
   // Flip the inline offer RichCard's status so both audiences see the
   // accepted state next time they view the thread.
-  void syncOfferRichCardStatus(admin, ctx.offerSendId, "accepted");
+  after(() => syncOfferRichCardStatus(admin, ctx.offerSendId, "accepted"));
 
-  void recordAuditEvent({
+  after(() => recordAuditEvent({
     dsoId: ctx.dsoId,
     actorUserId: null,
     actorName: ctx.candidateName,
@@ -192,9 +194,9 @@ export async function recordAcceptance(
       application_id: ctx.applicationId,
       signed_name: cleanSig,
     },
-  });
+  }));
 
-  void notifyEmployer({
+  after(() => notifyEmployer({
     kind: "accepted",
     senderEmail: ctx.senderEmail,
     senderName: ctx.senderName,
@@ -205,7 +207,7 @@ export async function recordAcceptance(
     applicationId: ctx.applicationId,
     signedName: cleanSig,
     dsoId: ctx.dsoId,
-  });
+  }));
 
   revalidatePath(`/employer/applications/${ctx.applicationId}`);
   return { ok: true };
@@ -287,20 +289,20 @@ export async function recordDecline(
     targetKind: "withdrawn",
   });
 
-  void dispatchInboxSystemMessage({
+  after(() => dispatchInboxSystemMessage({
     applicationId: ctx.applicationId,
     eventKind: "stage_changed",
     senderRole: "candidate",
     body: cleanReason
       ? `${ctx.candidateName} declined the offer for ${ctx.jobTitle}. Reason: ${cleanReason}`
       : `${ctx.candidateName} declined the offer for ${ctx.jobTitle}.`,
-  });
+  }));
 
   // Flip the inline offer RichCard's status so both audiences see
   // declined-state on the card next time the thread renders.
-  void syncOfferRichCardStatus(admin, ctx.offerSendId, "declined");
+  after(() => syncOfferRichCardStatus(admin, ctx.offerSendId, "declined"));
 
-  void recordAuditEvent({
+  after(() => recordAuditEvent({
     dsoId: ctx.dsoId,
     actorUserId: null,
     actorName: ctx.candidateName,
@@ -314,9 +316,9 @@ export async function recordDecline(
       application_id: ctx.applicationId,
       reason: cleanReason || null,
     },
-  });
+  }));
 
-  void notifyEmployer({
+  after(() => notifyEmployer({
     kind: "declined",
     senderEmail: ctx.senderEmail,
     senderName: ctx.senderName,
@@ -327,7 +329,7 @@ export async function recordDecline(
     applicationId: ctx.applicationId,
     declineReason: cleanReason || null,
     dsoId: ctx.dsoId,
-  });
+  }));
 
   revalidatePath(`/employer/applications/${ctx.applicationId}`);
   return { ok: true };
@@ -422,21 +424,14 @@ async function loadOfferContext(
   if (candidateId) {
     const { data: cand } = await admin
       .from("candidates")
-      .select("full_name, auth_user_id")
+      .select("full_name")
       .eq("id", candidateId)
       .maybeSingle();
     if (cand) {
       const c = cand as Record<string, unknown>;
       candidateName = (c.full_name as string | null) ?? candidateName;
-      const authId = (c.auth_user_id as string | null) ?? null;
-      if (authId) {
-        try {
-          const { data: au } = await admin.auth.admin.getUserById(authId);
-          candidateEmail = au?.user?.email ?? null;
-        } catch (err) {
-          console.warn("[offer-response] candidate email lookup failed", err);
-        }
-      }
+      candidateEmail =
+        (await resolveCandidateContact(admin, candidateId))?.email ?? null;
     }
   }
 
@@ -596,7 +591,7 @@ async function notifyEmployer(args: NotifyEmployerArgs): Promise<void> {
     args.senderName?.split(/\s+/)[0] ?? null;
 
   if (args.kind === "accepted") {
-    void sendEmail({
+    await sendEmail({
       to: args.senderEmail,
       subject: `${args.candidateName} accepted the offer for ${args.jobTitle}`,
       template: "employer.offer_accepted",
@@ -615,7 +610,7 @@ async function notifyEmployer(args: NotifyEmployerArgs): Promise<void> {
     return;
   }
 
-  void sendEmail({
+  await sendEmail({
     to: args.senderEmail,
     subject: `${args.candidateName} declined the offer for ${args.jobTitle}`,
     template: "employer.offer_declined",

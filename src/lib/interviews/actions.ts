@@ -286,17 +286,17 @@ export async function proposeInterview(
   // Drop a system message into the candidate's inbox thread so the
   // proposal shows up there too, not just in their email. Fire-and-
   // forget — never block the propose flow on a dispatch failure.
-  void dispatchInboxSystemMessage({
+  after(() => dispatchInboxSystemMessage({
     applicationId: input.applicationId,
     eventKind: "interview_proposed",
     senderRole: "employer",
     body: `${dsoName} proposed ${input.proposedStarts.length} interview time${input.proposedStarts.length === 1 ? "" : "s"} for ${jobTitle}. Pick the one that works.`,
-  });
+  }));
 
   // Also drop a rich_card so the candidate sees the offered slots
   // inline. The system message stays as a status-feed banner; the
   // card adds the actionable preview.
-  void dispatchInboxRichCard({
+  after(() => dispatchInboxRichCard({
     applicationId: input.applicationId,
     senderUserId: user.id,
     senderRole: "employer",
@@ -313,7 +313,7 @@ export async function proposeInterview(
       message: input.messageToCandidate ?? null,
       status: "proposed",
     },
-  });
+  }));
 
   await recordAuditEvent({
     dsoId: dsoUser.dso_id as string,
@@ -624,40 +624,44 @@ export async function bookInterviewSlot(
       // "speaking" (senderRole='candidate') so the employer's inbox
       // shows the booking confirmation as an incoming event.
       const slotIso = option.start_at as string;
-      void dispatchInboxSystemMessage({
+      // Stored text that both sides read, so name the zone. Without one the
+      // server formats in UTC and a 10:00 AM interview reads as 4:00 PM.
+      const whenLabel = new Date(slotIso).toLocaleString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: cand?.preferred_timezone ?? "America/Chicago",
+        timeZoneName: "short",
+      });
+      after(() => dispatchInboxSystemMessage({
         applicationId: propCtx.application_id,
         eventKind: "interview_booked",
         senderRole: "candidate",
-        body: `Interview confirmed for ${new Date(slotIso).toLocaleString("en-US", {
-          weekday: "short",
-          month: "short",
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true,
-        })}.`,
-      });
+        body: `Interview confirmed for ${whenLabel}.`,
+      }));
 
       // Flip the inline proposal RichCard's status from 'proposed' →
       // 'booked' so the per-slot buttons disappear and both audiences
       // see the chosen slot. Uses service-role since RLS on UPDATE
       // requires sender_user_id match (proposal card was dispatched by
       // the recruiter; the candidate booking it isn't the sender).
-      void syncInterviewProposalCardStatus(
+      after(() => syncInterviewProposalCardStatus(
         createSupabaseServiceRoleClient(),
         input.proposalId,
         "booked",
         input.optionId,
-      );
+      ));
 
       // Rich card with the structured booking — both audiences read
       // the same payload so it renders consistently in either inbox.
-      void dispatchInboxRichCard({
+      after(() => dispatchInboxRichCard({
         applicationId: propCtx.application_id,
         senderUserId: user.id,
         senderRole: "candidate",
         senderDsoUserId: null,
-        fallbackBody: `Interview booked for ${new Date(slotIso).toLocaleString()}.`,
+        fallbackBody: `Interview booked for ${whenLabel}.`,
         payload: {
           kind: "interview_booked",
           booking_id: booking.id as string,
@@ -666,7 +670,7 @@ export async function bookInterviewSlot(
           location_text: (propCtx.location_text as string | null) ?? null,
           interview_kind: propCtx.interview_kind as string,
         },
-      });
+      }));
     }
 
     // Day 2: push to connected calendars (best-effort, never fail the
