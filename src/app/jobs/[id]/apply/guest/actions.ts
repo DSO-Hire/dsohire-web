@@ -23,6 +23,7 @@
  * return a fake success.
  */
 
+import { readResumeFitChoice } from "@/lib/practice-fit/from-resume";
 import { candidateLink } from "@/lib/candidate/contact";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
@@ -301,6 +302,7 @@ export async function submitGuestApplication(
       .update({
         cover_letter: coverLetter || null,
         resume_url: resumeUrl,
+        resume_fit: readResumeFitChoice(formData),
         ...(openStageId ? { stage_id: openStageId } : {}),
         ...(sourceTag ? { source: sourceTag } : {}),
       })
@@ -315,6 +317,7 @@ export async function submitGuestApplication(
         cover_letter: coverLetter || null,
         resume_url: resumeUrl,
         source: sourceTag,
+        resume_fit: readResumeFitChoice(formData),
       })
       .select("id")
       .single();

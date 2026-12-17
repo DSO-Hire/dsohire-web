@@ -27,7 +27,7 @@
  * about waiting — our job isn't to count the days for them.
  */
 
-import { hasFitSignal } from "@/lib/practice-fit/buckets";
+import { isRated } from "@/lib/practice-fit/buckets";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -695,7 +695,7 @@ export default async function CandidateDashboardPage() {
       offerPending: a.kind === "offer",
       medianResponseDays: (job && responseMedians.get(job.dso_id)) ?? null,
       fitScore: fit?.score ?? null,
-      fitBucket: fit && hasFitSignal(fit) ? fit.bucket : null,
+      fitBucket: fit && isRated(fit) ? fit.bucket : null,
       href: `/candidate/applications/${a.id}`,
     };
   });

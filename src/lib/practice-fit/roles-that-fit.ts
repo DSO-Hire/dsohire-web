@@ -15,6 +15,7 @@
  * getDisplayedDsoNamesBatch (never raw dsos.name) — the anonymity guarantee.
  */
 
+import { isRated } from "@/lib/practice-fit/buckets";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getDisplayedDsoNamesBatch } from "@/lib/dso/affiliation-display";
 import { getPracticeFit } from "./get-or-compute";
@@ -88,7 +89,7 @@ export async function getTopFitJobsForCandidate(
   const scored = await Promise.all(
     pool.map(async (j) => {
       const fit = await getPracticeFit(candidateId, j.id, injectedClient);
-      return fit ? { job: j, fit } : null;
+      return fit && isRated(fit) ? { job: j, fit } : null;
     })
   );
   const ranked = scored

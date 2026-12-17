@@ -113,7 +113,21 @@ export interface FitDimension {
    * set this; multi-selects stay link-out for now.
    */
   cta_inline: boolean;
+  /** "resume" when this factor was read from their resume, not entered by them. */
+  source?: "resume";
+  /**
+   * The job asks for this and the resume doesn't mention it. Not a mark
+   * against them: the factor is left out, and the office sees it as
+   * something to ask about.
+   */
+  not_on_resume?: boolean;
 }
+
+/**
+ * What the score rests on. Only the assessment is a full picture, so only it
+ * can produce a low score (see isRated in buckets.ts).
+ */
+export type FitBasis = "assessment" | "profile" | "resume";
 
 /**
  * v2 (Phase A.4) — a post-normalization adjustment to the score.
@@ -161,6 +175,8 @@ export interface FitResult {
   };
   /** SHA-256 hex of the canonical input snapshot. */
   input_hash: string;
+  /** Null on rows stored before 2026-12-17; treated as "not assessed". */
+  basis: FitBasis | null;
 }
 
 /* ──────────────────────────────────────────────────────────────
@@ -172,6 +188,16 @@ export interface FitResult {
  * ─────────────────────────────────────────────────────────── */
 
 export interface CandidateFitInputs {
+  basis: FitBasis;
+  /** Factors filled from the resume because the profile was blank. */
+  resume_factors: FitDimensionKey[];
+  /** The job title as written on the resume, when the role came from it. */
+  resume_role_title: string | null;
+  /**
+   * They applied to this job. Without an assessment, an applicant from a
+   * different background is "not scored", never silently dropped.
+   */
+  applied: boolean;
   desired_roles: string[];
   /**
    * v2 (Phase A.1) — resume-derived current job title, free text. Used as

@@ -31,6 +31,7 @@ import { dispatchNotification } from "@/lib/notifications/dispatcher";
 import { dispatchCandidateEmail } from "@/lib/email/templates/dispatch";
 import { dispatchInboxSystemMessage } from "@/lib/inbox/dispatch-system";
 import { after } from "next/server";
+import { readResumeFitChoice } from "@/lib/practice-fit/from-resume";
 import { runAutomationsForEvent } from "@/lib/automations/engine";
 import { resolveCandidateReplyTo } from "@/lib/email/candidate-reply-to";
 import { ApplicationReceived } from "@/emails/candidate/ApplicationReceived";
@@ -312,6 +313,7 @@ export async function applyToJob(
         cover_letter: coverLetter || null,
         resume_url: resumeUrl,
         source: sourceTag,
+        resume_fit: readResumeFitChoice(formData),
       })
       .select("id")
       .single();

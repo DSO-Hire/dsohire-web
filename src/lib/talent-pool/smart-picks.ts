@@ -18,6 +18,7 @@
  * already cached via practice_fit_scores.
  */
 
+import { isRated } from "@/lib/practice-fit/buckets";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   getPracticeFitForJob,
@@ -184,7 +185,7 @@ export async function getSmartPicks(
   const picks: SmartPick[] = [];
   for (const cand of candidates) {
     const fit = fitsByCandidate.get(cand.id);
-    if (!fit) continue;
+    if (!fit || !isRated(fit)) continue;
     const masked =
       Boolean(cand.anonymous_mode) && !appliedToDso.has(cand.id);
     picks.push({

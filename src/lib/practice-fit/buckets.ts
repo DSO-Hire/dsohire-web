@@ -19,7 +19,7 @@
  *   • <30   "Low"       — likely a poor mutual fit; don't auto-screen out
  */
 
-import type { FitBucket } from "./types";
+import type { FitBucket, FitResult } from "./types";
 
 export interface BucketStyle {
   label: string;
@@ -80,16 +80,49 @@ export function bucketStyle(bucket: FitBucket, product?: FitProduct): BucketStyl
  */
 export const BUCKET_STYLES: Record<FitBucket, BucketStyle> = PRACTICEFIT_BUCKET_STYLES;
 
+/** Enough to judge on without the assessment: the role plus three other factors. */
+const MIN_FACTORS = 4;
+const MIN_WEIGHT_SHARE = 0.25;
+
 /**
- * Was anything actually compared? With nothing known about the candidate (a
- * guest applicant has no profile) the score is 0 out of 0 factors, which
- * would read as "Low fit, likely a poor mutual fit". Never show a verdict
- * built on nothing.
+ * Is this score fair to show? (Cam, 2026-12-17: never slap a bad score on
+ * someone who hasn't taken the assessment.)
+ *
+ * With the assessment, yes, whatever it says. Without it we only have a
+ * resume or a half-filled profile, so a score is shown when there's enough to
+ * go on AND it's a good sign. A weak result from partial information says
+ * more about the information than the person, so it stays "Not scored yet".
  */
-export function hasFitSignal(fit: {
-  coverage?: { scored_count: number } | null;
-}): boolean {
-  return !fit.coverage || fit.coverage.scored_count > 0;
+export function isRated(
+  fit: Pick<FitResult, "basis" | "bucket" | "coverage" | "dimensions">
+): boolean {
+  const { scored_count, scored_weight, total_weight } = fit.coverage;
+  if (scored_count === 0) return false;
+  if (fit.basis === "assessment") return true;
+  return (
+    fit.bucket !== "low" &&
+    fit.bucket !== "light" &&
+    Boolean(fit.dimensions.role_fit?.scored) &&
+    scored_count >= MIN_FACTORS &&
+    total_weight > 0 &&
+    scored_weight / total_weight >= MIN_WEIGHT_SHARE
+  );
+}
+
+/**
+ * Sort key for lists ordered by fit. People we couldn't score sit below the
+ * good matches and above the poor ones, not at the bottom: no score isn't a
+ * bad score.
+ */
+export function fitSortValue(fit: FitResult | null | undefined): number {
+  if (!fit) return -1;
+  return isRated(fit) ? fit.score : 44.5;
+}
+
+/** Does this person pass a "minimum fit" filter? Unscored people always do. */
+export function passesFitFloor(fit: FitResult | null | undefined, floor: number): boolean {
+  if (!fit) return false;
+  return !isRated(fit) || fit.score >= floor;
 }
 
 export function scoreToBucket(score: number): FitBucket {

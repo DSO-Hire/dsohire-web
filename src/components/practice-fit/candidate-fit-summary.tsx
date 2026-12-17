@@ -28,7 +28,7 @@ import Link from "next/link";
 import { ArrowRight, Plus } from "lucide-react";
 import { FitWordmark, FitMark } from "@/components/practice-fit/brand/fit-wordmark";
 import { Eyebrow } from "@/components/brand/eyebrow";
-import { bucketStyle } from "@/lib/practice-fit/buckets";
+import { bucketStyle, isRated } from "@/lib/practice-fit/buckets";
 import type { FitDimensionKey, FitResult } from "@/lib/practice-fit/types";
 
 export interface CandidateFitSummaryProps {
@@ -75,8 +75,10 @@ export function CandidateFitSummary({
 
   // Collect scored fits.
   const scoredFits: FitResult[] = [];
+  let unrated = 0;
   for (const f of fitsByAppId.values()) {
-    if (f) scoredFits.push(f);
+    if (f && isRated(f)) scoredFits.push(f);
+    else if (f) unrated += 1;
   }
 
   // No scored fits but candidate has active apps → empty-state
@@ -90,6 +92,24 @@ export function CandidateFitSummary({
   // are role-as-filter (the candidate's desired_roles excludes every
   // active application's role_category) or compute hasn't populated
   // yet — neither of which is a privacy decision.
+  if (scoredFits.length === 0 && unrated > 0) {
+    return (
+      <section className="mb-6">
+        <SectionHeader />
+        <div className="border border-[var(--rule)] bg-card p-5 text-sm leading-relaxed text-slate-body">
+          We don&apos;t score your fit from a resume or a partly filled profile unless it&apos;s a clear
+          match.{" "}
+          <Link
+            href="/candidate/assessment"
+            className="font-semibold text-heritage-deep underline underline-offset-4 hover:text-ink"
+          >
+            Take the PracticeFit assessment
+          </Link>{" "}
+          (about 5 minutes) to see how you match each job you applied to.
+        </div>
+      </section>
+    );
+  }
   if (scoredFits.length === 0) {
     return (
       <section className="mb-6">

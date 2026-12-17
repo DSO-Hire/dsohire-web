@@ -24,11 +24,12 @@
  * Client component because expand state + lazy fetch are interactive.
  */
 
+import { NotScored, WorthAsking } from "./not-scored";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronUp, Plus } from "lucide-react";
 import { FitWordmark, FitMark } from "@/components/practice-fit/brand/fit-wordmark";
-import { bucketStyle, hasFitSignal } from "@/lib/practice-fit/buckets";
+import { bucketStyle, isRated } from "@/lib/practice-fit/buckets";
 import type {
   FitDimension,
   FitDimensionKey,
@@ -73,18 +74,8 @@ interface NarrativeState {
 }
 
 export function WhyThisMatch(props: WhyThisMatchProps) {
-  if (!hasFitSignal(props.fit)) {
-    return (
-      <section className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-[var(--rule-strong)] bg-card px-4 py-3">
-        <FitWordmark product={props.fit.product} surface="inherit" className="text-sm text-ink" />
-        <span className="text-sm font-semibold text-ink">Not scored yet</span>
-        <span className="text-xs leading-relaxed text-slate-body">
-          {props.audience === "candidate"
-            ? "Fill in your profile to see how this role fits how you like to work."
-            : "They applied without a profile, so there's nothing to compare yet. This says nothing about how good a match they are."}
-        </span>
-      </section>
-    );
+  if (!isRated(props.fit)) {
+    return <NotScored fit={props.fit} audience={props.audience ?? "employer"} />;
   }
   return <ScoredMatch {...props} />;
 }
@@ -194,6 +185,8 @@ function ScoredMatch({
     return a[0].localeCompare(b[0]);
   });
 
+  const asks = orderedDims.map(([, d]) => d).filter((d) => d.not_on_resume);
+
   // v1.1 — coverage chip: only show when the score is based on partial
   // data. At full coverage (all dims scored) we hide it to keep the
   // header minimal.
@@ -215,7 +208,12 @@ function ScoredMatch({
           <span className="text-sm font-semibold">
             {style.label}
           </span>
-          <span className="text-xs opacity-80">· {style.tagline}</span>
+          <span className="text-xs opacity-80">
+            ·{" "}
+            {fit.basis === "resume"
+              ? `An early read from ${audience === "candidate" ? "your" : "their"} resume.`
+              : style.tagline}
+          </span>
           {partialCoverage && (
             <span className="text-2xs opacity-70 font-medium tabular">
               · {fit.coverage.scored_count} of {fit.coverage.total_count} dims
@@ -245,8 +243,15 @@ function ScoredMatch({
               <span className="block font-bold text-ink">
                 {fit.score} out of 100 · {style.label}
               </span>
+              {fit.basis === "resume" && (
+                <span className="block">
+                  {audience === "candidate"
+                    ? "This is an early read from your resume. Take the PracticeFit assessment for the full picture."
+                    : "This is an early read from their resume, not the PracticeFit assessment. Anything the resume leaves out doesn't count against them."}
+                </span>
+              )}
               {fit.coverage
-                ? `Scored on ${fit.coverage.scored_count} of ${fit.coverage.total_count} factors from both sides' declared data.`
+                ? `Scored on ${fit.coverage.scored_count} of ${fit.coverage.total_count} factors${fit.basis === "resume" ? "." : " from both sides' declared data."}`
                 : "Scored from both sides' declared data."}
             </span>
           </li>
@@ -276,6 +281,11 @@ function ScoredMatch({
                 )}
               </li>
             )}
+          {audience === "employer" && asks.length > 0 && (
+            <li className="px-4 py-3">
+              <WorthAsking dims={asks} />
+            </li>
+          )}
           {orderedDims.map(([key, dim]) =>
             dim.scored ? (
               <ScoredDimRow key={key} dim={dim} audience={audience} />

@@ -145,7 +145,7 @@ export function canonicalizeRoleCategory(raw: string | null | undefined): Canoni
     return "associate_dentist";
   }
   if (k.includes("front") || k.includes("reception")) return "front_desk";
-  if (k.includes("office manager") || k.includes("om")) return "office_manager";
+  if (k.includes("office manager") || /\bom\b/.test(k)) return "office_manager";
   if (k.includes("regional") || k.includes("director of operations")) {
     return "regional_manager";
   }

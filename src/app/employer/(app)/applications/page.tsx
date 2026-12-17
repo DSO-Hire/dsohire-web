@@ -5,6 +5,7 @@
  * Click into any row to see candidate detail + transition status.
  */
 
+import { fitSortValue, passesFitFloor } from "@/lib/practice-fit/buckets";
 import Link from "next/link";
 import { ChevronRight, MapPin, UserRound, AlertCircle } from "lucide-react";
 import { redirect } from "next/navigation";
@@ -333,7 +334,8 @@ export default async function ApplicationsPage({ searchParams }: PageProps) {
 
   // ── Min-fit filter + PracticeFit sort (Phase 5D v1.2) ──────────────
   // Bucket floors map to score thresholds via the locked v1.1 cutoffs
-  // (75/60/45/30 — see src/lib/practice-fit/buckets.ts). Apps with no
+  // (75/60/45/30 — see src/lib/practice-fit/buckets.ts). People who are "not
+  // scored yet" always stay in view: no score isn't a bad score. Apps with no
   // fit (role-filtered or consent-off) are kept when min_fit is unset
   // and dropped when min_fit is active — applying a fit floor to a
   // pair without a score doesn't have a sensible answer; better to
@@ -347,7 +349,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps) {
     const floor = MIN_FIT_FLOOR[sp.min_fit];
     apps = apps.filter((a) => {
       const fit = fitByAppId.get(a.id);
-      return fit !== undefined && fit.score >= floor;
+      return passesFitFloor(fit, floor);
     });
   }
   // Sort dispatch — `fit` was the original (Phase 5D v1.2); other
@@ -356,8 +358,8 @@ export default async function ApplicationsPage({ searchParams }: PageProps) {
   // DB query.
   if (sp.sort === "fit") {
     apps = [...apps].sort((a, b) => {
-      const sa = fitByAppId.get(a.id)?.score ?? -1;
-      const sb = fitByAppId.get(b.id)?.score ?? -1;
+      const sa = fitSortValue(fitByAppId.get(a.id));
+      const sb = fitSortValue(fitByAppId.get(b.id));
       if (sa !== sb) return sb - sa;
       // Stable tiebreaker: original created_at desc — matches the
       // default ordering when fits tie or both are missing.

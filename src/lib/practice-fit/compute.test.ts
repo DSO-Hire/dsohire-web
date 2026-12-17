@@ -44,6 +44,11 @@ import {
 
 function baseCandidate(over: Partial<CandidateFitInputs> = {}): CandidateFitInputs {
   return {
+    // Existing fixtures model someone who took the assessment.
+    basis: "assessment",
+    resume_factors: [],
+    resume_role_title: null,
+    applied: false,
     desired_roles: [],
     current_title: null,
     desired_specialty: [],
