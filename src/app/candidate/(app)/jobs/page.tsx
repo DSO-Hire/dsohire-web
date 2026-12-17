@@ -67,6 +67,7 @@ export default async function CandidateJobsPage() {
       "id, title, role_category, employment_type, compensation_min, compensation_max, compensation_period, compensation_visible, posted_at, dso_id"
     )
     .eq("status", "active")
+    .eq("visibility", "public") // E1.22: internal-only jobs stay out of discovery
     .is("deleted_at", null)
     .order("posted_at", { ascending: false, nullsFirst: false })
     .limit(POOL_CAP);

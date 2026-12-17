@@ -126,6 +126,7 @@ export async function candidateSearch(
       .from("jobs")
       .select("id, title, employment_type")
       .eq("status", "active")
+      .eq("visibility", "public") // E1.22: internal-only jobs stay out of discovery
       .is("deleted_at", null)
       .ilike("title", pattern)
       .order("posted_at", { ascending: false, nullsFirst: false })

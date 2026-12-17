@@ -60,6 +60,7 @@ export async function getTopFitJobsForCandidate(
     .from("jobs")
     .select("id, title, dso_id")
     .eq("status", "active")
+    .eq("visibility", "public") // E1.22: internal-only jobs stay out of discovery
     .is("deleted_at", null)
     .order("posted_at", { ascending: false, nullsFirst: false })
     .limit(POOL_CAP);

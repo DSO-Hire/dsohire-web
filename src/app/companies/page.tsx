@@ -179,6 +179,7 @@ export default async function CompaniesPage({ searchParams }: PageProps) {
       .select("dso_id, title, posted_at")
       .in("dso_id", dsoIds)
       .eq("status", "active")
+      .eq("visibility", "public") // E1.22: internal-only titles never preview
       .is("deleted_at", null)
       .order("posted_at", { ascending: false, nullsFirst: false });
 
