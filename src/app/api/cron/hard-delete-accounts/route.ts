@@ -76,11 +76,28 @@ export async function GET(request: Request) {
   for (const c of (candidatesToDelete ?? []) as Array<Record<string, unknown>>) {
     try {
       const candidateId = c.id as string;
-      const authUserId = c.auth_user_id as string;
+      const authUserId = (c.auth_user_id as string | null) ?? null;
 
-      // 1. Storage cleanup. Each candidate's files live under
-      //    <auth_user_id>/* in their respective buckets.
-      await purgeCandidateStorage(admin, authUserId);
+      // 1. Storage cleanup. Files live under <auth_user_id>/*, and a resume
+      //    sent before they had an account lives under guest/<candidate_id>/*.
+      if (authUserId) await purgeCandidateStorage(admin, authUserId);
+      await removeAllUnder(admin, "resumes", `guest/${candidateId}`);
+
+      // The delivery log keeps counts and statuses, not who they were.
+      const { error: logError } = await admin
+        .from("email_log")
+        .update({ to_email: "deleted", subject: "(deleted account)" })
+        .eq("related_candidate_id", candidateId);
+      if (logError) throw new Error(`email log: ${logError.message}`);
+      if (authUserId) {
+        const { data: login } = await admin.auth.admin.getUserById(authUserId);
+        if (login?.user?.email) {
+          await admin
+            .from("email_log")
+            .update({ to_email: "deleted", subject: "(deleted account)" })
+            .eq("to_email", login.user.email);
+        }
+      }
 
       // 2. Delete the candidates row — FK CASCADE drops every child.
       const { error: delError } = await admin
@@ -92,16 +109,12 @@ export async function GET(request: Request) {
       // 3. Delete the auth.users row if this user has no remaining
       //    DSO membership (don't nuke an auth account that's also the
       //    owner of an active DSO).
-      const { count: dsoMembershipCount } = await admin
-        .from("dso_users")
-        .select("id", { count: "exact", head: true })
-        .eq("auth_user_id", authUserId);
-      if ((dsoMembershipCount ?? 0) === 0) {
-        await admin.auth.admin.deleteUser(authUserId).catch((err) => {
-          report.errors.push(
-            `auth.users delete for ${authUserId}: ${err?.message ?? String(err)}`
-          );
-        });
+      if (authUserId) {
+        const { count: dsoMembershipCount } = await admin
+          .from("dso_users")
+          .select("id", { count: "exact", head: true })
+          .eq("auth_user_id", authUserId);
+        if ((dsoMembershipCount ?? 0) === 0) await deleteLogin(admin, authUserId, report);
       }
 
       report.candidates_swept += 1;
@@ -116,7 +129,7 @@ export async function GET(request: Request) {
   // ── DSOs ──
   const { data: dsosToDelete, error: dsosQueryError } = await admin
     .from("dsos")
-    .select("id, name, logo_url, stripe_customer_id")
+    .select("id, name")
     .lt("deleted_at", cutoff)
     .not("deleted_at", "is", null);
 
@@ -162,8 +175,11 @@ export async function GET(request: Request) {
       // 3. Storage cleanup.
       await purgeOrgStorage(admin, dsoId);
 
-      // 4. Delete the dso row — FK CASCADE drops jobs, applications,
-      //    locations, photos, team rows, etc.
+      // 4. Jobs first: their messages, comments and scorecards point at team
+      //    rows and would block those from being dropped. Then the dso row;
+      //    FK CASCADE drops locations, photos, team rows, etc.
+      const { error: jobsError } = await admin.from("jobs").delete().eq("dso_id", dsoId);
+      if (jobsError) throw new Error(`jobs: ${jobsError.message}`);
       const { error: delError } = await admin
         .from("dsos")
         .delete()
@@ -185,11 +201,7 @@ export async function GET(request: Request) {
               .eq("auth_user_id", authUserId),
           ]);
         if ((candidateCount ?? 0) === 0 && (otherDsoCount ?? 0) === 0) {
-          await admin.auth.admin.deleteUser(authUserId).catch((err) => {
-            report.errors.push(
-              `auth.users delete for ${authUserId}: ${err?.message ?? String(err)}`
-            );
-          });
+          await deleteLogin(admin, authUserId, report);
         }
       }
 
@@ -212,6 +224,41 @@ export async function GET(request: Request) {
  * relevant bucket, then bulk-removes them. Safe to call on a missing
  * folder — Supabase returns an empty list, .remove([]) is a no-op.
  * ─────────────────────────────────────────────────────────── */
+
+/**
+ * Delete a login, and say so loudly if it didn't work. The profile is gone by
+ * now, so nothing would retry it: deleteUser reports failure in its return
+ * value rather than throwing, which is how this went unnoticed until
+ * 2026-12-17.
+ */
+async function deleteLogin(
+  admin: ReturnType<typeof createSupabaseServiceRoleClient>,
+  authUserId: string,
+  report: SweepReport
+): Promise<void> {
+  const { error } = await admin.auth.admin
+    .deleteUser(authUserId)
+    .catch((err: unknown) => ({ error: err instanceof Error ? err : new Error(String(err)) }));
+  if (!error) return;
+  report.errors.push(`login ${authUserId}: ${error.message}`);
+  await admin.from("founder_alerts").upsert(
+    {
+      kind: "broken",
+      dedupe_key: `broken:account_deletion:${authUserId}`,
+      payload: { check: "account_deletion" },
+    },
+    { onConflict: "dedupe_key", ignoreDuplicates: true }
+  );
+}
+
+async function removeAllUnder(
+  admin: ReturnType<typeof createSupabaseServiceRoleClient>,
+  bucket: string,
+  prefix: string
+): Promise<void> {
+  const paths = await listAllUnder(admin, bucket, prefix);
+  if (paths.length > 0) await admin.storage.from(bucket).remove(paths);
+}
 
 /**
  * Recursively list every object under a folder prefix (returns full

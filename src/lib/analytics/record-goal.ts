@@ -17,12 +17,14 @@ import { recordEvent, EVENT_TYPE_GOAL } from "./record-event";
 import { deriveDevice } from "./derive";
 import { stripPath } from "./strip-path";
 import { classifyChannel } from "./channel";
+import { shouldRecord } from "./recording";
 
 export async function recordGoal(
   name: string,
   props?: Record<string, unknown> | null,
 ): Promise<void> {
   try {
+    if (!(await shouldRecord())) return;
     const visitorId = await getRequestVisitorId();
     if (visitorId == null) return; // no salt → skip (visitor_id is NOT NULL)
 

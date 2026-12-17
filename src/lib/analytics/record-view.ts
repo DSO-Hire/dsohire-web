@@ -36,6 +36,7 @@
 import { headers } from "next/headers";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getRequestVisitorId } from "./request-visitor";
+import { shouldRecord } from "./recording";
 
 export interface RecordJobViewInput {
   jobId: string;
@@ -47,6 +48,7 @@ export interface RecordJobViewInput {
 
 export async function recordJobView(input: RecordJobViewInput): Promise<void> {
   try {
+    if (!(await shouldRecord())) return;
     const hdrs = await headers();
 
     // Cookieless dedup key: the anonymous daily visitor hash (no cookie).
@@ -92,6 +94,7 @@ export async function recordJobView(input: RecordJobViewInput): Promise<void> {
  */
 export async function recordApplicationStart(jobId: string): Promise<void> {
   try {
+    if (!(await shouldRecord())) return;
     const visitorId = await getRequestVisitorId();
     const admin = createSupabaseServiceRoleClient();
     await admin.from("application_starts").insert({
