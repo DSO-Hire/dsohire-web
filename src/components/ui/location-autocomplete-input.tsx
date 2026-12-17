@@ -62,6 +62,8 @@ export function LocationAutocompleteField({
   onSelect,
   disabled,
   id,
+  bare,
+  ariaLabel,
 }: {
   label?: string;
   helper?: string;
@@ -78,6 +80,9 @@ export function LocationAutocompleteField({
   onSelect?: (city: string, state: string) => void;
   disabled?: boolean;
   id?: string;
+  /** No border or padding of its own: for use inside a larger control. */
+  bare?: boolean;
+  ariaLabel?: string;
 }) {
   const initial =
     defaultCity && defaultState ? { city: defaultCity, state: defaultState } : null;
@@ -159,6 +164,14 @@ export function LocationAutocompleteField({
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (suggestions[activeIdx]) choose(suggestions[activeIdx]);
+      else {
+        // Suggestions unavailable: a typed "Austin, TX" still works.
+        const typed = /^\s*([A-Za-z .'-]+?)\s*,\s*([A-Za-z]{2})\s*$/.exec(draft);
+        if (typed) {
+          const value = `${typed[1]}, ${typed[2]!.toUpperCase()}`;
+          choose({ value, label: value });
+        }
+      }
     } else if (e.key === "Escape") {
       setOpen(false);
     }
@@ -176,10 +189,22 @@ export function LocationAutocompleteField({
       {stateName && <input type="hidden" name={stateName} value={selected?.state ?? ""} />}
 
       <div className="relative">
-        <div className="flex items-center gap-2 rounded border border-[var(--rule-strong,#cbd5e1)] bg-card px-3 py-2 focus-within:border-heritage">
-          <MapPin className="size-4 shrink-0 text-meta-foreground" aria-hidden />
+        <div
+          className={
+            bare
+              ? "flex items-center gap-3"
+              : "flex items-center gap-2 rounded border border-[var(--rule-strong,#cbd5e1)] bg-card px-3 py-2 focus-within:border-heritage"
+          }
+        >
+          <MapPin
+            className={
+              bare ? "size-5 shrink-0 text-heritage" : "size-4 shrink-0 text-meta-foreground"
+            }
+            aria-hidden
+          />
           <input
             id={id}
+            aria-label={ariaLabel}
             type="text"
             value={draft}
             onChange={(e) => onDraft(e.target.value)}
@@ -188,7 +213,10 @@ export function LocationAutocompleteField({
             onBlur={() => setTimeout(() => setOpen(false), 120)}
             placeholder={placeholder}
             disabled={disabled}
-            className="w-full bg-transparent text-sm text-foreground placeholder:text-meta-foreground focus:outline-none disabled:opacity-60"
+            className={
+              "w-full bg-transparent text-foreground placeholder:text-meta-foreground focus:outline-none disabled:opacity-60 " +
+              (bare ? "h-14 text-base placeholder:text-slate-meta" : "text-sm")
+            }
             autoComplete="off"
             role="combobox"
             aria-expanded={open}

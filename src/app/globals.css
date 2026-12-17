@@ -962,6 +962,29 @@ html, body {
   to { transform: translateX(-50%); }
 }
 
+/* ── Browse jobs board (/jobs, 2026-12-17) ──
+   Motion answers a choice: the marker slides to the picked row, the preview
+   settles in, and the working days fill from the bottom, Monday first. */
+@media (prefers-reduced-motion: no-preference) {
+  .jb-marker:not([data-instant]) { transition: transform 220ms var(--ease-settle); }
+  .jb-preview[data-animate] > * {
+    animation: jb-settle 220ms var(--ease-settle) backwards;
+  }
+  .jb-preview[data-animate] > :nth-child(2) { animation-delay: 30ms; }
+  .jb-preview[data-animate] > :nth-child(n + 3) { animation-delay: 60ms; }
+  .jb-preview[data-animate] .jb-day {
+    transform-origin: bottom;
+    animation: jb-fill 240ms var(--ease-settle) backwards;
+    animation-delay: calc(60ms + var(--i) * 28ms);
+  }
+}
+@keyframes jb-settle {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes jb-fill {
+  from { transform: scaleY(0); }
+}
+
 /* ── FOH-3 (Day 32): homepage film strip — branded thin scrollbar ──
    The strip itself is Tailwind (snap-x + overflow-x-auto in
    components/marketing/film-strip.tsx); only the scrollbar skin

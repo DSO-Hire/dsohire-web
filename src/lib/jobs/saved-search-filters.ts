@@ -43,28 +43,31 @@ export function parseMinComp(raw: string | undefined | null): number | null {
 
 /**
  * The effective annual comp ceiling the min_comp filter compares against —
- * MUST mirror the SQL in search_jobs_public (migration 20260709150000):
- * est_annual_max wins; else the visible published comp range annualized
+ * MUST mirror the SQL in search_jobs_public (migration 20261217200000):
+ * est_annual_max wins; else the visible published comp annualized, using the
+ * top of the range or, for "from $180K" roles, the floor
  * (hourly × 2080, daily × 260, annual as-is). Null = no comp signal at all
  * (the only case the /jobs "N roles hidden" note counts).
  */
 export function effectiveAnnualMax(job: {
   est_annual_max?: number | null;
   compensation_visible?: boolean | null;
+  compensation_min?: number | null;
   compensation_max?: number | null;
   compensation_period?: string | null;
 }): number | null {
   if (job.est_annual_max !== null && job.est_annual_max !== undefined) {
     return job.est_annual_max;
   }
-  if (!job.compensation_visible || job.compensation_max == null) return null;
+  const top = job.compensation_max ?? job.compensation_min;
+  if (!job.compensation_visible || top == null) return null;
   switch (job.compensation_period) {
     case "hourly":
-      return job.compensation_max * 2080;
+      return top * 2080;
     case "daily":
-      return job.compensation_max * 260;
+      return top * 260;
     case "annual":
-      return job.compensation_max;
+      return top;
     default:
       return null;
   }
