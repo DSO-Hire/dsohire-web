@@ -24,6 +24,7 @@
 
 "use client";
 
+import { fitSortValue, passesFitFloor } from "@/lib/practice-fit/buckets";
 import {
   useCallback,
   useEffect,
@@ -412,7 +413,7 @@ export function KanbanBoard({
   const visibleApps = useMemo(() => {
     if (!filtersActive) return optimisticApps;
     return optimisticApps.filter((app) => {
-      if (minFit > 0 && (app.practiceFit?.score ?? -1) < minFit) return false;
+      if (minFit > 0 && !passesFitFloor(app.practiceFit, minFit)) return false;
       const failed = (app.knockoutFailedQuestions ?? []).length > 0;
       if (knockoutFilter === "hide_failed" && failed) return false;
       if (knockoutFilter === "only_failed" && !failed) return false;
@@ -443,8 +444,8 @@ export function KanbanBoard({
           // Fit sort — display-only ordering, highest score first,
           // unscored cards last (recency tiebreak). pipeline_position
           // is untouched; toggling back restores manual order.
-          const af = a.practiceFit?.score ?? -1;
-          const bf = b.practiceFit?.score ?? -1;
+          const af = fitSortValue(a.practiceFit);
+          const bf = fitSortValue(b.practiceFit);
           if (af !== bf) return bf - af;
         } else {
           const ap = a.pipeline_position ?? Number.POSITIVE_INFINITY;
@@ -1466,7 +1467,7 @@ export function KanbanBoard({
               type="button"
               onClick={() => setSortByFit((v) => !v)}
               aria-pressed={sortByFit}
-              title="Order each column by fit score — highest first, unscored last. Manual order is untouched."
+              title="Order each column by fit, best first. People not scored yet sit in the middle. Manual order is untouched."
               className={`px-2.5 py-1 text-xs font-semibold border transition-colors ${
                 sortByFit
                   ? "bg-card text-ink border-[var(--rule-strong)] shadow-[inset_0_-2px_0_0_var(--heritage)]"

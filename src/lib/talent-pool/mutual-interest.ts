@@ -17,6 +17,7 @@
  * surface uses — see feedback_discovery_surfaces_must_mask_anonymous.
  */
 
+import { isRated } from "@/lib/practice-fit/buckets";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getPracticeFitForJobCachedOnly } from "@/lib/practice-fit/get-or-compute";
 import type { FitResult } from "@/lib/practice-fit/types";
@@ -175,6 +176,7 @@ export async function getInterestedCandidates(
   );
   for (const fits of fitsPerJob) {
     for (const [cid, fit] of fits) {
+      if (!isRated(fit)) continue;
       const prior = bestFit.get(cid);
       if (!prior || fit.score > prior.score) bestFit.set(cid, fit);
     }

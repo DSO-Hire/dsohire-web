@@ -14,6 +14,7 @@
  * screening answers.
  */
 
+import { ResumeNotice } from "@/components/practice-fit/resume-notice";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
@@ -379,6 +380,7 @@ export function ApplyWizard(props: ApplyWizardProps) {
 
   // ── Submit ──────────────────────────────────────────────────
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [resumeFitOptOut, setResumeFitOptOut] = useState(false);
   const [submitted, setSubmitted] = useState<{
     alreadyApplied: boolean;
     message: string;
@@ -452,6 +454,8 @@ export function ApplyWizard(props: ApplyWizardProps) {
     formData.set("cover_letter", draft.coverLetter);
     if (props.sourceTag) formData.set("source", props.sourceTag);
     if (resumeFile) formData.set("resume", resumeFile);
+    formData.set("resume_fit_notice", "1");
+    if (resumeFitOptOut) formData.set("resume_fit_opt_out", "1");
 
     // Encode answers — see actions.ts for the matching parser.
     for (const q of questions) {
@@ -750,6 +754,8 @@ export function ApplyWizard(props: ApplyWizardProps) {
             resumeChoice={draft.resumeChoice}
             resumeFile={resumeFile}
             savedResumeName={savedResumeName}
+            resumeFitOptOut={resumeFitOptOut}
+            onResumeFitOptOut={setResumeFitOptOut}
             onJumpTo={(stepId) => {
               const idx = steps.findIndex((s) => s.id === stepId);
               if (idx >= 0) setStepIdx(idx);
@@ -1741,6 +1747,8 @@ function ReviewStep({
   resumeChoice,
   resumeFile,
   savedResumeName,
+  resumeFitOptOut,
+  onResumeFitOptOut,
   onJumpTo,
 }: {
   jobTitle: string;
@@ -1757,6 +1765,8 @@ function ReviewStep({
   resumeChoice: "saved" | "upload";
   resumeFile: File | null;
   savedResumeName: string | null;
+  resumeFitOptOut: boolean;
+  onResumeFitOptOut: (optOut: boolean) => void;
   onJumpTo: (s: StepId) => void;
 }) {
   // Surface the typed-in name to the completeness widget so it doesn't tell
@@ -1873,6 +1883,7 @@ function ReviewStep({
             : "No resume attached"}
         </p>
       </ReviewBlock>
+      <ResumeNotice checked={resumeFitOptOut} onChange={onResumeFitOptOut} />
 
       <ReviewBlock label="Cover letter" onEdit={() => onJumpTo("cover")}>
         {coverLetter.trim() ? (

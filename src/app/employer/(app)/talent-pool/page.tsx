@@ -15,6 +15,7 @@
  * server query.
  */
 
+import { isRated } from "@/lib/practice-fit/buckets";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Users, Bookmark, Search, KanbanSquare } from "lucide-react";
@@ -411,8 +412,8 @@ export default async function TalentPoolPage({ searchParams }: PageProps) {
             const fit = await getPracticeFit(r.id, fitJobSelected.id);
             return {
               candidateId: r.id,
-              score: fit?.score ?? null,
-              bucket: (fit?.bucket as FitBucket | undefined) ?? null,
+              score: fit && isRated(fit) ? fit.score : null,
+              bucket: fit && isRated(fit) ? fit.bucket : null,
             };
           } catch (err) {
             console.warn("[talent-pool] getPracticeFit failed", err);

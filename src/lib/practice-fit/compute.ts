@@ -59,6 +59,7 @@ import type {
   FitDimensionKey,
   FitInputs,
   FitResult,
+  FitBasis,
 } from "./types";
 
 /**
@@ -70,7 +71,8 @@ import type {
 // canonical roles + adjacency rewire + regional_manager moved
 // admin→corporate track (Cam's call). Bump invalidates every cached
 // score so role gating recomputes under the new taxonomy on next view.
-const MODEL_VERSION = "2026-06-12-v8-roles-expansion";
+// v9 (2026-12-17): resume-read factors, and no low scores without an assessment.
+const MODEL_VERSION = "2026-12-17-v9-resume";
 
 /* ──────────────────────────────────────────────────────────────
  * v3 Phase B.2 — comp_priority re-weighting ("what matters MOST").
@@ -266,7 +268,11 @@ export function isRoleApplicable(inputs: FitInputs): boolean {
  * ─────────────────────────────────────────────────────────── */
 
 export function computePracticeFit(inputs: FitInputs): FitResult | null {
-  if (!isRoleApplicable(inputs)) return null;
+  const roleApplies = isRoleApplicable(inputs);
+  // Someone who applied but never took the assessment stays visible as "not
+  // scored yet". Their last job being in another field is not a verdict.
+  const { basis, applied } = inputs.candidate;
+  if (!roleApplies && (basis === "assessment" || !applied)) return null;
 
   const dims: Record<FitDimensionKey, FitDimension> = {
     role_fit: scoreRoleFit(inputs),
@@ -326,6 +332,15 @@ export function computePracticeFit(inputs: FitInputs): FitResult | null {
       d.detail_employer = "Not applicable to this kind of role.";
     }
   }
+  if (!roleApplies) {
+    dropDim(
+      dims.role_fit,
+      "Your recent work is in a different kind of role, so we don't have a fair comparison yet.",
+      "Their recent work is in a different kind of role, so there's no fair comparison yet."
+    );
+  }
+  applyResumeRules(dims, inputs);
+
   // #52 — per-function weight profile (DSOFit). For corporate jobs, scale the
   // applicable dims' weights so each function emphasizes what matters for it
   // (Operations leans hard on multi-site scale + seniority; IT leans on
@@ -402,7 +417,7 @@ export function computePracticeFit(inputs: FitInputs): FitResult | null {
   // Phase A.4 — deal-breaker caps + booster ceiling. Derived from the dims
   // so the cache path can reconstruct the same reasons; applied here to the
   // stored score.
-  const adjustments = detectAdjustments(dims);
+  const adjustments = detectAdjustments(dims, basis);
   score = applyAdjustments(score, adjustments);
 
   // Top 3 by contribution desc, only among SCORED dims. Excluded
@@ -437,6 +452,7 @@ export function computePracticeFit(inputs: FitInputs): FitResult | null {
       total_count: totalCount,
     },
     input_hash: hashInputs(inputs),
+    basis,
   };
 }
 
@@ -453,10 +469,33 @@ export function computePracticeFit(inputs: FitInputs): FitResult | null {
 const BOOST_CEILING = 97; // leave honest headroom; never a synthetic 100
 const BOOST_AMOUNT = 5;
 
+/** The most a resume alone can say. Excellent needs the assessment. */
+const RESUME_CEILING = 74;
+/** A required license the resume doesn't list: worth asking, not "Strong". */
+const UNLISTED_LICENSE_CEILING = 59;
+
 export function detectAdjustments(
-  dims: Record<FitDimensionKey, FitDimension>
+  dims: Record<FitDimensionKey, FitDimension>,
+  basis?: FitBasis | null
 ): FitAdjustment[] {
   const out: FitAdjustment[] = [];
+
+  if (basis === "resume") {
+    out.push({
+      kind: "cap",
+      dimension: null,
+      value: RESUME_CEILING,
+      reason: "Read from a resume, so it can't go higher than Strong until they take the assessment.",
+    });
+    if (dims.license_state?.not_on_resume) {
+      out.push({
+        kind: "cap",
+        dimension: "license_state",
+        value: UNLISTED_LICENSE_CEILING,
+        reason: "This role needs a license their resume doesn't mention. Ask before ruling anything out.",
+      });
+    }
+  }
 
   // #110 — role/function fit is the load-bearing signal. If we couldn't score
   // it (the candidate gave no target role and we couldn't read one from their
@@ -579,6 +618,82 @@ export function applyAdjustments(
     .map((a) => a.value);
   if (caps.length > 0) s = Math.min(s, Math.min(...caps));
   return Math.max(0, Math.min(100, Math.round(s)));
+}
+
+/* ──────────────────────────────────────────────────────────────
+ * Resume rules (2026-12-17)
+ *
+ * A resume is a partial picture. What it confirms can count; what it leaves
+ * out can't. So a resume-read factor that would score low is taken out of
+ * the score and shown to the office as a question to ask.
+ * ─────────────────────────────────────────────────────────── */
+
+function dropDim(d: FitDimension, detail: string, detailEmployer: string): void {
+  d.scored = false;
+  d.raw = 0;
+  d.contribution = 0;
+  d.detail = detail;
+  d.detail_employer = detailEmployer;
+  d.cta_href = null;
+  d.cta_label = null;
+  d.cta_inline = false;
+}
+
+/** Below this, a resume-read factor says more about the resume than the person. */
+const RESUME_FACTOR_FLOOR = 50;
+
+const RESUME_OMITS: Partial<Record<FitDimensionKey, [candidate: string, employer: string]>> = {
+  license_state: ["Your resume doesn't list a license for this state.", "Their resume doesn't list a license for this state."],
+  location: ["Your resume shows you live farther from this office.", "Their resume shows they live farther from this office."],
+  certifications: ["Your resume doesn't list the certifications this job asks for.", "Their resume doesn't list the certifications you asked for."],
+  pms_fluency: ["Your resume doesn't mention the software this office uses.", "Their resume doesn't mention the software you use."],
+  skills: ["Your resume doesn't mention most of the skills on this posting.", "Their resume doesn't mention most of the skills on this posting."],
+  specialty: ["Your resume doesn't mention this specialty.", "Their resume doesn't mention this specialty."],
+  years_experience: ["Your resume shows less dental experience than this job asks for.", "Their resume shows less dental experience than you asked for."],
+};
+
+function applyResumeRules(dims: Record<FitDimensionKey, FitDimension>, inputs: FitInputs): void {
+  const { basis, resume_factors: factors, resume_role_title: title } = inputs.candidate;
+  if (basis !== "resume") return;
+
+  for (const key of factors) {
+    const d = dims[key];
+    if (!d?.scored) continue;
+    d.source = "resume";
+    const omits = RESUME_OMITS[key];
+    if (omits && d.raw < RESUME_FACTOR_FLOOR) {
+      dropDim(d, omits[0], omits[1]);
+      d.not_on_resume = true;
+      continue;
+    }
+    // The stock wording assumes they told us this themselves.
+    if (key === "role_fit" && title) {
+      d.detail = `Your resume shows recent work as ${title}.`;
+      d.detail_employer = `Their resume shows recent work as ${title}.`;
+    } else if (key === "location") {
+      d.detail = "Your resume puts you within reach of this office.";
+      d.detail_employer = "Their resume puts them within reach of this office.";
+    } else if (key === "license_state") {
+      d.detail = "Your resume lists a license for this state.";
+      d.detail_employer = "Their resume lists a license for this state. We haven't verified it.";
+    }
+  }
+
+  // A license the job needs and the resume never mentions at all.
+  const lic = dims.license_state;
+  if (
+    !lic.scored &&
+    !lic.not_on_resume &&
+    lic.applicable !== false &&
+    inputs.candidate.license_states.length === 0 &&
+    LICENSE_REQUIRED_ROLES.has(canonicalizeRoleCategory(inputs.job.role_category)) &&
+    inputs.job.locations.some((l) => l.state)
+  ) {
+    lic.not_on_resume = true;
+    lic.source = "resume";
+    lic.detail = "Your resume doesn't list a license for this state.";
+    lic.detail_employer = "Their resume doesn't list a license for this state.";
+  }
 }
 
 /* ──────────────────────────────────────────────────────────────
@@ -2443,6 +2558,10 @@ export function hashInputs(inputs: FitInputs): string {
     // (e.g. A.4 caps/boosters) still invalidates the cache.
     model_version: MODEL_VERSION,
     candidate: {
+      basis: inputs.candidate.basis,
+      applied: inputs.candidate.applied,
+      resume_factors: [...inputs.candidate.resume_factors].sort(),
+      resume_role_title: token(inputs.candidate.resume_role_title),
       desired_roles: sortedLowercase(inputs.candidate.desired_roles),
       // Phase A.1 — current_title feeds role_fit (fallback role signal),
       // so it must be in the hash or the cache won't invalidate on change.

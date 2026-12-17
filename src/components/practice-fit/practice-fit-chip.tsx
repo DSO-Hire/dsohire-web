@@ -7,13 +7,13 @@
  * label so color never carries the meaning alone. Darker shade = stronger.
  *
  * Two sizes: sm (kanban + list rows), md (detail headers). Renders nothing when
- * fit is null (consent off, no compute yet) or when no factor could be scored;
- * caller owns any empty state.
+ * fit is null (consent off, no compute yet); caller owns any empty state. When a
+ * score wouldn't be fair it says "Not scored yet" in plain neutral.
  */
 
 import { Building2 } from "lucide-react";
 import { PracticeFitMark } from "@/components/practice-fit/brand/practice-fit-mark";
-import { bucketStyle, hasFitSignal } from "@/lib/practice-fit/buckets";
+import { bucketStyle, isRated } from "@/lib/practice-fit/buckets";
 import type { FitResult } from "@/lib/practice-fit/types";
 
 export interface PracticeFitChipProps {
@@ -28,7 +28,19 @@ export function PracticeFitChip({
   size = "sm",
   showScore = false,
 }: PracticeFitChipProps) {
-  if (!fit || !hasFitSignal(fit)) return null;
+  if (!fit) return null;
+  if (!isRated(fit)) {
+    return (
+      <span
+        className={`inline-flex items-center border border-[var(--rule-strong)] bg-card font-semibold text-slate-body ${
+          size === "sm" ? "px-2 py-0.5 text-2xs" : "px-3 py-1 text-xs"
+        }`}
+        title="We don't have enough for a fair score. This isn't a mark against them."
+      >
+        Not scored yet
+      </span>
+    );
+  }
   const product = fit.product ?? "practicefit";
   const style = bucketStyle(fit.bucket, product);
   const brand = product === "dsofit" ? "DSOFit" : "PracticeFit";

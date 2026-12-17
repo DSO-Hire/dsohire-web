@@ -27,6 +27,7 @@ import {
 } from "@/lib/supabase/server";
 import { computePracticeFit, detectAdjustments, hashInputs } from "./compute";
 import { scoreToBucket } from "./buckets";
+import { applyResume, readResume } from "./from-resume";
 import {
   parsePlacePoints,
   resolveDesiredLocationPoints,
@@ -72,7 +73,7 @@ export async function getPracticeFit(
   // Read-through cache. RLS scopes which rows the user can see.
   const { data: existing } = await supabase
     .from("practice_fit_scores")
-    .select("score, bucket, dimensions, top_factors, input_hash, computed_at")
+    .select("score, bucket, basis, dimensions, top_factors, input_hash, computed_at")
     .eq("candidate_id", candidateId)
     .eq("job_id", jobId)
     .maybeSingle();
@@ -80,8 +81,17 @@ export async function getPracticeFit(
   // Pull inputs for hash comparison — even on a cache hit we need to
   // compare the candidate / job / dso current state against the
   // stored hash.
-  const inputs = await loadInputs(supabase, candidateId, jobId);
-  if (!inputs) return null;
+  const loaded = await loadInputs(supabase, candidateId, jobId);
+  if (!loaded) return null;
+  // Their choice to keep PracticeFit private holds for every viewer but them.
+  // Row security hides the stored score, but this path would recompute it.
+  if (loaded.consentOff && !injectedClient) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user || user.id !== loaded.ownerId) return null;
+  }
+  const inputs = loaded.inputs;
 
   const currentHash = hashInputs(inputs);
 
@@ -153,7 +163,7 @@ export async function getPracticeFitForJob(
   const { data: rows } = await supabase
     .from("practice_fit_scores")
     .select(
-      "candidate_id, score, bucket, dimensions, top_factors, input_hash, computed_at"
+      "candidate_id, score, bucket, basis, dimensions, top_factors, input_hash, computed_at"
     )
     .eq("job_id", jobId)
     .in("candidate_id", candidateIds);
@@ -167,13 +177,30 @@ export async function getPracticeFitForJob(
   const jobAndDso = await loadJobAndDso(supabase, jobId);
   if (!jobAndDso) return out;
 
+  const { data: appRows } = await supabase
+    .from("applications")
+    .select("candidate_id, resume_parse, resume_parse_status, resume_fit")
+    .eq("job_id", jobId)
+    .in("candidate_id", candidateIds);
+  const appByCandidate = new Map(
+    ((appRows ?? []) as unknown as (ApplicationResume & { candidate_id: string })[]).map((a) => [
+      a.candidate_id,
+      a,
+    ])
+  );
+
   for (const candidateId of candidateIds) {
     const cached = byCandidate.get(candidateId);
-    const candidateInputs = await loadCandidateInputs(supabase, candidateId);
-    if (!candidateInputs) continue;
+    const loaded = await loadCandidateInputs(
+      supabase,
+      candidateId,
+      appByCandidate.get(candidateId) ?? null
+    );
+    // Only employer surfaces use the bulk getter, so a private score stays private.
+    if (!loaded || loaded.consentOff) continue;
 
     const inputs: FitInputs = {
-      candidate: candidateInputs,
+      candidate: loaded.candidate,
       job: jobAndDso.job,
       dso: jobAndDso.dso,
     };
@@ -227,7 +254,7 @@ export async function getPracticeFitForJobCachedOnly(
   const { data: rows } = await supabase
     .from("practice_fit_scores")
     .select(
-      "candidate_id, score, bucket, dimensions, top_factors, input_hash, computed_at"
+      "candidate_id, score, bucket, basis, dimensions, top_factors, input_hash, computed_at"
     )
     .eq("job_id", jobId)
     .in("candidate_id", candidateIds);
@@ -247,27 +274,47 @@ async function loadInputs(
   supabase: SupabaseServerClient,
   candidateId: string,
   jobId: string
-): Promise<FitInputs | null> {
-  const [candidate, jobAndDso] = await Promise.all([
-    loadCandidateInputs(supabase, candidateId),
+): Promise<{ inputs: FitInputs; consentOff: boolean; ownerId: string | null } | null> {
+  const { data: application } = await supabase
+    .from("applications")
+    .select("resume_parse, resume_parse_status, resume_fit")
+    .eq("candidate_id", candidateId)
+    .eq("job_id", jobId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const [loaded, jobAndDso] = await Promise.all([
+    loadCandidateInputs(supabase, candidateId, application as ApplicationResume | null),
     loadJobAndDso(supabase, jobId),
   ]);
-  if (!candidate || !jobAndDso) return null;
+  if (!loaded || !jobAndDso) return null;
   return {
-    candidate,
-    job: jobAndDso.job,
-    dso: jobAndDso.dso,
+    inputs: { candidate: loaded.candidate, job: jobAndDso.job, dso: jobAndDso.dso },
+    consentOff: loaded.consentOff,
+    ownerId: loaded.ownerId,
   };
+}
+
+interface ApplicationResume {
+  resume_parse: unknown;
+  resume_parse_status: string | null;
+  /**
+   * True once the applicant has seen the notice that we read their resume for
+   * a fit summary and didn't opt out. Null for applications sent before the
+   * notice existed, which are never scored from the resume.
+   */
+  resume_fit: boolean | null;
 }
 
 async function loadCandidateInputs(
   supabase: SupabaseServerClient,
-  candidateId: string
-): Promise<FitInputs["candidate"] | null> {
+  candidateId: string,
+  application: ApplicationResume | null
+): Promise<{ candidate: FitInputs["candidate"]; consentOff: boolean; ownerId: string | null } | null> {
   const { data: c } = await supabase
     .from("candidates")
     .select(
-      "desired_roles, current_title, desired_specialty, license_states, desired_locations, desired_location_points, pms_systems, skills, schedule_preferences, min_salary, salary_unit, temp_or_perm, dso_size_preference, years_experience, years_experience_dental, work_pace, autonomy_pref, mentorship_pref, patient_facing_energy, practice_feel, ce_growth_importance, work_life_priority, comp_priority, comp_priorities, benefit_priorities, patient_population_pref, seniority_level, org_scale_experience, domain_background, domain_years, mgmt_span, pl_scope, work_mode_pref, travel_tolerance, candidate_certifications(kind)"
+      "desired_roles, current_title, desired_specialty, license_states, desired_locations, desired_location_points, pms_systems, skills, schedule_preferences, min_salary, salary_unit, temp_or_perm, dso_size_preference, years_experience, years_experience_dental, work_pace, autonomy_pref, mentorship_pref, patient_facing_energy, practice_feel, ce_growth_importance, work_life_priority, comp_priority, comp_priorities, benefit_priorities, patient_population_pref, seniority_level, org_scale_experience, domain_background, domain_years, mgmt_span, pl_scope, work_mode_pref, travel_tolerance, assessment_completed_at, dsofit_assessment_completed_at, practice_fit_consent, auth_user_id, candidate_certifications(kind)"
     )
     .eq("id", candidateId)
     .maybeSingle();
@@ -301,7 +348,12 @@ async function loadCandidateInputs(
     }
   }
 
-  return {
+  const profile: FitInputs["candidate"] = {
+    basis:
+      r.assessment_completed_at || r.dsofit_assessment_completed_at ? "assessment" : "profile",
+    applied: application !== null,
+    resume_factors: [],
+    resume_role_title: null,
     desired_roles: ((r.desired_roles as string[] | null) ?? []) as string[],
     current_title: (r.current_title as string | null) ?? null,
     desired_specialty: ((r.desired_specialty as string[] | null) ?? []) as string[],
@@ -361,6 +413,37 @@ async function loadCandidateInputs(
     work_mode_pref: (r.work_mode_pref as string | null) ?? null,
     travel_tolerance: (r.travel_tolerance as string | null) ?? null,
   };
+  const done = (candidate: FitInputs["candidate"]) => ({
+    candidate,
+    consentOff: r.practice_fit_consent === "off",
+    ownerId: (r.auth_user_id as string | null) ?? null,
+  });
+
+  // No assessment: let the resume they applied with fill the blanks.
+  if (
+    profile.basis === "assessment" ||
+    !application?.resume_fit ||
+    application.resume_parse_status !== "ok"
+  ) {
+    return done(profile);
+  }
+  const facts = readResume(application.resume_parse, new Date().toISOString().slice(0, 10));
+  if (!facts) return done(profile);
+  const merged = applyResume(profile, facts);
+  if (merged.desired_locations.length > 0 && profile.desired_locations.length === 0) {
+    const { points: home } = await resolveDesiredLocationPoints(merged.desired_locations, []);
+    if (home.length > 0) {
+      merged.desired_location_points = home.map((p) => ({ lat: p.lat, lng: p.lng }));
+    } else {
+      // Couldn't place their town on a map. Matching the name alone would
+      // read "Round Rock" as far from "Georgetown", so leave distance out.
+      merged.desired_locations = [];
+      if (merged.license_states.length === 0) {
+        merged.resume_factors = merged.resume_factors.filter((k) => k !== "location");
+      }
+    }
+  }
+  return done(merged);
 }
 
 /* ──────────────────────────────────────────────────────────────
@@ -602,6 +685,7 @@ async function upsertScore(
       job_id: jobId,
       score: result.score,
       bucket: result.bucket,
+      basis: result.basis,
       dimensions: result.dimensions,
       top_factors: result.top_factors,
       input_hash: result.input_hash,
@@ -678,9 +762,10 @@ function rowToResult(row: Record<string, unknown>): FitResult {
     dimensions: dims,
     // Stored score is already capped/boosted — re-derive the reasons only
     // (don't re-apply, or we'd double-cap/boost).
-    adjustments: detectAdjustments(dims),
+    adjustments: detectAdjustments(dims, (row.basis as FitResult["basis"]) ?? null),
     top_factors: row.top_factors as FitResult["top_factors"],
     coverage: { scored_weight, total_weight, scored_count, total_count },
     input_hash: row.input_hash as string,
+    basis: (row.basis as FitResult["basis"]) ?? null,
   };
 }

@@ -799,6 +799,7 @@ export type Database = {
           moved_from_application_id: string | null
           pipeline_position: number | null
           resume_url: string | null
+          resume_fit: boolean | null
           resume_parse: Json | null
           resume_parse_status: string | null
           resume_parsed_at: string | null
@@ -828,6 +829,7 @@ export type Database = {
           moved_from_application_id?: string | null
           pipeline_position?: number | null
           resume_url?: string | null
+          resume_fit?: boolean | null
           resume_parse?: Json | null
           resume_parse_status?: string | null
           resume_parsed_at?: string | null
@@ -857,6 +859,7 @@ export type Database = {
           moved_from_application_id?: string | null
           pipeline_position?: number | null
           resume_url?: string | null
+          resume_fit?: boolean | null
           resume_parse?: Json | null
           resume_parse_status?: string | null
           resume_parsed_at?: string | null
@@ -4269,6 +4272,7 @@ export type Database = {
       }
       practice_fit_scores: {
         Row: {
+          basis: string | null
           bucket: string
           candidate_id: string
           computed_at: string
@@ -4284,6 +4288,7 @@ export type Database = {
           top_factors: string[]
         }
         Insert: {
+          basis?: string | null
           bucket: string
           candidate_id: string
           computed_at?: string
@@ -4299,6 +4304,7 @@ export type Database = {
           top_factors?: string[]
         }
         Update: {
+          basis?: string | null
           bucket?: string
           candidate_id?: string
           computed_at?: string

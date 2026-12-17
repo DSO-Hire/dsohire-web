@@ -15,7 +15,7 @@
  * optimization when the open-role count grows past this.
  */
 
-import { hasFitSignal } from "@/lib/practice-fit/buckets";
+import { isRated } from "@/lib/practice-fit/buckets";
 import type { Metadata } from "next";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getPracticeFit } from "@/lib/practice-fit/get-or-compute";
@@ -150,7 +150,7 @@ export default async function CandidateJobsPage() {
         );
         jobs.forEach((j, i) => {
           const f = fits[i];
-          if (f && hasFitSignal(f)) fitByJobId.set(j.id, { score: f.score, bucket: f.bucket, product: f.product ?? null });
+          if (f && isRated(f)) fitByJobId.set(j.id, { score: f.score, bucket: f.bucket, product: f.product ?? null });
         });
       }
     }

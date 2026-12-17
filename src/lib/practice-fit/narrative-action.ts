@@ -43,6 +43,7 @@
  * triggered the call, null when the candidate did.
  */
 
+import { isRated } from "@/lib/practice-fit/buckets";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import type Anthropic from "@anthropic-ai/sdk";
@@ -102,7 +103,7 @@ export async function generatePracticeFitNarrative(
   const { data: rowRaw, error: rowErr } = await supabase
     .from("practice_fit_scores")
     .select(
-      `score, bucket, dimensions, top_factors, input_hash,
+      `score, bucket, basis, dimensions, top_factors, input_hash,
        narrative_employer, narrative_candidate,
        narrative_input_hash, narrative_generated_at`
     )
@@ -168,12 +169,18 @@ export async function generatePracticeFitNarrative(
     score: row.score as number,
     bucket,
     dimensions: dims,
-    adjustments: detectAdjustments(dims),
+    adjustments: detectAdjustments(dims, (row.basis as FitResult["basis"]) ?? null),
+    basis: (row.basis as FitResult["basis"]) ?? null,
     top_factors: row.top_factors as FitDimensionKey[],
     coverage: { scored_weight, total_weight, scored_count, total_count },
     input_hash: row.input_hash as string,
     product,
   };
+
+  // No written verdict where we won't show a score.
+  if (!isRated(fit)) {
+    return { ok: true, bucket, narrative_employer: null, narrative_candidate: null, fresh: false };
+  }
 
   const newHash = computeNarrativeHash(fit, ctx);
 
@@ -610,6 +617,11 @@ function buildNarrativeUserPrompt(
   const lines: string[] = [];
   const brand = fit.product === "dsofit" ? "DSOFit" : "PracticeFit";
   lines.push(`${brand} score: ${fit.score} / 100 (bucket: ${fit.bucket})`);
+  if (fit.basis === "resume") {
+    lines.push(
+      "SOURCE: their resume only. They have NOT taken the assessment or confirmed any of this. Say \"their resume shows\" (employer) or \"your resume shows\" (candidate). Never call a license or certification verified. Never treat something the resume leaves out as a weakness; call it something to ask about."
+    );
+  }
   lines.push("");
   lines.push("Top contributing dimensions (ordered by contribution desc):");
   for (const key of fit.top_factors) {

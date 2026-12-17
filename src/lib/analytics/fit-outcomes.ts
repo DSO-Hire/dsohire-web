@@ -132,14 +132,18 @@ export async function getFitOutcomeProof(
     const chunk = candIds.slice(i, i + 300);
     const { data: fitRows } = await supabase
       .from("practice_fit_scores")
-      .select("candidate_id, job_id, bucket")
+      .select("candidate_id, job_id, bucket, basis")
       .in("candidate_id", chunk)
       .in("job_id", jobIds);
     for (const f of (fitRows ?? []) as Array<{
       candidate_id: string;
       job_id: string;
       bucket: string;
+      basis: string | null;
     }>) {
+      // A weak score without the assessment was never shown, so it can't be
+      // part of the proof that scores predict hires.
+      if (f.basis !== "assessment" && (f.bucket === "low" || f.bucket === "light")) continue;
       fitByPair.set(`${f.candidate_id}|${f.job_id}`, f.bucket as FitBucket);
     }
   }

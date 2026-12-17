@@ -9,6 +9,7 @@
  * your account" panel.
  */
 
+import { ResumeNotice } from "@/components/practice-fit/resume-notice";
 import Link from "next/link";
 import { useActionState, useEffect, useRef } from "react";
 import { ArrowRight, CheckCircle2, Mail } from "lucide-react";
@@ -199,6 +200,7 @@ export function GuestApplyForm({
           accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           className="block w-full text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-xs file:font-semibold file:text-primary-foreground hover:file:bg-primary/90"
         />
+        <ResumeNotice />
       </fieldset>
 
       {/* Cover letter */}
