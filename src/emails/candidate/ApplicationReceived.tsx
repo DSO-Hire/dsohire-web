@@ -42,11 +42,11 @@ export function ApplicationReceived({
       <Section style={cardSection}>
         <Text style={cardLabel}>Track this application</Text>
         <Text style={cardCopy}>
-          We created a free account for you so you can check status and apply to
-          future jobs in one click. Click below to access your candidate dashboard.
+          See where things stand and read messages from the office. If you applied
+          without an account, we&apos;ll email you a code to confirm it&apos;s you.
         </Text>
         <Section style={buttonWrap}>
-          <PrimaryButton href={trackingUrl}>Open my dashboard</PrimaryButton>
+          <PrimaryButton href={trackingUrl}>Open my application</PrimaryButton>
         </Section>
       </Section>
 

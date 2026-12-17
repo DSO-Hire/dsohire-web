@@ -6,6 +6,7 @@
  * notes editor.
  */
 
+import { resolveCandidateContact } from "@/lib/candidate/contact";
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import {
@@ -350,22 +351,14 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
   };
   const cand = (rawCand ?? null) as CandRow | null;
 
-  // Pull the candidate's email from auth.users via service-role lookup.
-  // candidates.auth_user_id → auth.users.email. The candidate row itself
-  // doesn't store email (it's an auth-system-of-record value), so we go
-  // through admin.getUserById. Failures are non-fatal — the rest of the
-  // page renders without the contact email if anything goes wrong.
+  // Contact email: the login email, or the one a guest applied with. Not
+  // fatal: the page still renders without it.
   let candidateEmail: string | null = null;
-  if (cand?.auth_user_id) {
-    try {
-      const admin = createSupabaseServiceRoleClient();
-      const { data: authUser } = await admin.auth.admin.getUserById(
-        cand.auth_user_id
-      );
-      candidateEmail = authUser?.user?.email ?? null;
-    } catch (err) {
-      console.warn("[applications] candidate email lookup failed", err);
-    }
+  try {
+    const contact = await resolveCandidateContact(createSupabaseServiceRoleClient(), cand?.id);
+    candidateEmail = contact?.email ?? null;
+  } catch (err) {
+    console.warn("[applications] candidate email lookup failed", err);
   }
 
   // Resume signed URL (1-hour expiry). Resume can come from the application

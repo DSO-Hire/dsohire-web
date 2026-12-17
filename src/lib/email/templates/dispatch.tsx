@@ -48,7 +48,8 @@ export interface JobMergeContext {
 export interface CandidateEmailDispatchInput {
   kind: PredefinedTemplateKind;
   dsoId: string;
-  recipientUserId: string;
+  /** Null for a guest applicant. */
+  recipientUserId: string | null;
   recipientEmail: string;
   candidate: CandidateMergeContext;
   job: JobMergeContext;

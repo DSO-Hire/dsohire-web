@@ -16,6 +16,9 @@
  * Day 2/3 layer on top: calendar push, reminder cron, reschedule UI.
  */
 
+import { after } from "next/server";
+import { candidateLink, resolveCandidateContact } from "@/lib/candidate/contact";
+import { notifyInterviewCancelled } from "./notify-cancelled";
 import { revalidatePath } from "next/cache";
 import {
   createSupabaseServerClient,
@@ -231,14 +234,11 @@ export async function proposeInterview(
     sort_order: number;
   }>)].sort((a, b) => a.sort_order - b.sort_order);
 
-  // Email candidate.
-  const candAuth = candidate?.auth_user_id ?? null;
-  let candidateEmail: string | null = null;
-  if (candAuth) {
-    const admin = createSupabaseServiceRoleClient();
-    const res = await admin.auth.admin.getUserById(candAuth);
-    candidateEmail = res.data?.user?.email ?? null;
-  }
+  // Email candidate (guests included).
+  const contact = await resolveCandidateContact(
+    createSupabaseServiceRoleClient(),
+    appCtx.candidate_id
+  );
   // Resolve the DSO name the CANDIDATE should see. Honors per-DSO
   // affiliation-reveal policy + per-location private flags — for a
   // private-affiliation job, the candidate sees the practice name
@@ -251,9 +251,9 @@ export async function proposeInterview(
   });
   const dsoName = displayed.name;
 
-  if (candidateEmail) {
-    void sendEmail({
-      to: candidateEmail,
+  if (contact) {
+    after(() => sendEmail({
+      to: contact.email,
       subject: `Pick an interview time · ${jobTitle}`,
       template: "candidate.interview_proposed",
       replyTo: "info@dsohire.com",
@@ -276,11 +276,11 @@ export async function proposeInterview(
         message: input.messageToCandidate,
         locationText: input.locationText,
         proposedStartsIso: input.proposedStarts,
-        pickUrl: `${SITE_URL}/candidate/applications/${input.applicationId}`,
+        pickUrl: candidateLink(contact, `/candidate/applications/${input.applicationId}`),
         recipientTimezone:
           candidate?.preferred_timezone ?? "America/Chicago",
       }),
-    });
+    }));
   }
 
   // Drop a system message into the candidate's inbox thread so the
@@ -384,6 +384,18 @@ export async function cancelInterviewProposal(
     });
   }
 
+  // A pending offer has no booked time yet; a booked one is announced by
+  // cancelInterviewBooking with its date.
+  if (prior.status !== "cancelled") {
+    after(() =>
+      notifyInterviewCancelled({
+        applicationId: prior.application_id as string,
+        actorUserId: user.id,
+        startAtIso: null,
+      })
+    );
+  }
+
   revalidatePath(`/employer/applications/${prior.application_id}`);
   revalidatePath(`/candidate/applications/${prior.application_id}`);
   return { ok: true, proposalId };
@@ -447,7 +459,7 @@ export async function bookInterviewSlot(
   const { data: proposal } = await supabase
     .from("interview_proposals")
     .select(
-      "id, application_id, interview_kind, duration_minutes, location_text, message_to_candidate, applications(jobs(id, title, dso_id), candidates(first_name, full_name, auth_user_id, preferred_timezone))"
+      "id, application_id, interview_kind, duration_minutes, location_text, message_to_candidate, applications(candidate_id, jobs(id, title, dso_id), candidates(first_name, full_name, auth_user_id, preferred_timezone))"
     )
     .eq("id", input.proposalId)
     .maybeSingle();
@@ -469,6 +481,7 @@ export async function bookInterviewSlot(
       preferred_timezone: string | null;
     };
     type AppEmbed = {
+      candidate_id: string;
       jobs: JobEmbed | Array<JobEmbed> | null;
       candidates: CandEmbed | Array<CandEmbed> | null;
     };
@@ -508,16 +521,18 @@ export async function bookInterviewSlot(
       candidateDisplayed?.name || dsoNameCorporate;
 
     // Email candidate
-    if (cand?.auth_user_id) {
-      const admin = createSupabaseServiceRoleClient();
-      const r = await admin.auth.admin.getUserById(cand.auth_user_id);
-      const candEmail = r.data?.user?.email ?? null;
-      if (candEmail) {
-        void sendEmail({
-          to: candEmail,
+    const contact = await resolveCandidateContact(
+      createSupabaseServiceRoleClient(),
+      app?.candidate_id
+    );
+    if (cand && contact) {
+      after(() =>
+        sendEmail({
+          to: contact.email,
           subject: `Interview booked · ${jobTitle}`,
           template: "shared.interview_booked",
           relatedDsoId: dsoId,
+          relatedCandidateId: contact.candidateId,
           react: InterviewBooked({
             recipientName:
               greetingFirstName(
@@ -531,12 +546,12 @@ export async function bookInterviewSlot(
             durationMinutes: propCtx.duration_minutes,
             kindLabel: KIND_LABELS[propCtx.interview_kind] ?? "Interview",
             locationText: propCtx.location_text,
-            detailUrl: `${SITE_URL}/candidate/applications/${propCtx.application_id}`,
+            detailUrl: candidateLink(contact, `/candidate/applications/${propCtx.application_id}`),
             recipientTimezone:
               cand.preferred_timezone ?? "America/Chicago",
           }),
-        });
-      }
+        })
+      );
     }
 
     // Email DSO members. Each member has their own preferred_timezone
@@ -559,7 +574,7 @@ export async function bookInterviewSlot(
           const r = await admin.auth.admin.getUserById(m.auth_user_id);
           const email = r.data?.user?.email ?? null;
           if (!email) continue;
-          void sendEmail({
+          await sendEmail({
             to: email,
             subject: `Interview booked · ${
               cand?.full_name ?? "candidate"
@@ -705,7 +720,7 @@ export async function cancelInterviewBooking(
   // the existing `dsoIdForAppId` helper.
   const { data: booking, error: bookingErr } = await supabase
     .from("interview_bookings")
-    .select("id, proposal_id, interview_proposals(application_id)")
+    .select("id, proposal_id, interview_proposals(application_id), interview_proposal_options(start_at)")
     .eq("id", bookingId)
     .maybeSingle();
 
@@ -761,6 +776,13 @@ export async function cancelInterviewBooking(
   }
 
   if (appId) {
+    const opt = (booking as unknown as {
+      interview_proposal_options: { start_at: string } | Array<{ start_at: string }> | null;
+    }).interview_proposal_options;
+    const startAtIso = (Array.isArray(opt) ? opt[0] : opt)?.start_at ?? null;
+    after(() =>
+      notifyInterviewCancelled({ applicationId: appId, actorUserId: user.id, startAtIso })
+    );
     revalidatePath(`/employer/applications/${appId}`);
     revalidatePath(`/candidate/applications/${appId}`);
   }

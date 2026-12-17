@@ -18,6 +18,7 @@
  *   8. recordAuditEvent('offer.sent') + revalidatePath.
  */
 
+import { resolveCandidateContact } from "@/lib/candidate/contact";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import {
@@ -219,28 +220,14 @@ export async function sendOffer(
   // ── Load candidate (for full name) + candidate auth email
   const { data: cand } = await supabase
     .from("candidates")
-    .select("id, auth_user_id, full_name")
+    .select("id, full_name")
     .eq("id", candidateId)
     .maybeSingle();
   const candidateFullName =
     ((cand as Record<string, unknown> | null)?.full_name as string | null) ??
     "the candidate";
-  const candidateAuthId =
-    ((cand as Record<string, unknown> | null)?.auth_user_id as string | null) ??
-    null;
-
-  let candidateEmail: string | null = null;
-  if (candidateAuthId) {
-    try {
-      const admin = createSupabaseServiceRoleClient();
-      const { data: authUser } = await admin.auth.admin.getUserById(
-        candidateAuthId
-      );
-      candidateEmail = authUser?.user?.email ?? null;
-    } catch (err) {
-      console.warn("[offer-letters] candidate email lookup failed", err);
-    }
-  }
+  const candidateEmail =
+    (await resolveCandidateContact(createSupabaseServiceRoleClient(), candidateId))?.email ?? null;
   if (!candidateEmail) {
     return {
       ok: false,

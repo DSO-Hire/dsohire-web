@@ -15,6 +15,8 @@
 
 import { NextResponse } from "next/server";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { candidateLink, resolveCandidateContact } from "@/lib/candidate/contact";
+import { getDisplayedDsoName } from "@/lib/dso/affiliation-display";
 import { sendEmail } from "@/lib/email/send";
 import { InterviewReminder } from "@/emails/InterviewReminder";
 import { greetingFirstName } from "@/lib/candidate/name";
@@ -37,6 +39,15 @@ interface ReminderReport {
   reminders_1h_sent: number;
   failures: number;
   errors: string[];
+}
+
+/**
+ * PostgREST returns a to-one relation as an object, not an array. This route
+ * read `[0]` off each one, which is undefined, so every booking was skipped
+ * and no reminder was ever sent (fixed 2026-12-17).
+ */
+function one<T>(rel: T | T[] | null | undefined): T | null {
+  return Array.isArray(rel) ? (rel[0] ?? null) : (rel ?? null);
 }
 
 export async function GET(request: Request) {
@@ -66,7 +77,7 @@ export async function GET(request: Request) {
   const { data: bookings, error: bErr } = await admin
     .from("interview_bookings")
     .select(
-      "id, proposal_id, selected_option_id, reminder_24h_sent_at, reminder_1h_sent_at, interview_proposal_options!inner(start_at), interview_proposals!inner(application_id, interview_kind, duration_minutes, location_text, status, applications!inner(candidates(first_name, full_name, auth_user_id, preferred_timezone), jobs(title, dso_id, dsos(name))))"
+      "id, proposal_id, selected_option_id, reminder_24h_sent_at, reminder_1h_sent_at, interview_proposal_options!inner(start_at), interview_proposals!inner(application_id, interview_kind, duration_minutes, location_text, status, applications!inner(candidate_id, job_id, candidates(first_name, full_name, auth_user_id, preferred_timezone), jobs(title, dso_id, dsos(name))))"
     )
     .gte("interview_proposal_options.start_at", now.toISOString())
     .lte("interview_proposal_options.start_at", in25h.toISOString())
@@ -96,6 +107,8 @@ export async function GET(request: Request) {
       location_text: string | null;
       status: string;
       applications: Array<{
+        candidate_id: string;
+        job_id: string;
         candidates: Array<{
           first_name: string | null;
           full_name: string | null;
@@ -112,8 +125,8 @@ export async function GET(request: Request) {
   }>) {
     report.bookings_evaluated += 1;
 
-    const proposal = row.interview_proposals?.[0];
-    const option = row.interview_proposal_options?.[0];
+    const proposal = one(row.interview_proposals);
+    const option = one(row.interview_proposal_options);
     if (!proposal || !option) continue;
     if (proposal.status !== "booked") continue;
 
@@ -128,33 +141,36 @@ export async function GET(request: Request) {
     // 24h reminder and only fire the 1h).
     const windowLabel: "tomorrow" | "in an hour" = window1h ? "in an hour" : "tomorrow";
 
-    const app = proposal.applications?.[0];
-    const job = app?.jobs?.[0];
-    const candidate = app?.candidates?.[0];
+    const app = one(proposal.applications);
+    const job = one(app?.jobs);
+    const candidate = one(app?.candidates);
     if (!app || !job || !candidate) continue;
 
     const dsoId = job.dso_id;
-    const dsoName = job.dsos?.[0]?.name ?? "the practice";
+    const dsoName = one(job.dsos)?.name ?? "the practice";
     const kindLabel = KIND_LABELS[proposal.interview_kind] ?? "Interview";
-    const detailUrlCandidate = `${SITE_URL}/candidate/applications/${proposal.application_id}`;
     const detailUrlEmployer = `${SITE_URL}/employer/applications/${proposal.application_id}`;
 
     void in90min;
 
     try {
       // Candidate reminder
-      if (candidate.auth_user_id) {
-        const r = await admin.auth.admin.getUserById(candidate.auth_user_id);
-        const email = r.data?.user?.email ?? null;
-        if (email) {
+      const contact = await resolveCandidateContact(admin, app.candidate_id);
+      if (contact) {
+          // Affiliation-masked: never the parent group's name on a private job.
+          const displayed = await getDisplayedDsoName({
+            jobId: app.job_id,
+            viewer: { role: "candidate", applicationId: proposal.application_id },
+          });
           await sendEmail({
-            to: email,
+            to: contact.email,
             subject:
               windowLabel === "in an hour"
                 ? `Interview in 1 hour · ${job.title}`
                 : `Interview tomorrow · ${job.title}`,
             template: "shared.interview_reminder",
             relatedDsoId: dsoId,
+            relatedCandidateId: contact.candidateId,
             react: InterviewReminder({
               recipientName:
                 greetingFirstName(
@@ -166,18 +182,20 @@ export async function GET(request: Request) {
                 ) || null,
               audience: "candidate",
               windowLabel,
-              dsoName,
+              dsoName: displayed.name || "the practice",
               jobTitle: job.title,
               startAtIso: option.start_at,
               durationMinutes: proposal.duration_minutes,
               kindLabel,
               locationText: proposal.location_text,
-              detailUrl: detailUrlCandidate,
+              detailUrl: candidateLink(
+                contact,
+                `/candidate/applications/${proposal.application_id}`
+              ),
               recipientTimezone:
                 candidate.preferred_timezone ?? "America/Chicago",
             }),
           });
-        }
       }
 
       // Employer reminders — every owner/admin/recruiter/HM on the DSO.

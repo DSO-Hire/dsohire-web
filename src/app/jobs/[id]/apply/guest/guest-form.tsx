@@ -78,14 +78,14 @@ export function GuestApplyForm({
         </h2>
         <p className="text-sm text-ink leading-relaxed mb-4">
           We&apos;ve sent a confirmation to{" "}
-          <strong>{state.email}</strong>. Check your inbox for a magic link
-          that lets you claim your account &mdash; you&apos;ll be able to
-          track this application and apply to other roles in one click.
+          <strong>{state.email}</strong>. We&apos;ll email you there when the
+          office replies, offers an interview or makes a decision, so keep an
+          eye on your inbox and spam folder.
         </p>
         <p className="text-xs text-slate-body leading-relaxed">
           <Mail className="inline h-4 w-4 mr-1 -mt-0.5 text-heritage-deep" />
-          The link is valid for 90 days. No password required &mdash; click
-          the link and you&apos;re in.
+          Want to check in before then? Use the button in that email. There&apos;s
+          no password: we send you a code.
         </p>
       </section>
     );

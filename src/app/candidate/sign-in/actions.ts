@@ -10,7 +10,12 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  createSupabaseServerClient,
+  createSupabaseServiceRoleClient,
+} from "@/lib/supabase/server";
+import { claimGuestCandidateRow } from "@/lib/candidate/claim-guest";
+import { AFTER_WELCOME_COOKIE } from "@/lib/candidate/after-welcome";
 import { getMfaState } from "@/lib/auth/mfa";
 import { readMfaTrustCookie } from "@/lib/auth/mfa-trust";
 
@@ -115,6 +120,31 @@ export async function verifySignInCandidate(
         ? "That code expired. Click \"Send a new code\" to get a fresh one."
         : "That code didn't match. Check the email and try again, or request a new code.",
     };
+  }
+
+  // The code proves they own this address, so an application made with it as a
+  // guest becomes theirs now. No-op for anyone who already has a profile.
+  const { data: profile } = await supabase
+    .from("candidates")
+    .select("id")
+    .eq("auth_user_id", data.user.id)
+    .maybeSingle();
+  if (!profile && data.user.email) {
+    const claimed = await claimGuestCandidateRow(createSupabaseServiceRoleClient(), {
+      authUserId: data.user.id,
+      email: data.user.email,
+    });
+    // First visit passes through the privacy step; remember where they were
+    // going so they land on their application afterwards.
+    if (claimed && next.startsWith("/candidate/applications/")) {
+      (await cookies()).set(AFTER_WELCOME_COOKIE, next, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/candidate",
+        maxAge: 60 * 60,
+      });
+    }
   }
 
   // Step up to aal2 if 2FA is enrolled — unless trust-this-device is valid.
