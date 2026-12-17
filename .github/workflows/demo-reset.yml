@@ -8,8 +8,9 @@ name: Demo nightly reset
 #
 # Cadence: daily at 08:00 UTC (3am US Central), before any prospect is awake.
 #
-# Setup: reuses the CRON_SECRET repo secret; the dsohire-demo Vercel project
-# must have the same CRON_SECRET env var.
+# Setup: the DEMO_CRON_SECRET repo secret must equal CRON_SECRET on the
+# dsohire-demo Vercel project (Production). Demo-only, so prod's CRON_SECRET
+# is never shared with the demo. Set 2026-12-17.
 
 on:
   schedule:
@@ -24,10 +25,10 @@ jobs:
     steps:
       - name: Hit the demo-reset cron route
         env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          CRON_SECRET: ${{ secrets.DEMO_CRON_SECRET }}
         run: |
           if [ -z "$CRON_SECRET" ]; then
-            echo "::error::CRON_SECRET is not set. Add it in repo Settings → Secrets → Actions."
+            echo "::error::DEMO_CRON_SECRET is not set. Add it in repo Settings → Secrets → Actions."
             exit 1
           fi
           response=$(curl -sS --fail-with-body --max-time 300 -w "\n%{http_code}" \
