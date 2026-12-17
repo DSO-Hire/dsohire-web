@@ -9,6 +9,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { loadAccountRoster, type AccountKind } from "@/lib/admin/accounts";
+import { lastSeenLabel } from "@/lib/admin/last-seen";
 
 export const metadata: Metadata = {
   title: "Accounts · Admin",
@@ -39,11 +40,13 @@ function fmtDate(iso: string | null): string {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    timeZone: "America/Chicago",
   });
 }
 
 export default async function AdminAccountsPage() {
   const { rows, counts } = await loadAccountRoster();
+  const now = new Date();
 
   return (
     <div className="p-8 space-y-6">
@@ -71,7 +74,7 @@ export default async function AdminAccountsPage() {
               <th className="px-4 py-3">Email</th>
               <th className="px-4 py-3">Detail</th>
               <th className="px-4 py-3">Signed up</th>
-              <th className="px-4 py-3">Last sign-in</th>
+              <th className="px-4 py-3">Last seen</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
@@ -96,8 +99,11 @@ export default async function AdminAccountsPage() {
                 <td className="px-4 py-3 text-slate-body whitespace-nowrap">
                   {fmtDate(r.createdAt)}
                 </td>
-                <td className="px-4 py-3 text-slate-body whitespace-nowrap">
-                  {fmtDate(r.lastSignInAt)}
+                <td
+                  className="px-4 py-3 text-slate-body whitespace-nowrap"
+                  title={`Last sign-in: ${fmtDate(r.lastSignInAt)}`}
+                >
+                  {lastSeenLabel(r.lastSeenAt, now)}
                 </td>
                 <td className="px-4 py-3 text-right">
                   {r.href && (

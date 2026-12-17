@@ -24,6 +24,8 @@ export interface AccountRow {
   detail: string;
   createdAt: string;
   lastSignInAt: string | null;
+  /** Latest activity we can see: session renewal or sign-in, whichever is newer. */
+  lastSeenAt: string | null;
   /** Account-360 link when one exists. */
   href: string | null;
 }
@@ -62,10 +64,40 @@ export async function listAllAuthUsers(
   return out;
 }
 
+/** The later of two timestamps; null when neither is known. */
+export function latest(
+  a: string | null | undefined,
+  b: string | null | undefined
+): string | null {
+  if (!a || !b) return a || b || null;
+  return new Date(a).getTime() >= new Date(b).getTime() ? a : b;
+}
+
+/**
+ * Newest session activity per account. Signing out ends the session, so an
+ * account can be missing here; callers fall back to the last sign-in.
+ */
+async function loadLastSeen(
+  admin: ReturnType<typeof createSupabaseServiceRoleClient>
+): Promise<Map<string, string>> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (admin as any).rpc("admin_account_last_seen");
+  if (error) {
+    console.warn("[admin-accounts] last-seen lookup failed", error.message);
+    return new Map();
+  }
+  return new Map(
+    ((data ?? []) as Array<{ user_id: string; last_seen_at: string }>).map((r) => [
+      r.user_id,
+      r.last_seen_at,
+    ])
+  );
+}
+
 export async function loadAccountRoster(): Promise<AccountRoster> {
   const admin = createSupabaseServiceRoleClient();
 
-  const [authUsers, cands, dsoUsers, admins] = await Promise.all([
+  const [authUsers, cands, dsoUsers, admins, seenAt] = await Promise.all([
     listAllAuthUsers(admin),
     admin
       .from("candidates")
@@ -75,7 +107,10 @@ export async function loadAccountRoster(): Promise<AccountRoster> {
       .from("dso_users")
       .select("id, auth_user_id, first_name, last_name, role, created_at, dsos(name)"),
     admin.from("admin_users").select("auth_user_id, role, full_name"),
+    loadLastSeen(admin),
   ]);
+  const seen = (authId: string, signIn: string | null | undefined) =>
+    latest(seenAt.get(authId), signIn);
 
   const authById = new Map(authUsers.map((u) => [u.id, u]));
   const claimed = new Set<string>();
@@ -101,6 +136,7 @@ export async function loadAccountRoster(): Promise<AccountRoster> {
       detail: String(c.current_title ?? "Candidate"),
       createdAt: String(c.created_at),
       lastSignInAt: au?.last_sign_in_at ?? null,
+      lastSeenAt: seen(authId, au?.last_sign_in_at),
       href: `/admin/candidate/${String(c.id)}`,
     });
   }
@@ -128,6 +164,7 @@ export async function loadAccountRoster(): Promise<AccountRoster> {
       detail: `${dsoName} · ${String(du.role ?? "member")}`,
       createdAt: String(du.created_at),
       lastSignInAt: au?.last_sign_in_at ?? null,
+      lastSeenAt: seen(authId, au?.last_sign_in_at),
       href: null,
     });
   }
@@ -146,6 +183,7 @@ export async function loadAccountRoster(): Promise<AccountRoster> {
         detail: `Platform admin · ${String(adminRow.role ?? "admin")}`,
         createdAt: au.created_at,
         lastSignInAt: au.last_sign_in_at,
+        lastSeenAt: seen(au.id, au.last_sign_in_at),
         href: null,
       });
     } else {
@@ -158,6 +196,7 @@ export async function loadAccountRoster(): Promise<AccountRoster> {
         detail: "Signed up, no profile yet",
         createdAt: au.created_at,
         lastSignInAt: au.last_sign_in_at,
+        lastSeenAt: seen(au.id, au.last_sign_in_at),
         href: null,
       });
     }
