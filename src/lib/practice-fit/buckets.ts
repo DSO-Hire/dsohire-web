@@ -80,6 +80,18 @@ export function bucketStyle(bucket: FitBucket, product?: FitProduct): BucketStyl
  */
 export const BUCKET_STYLES: Record<FitBucket, BucketStyle> = PRACTICEFIT_BUCKET_STYLES;
 
+/**
+ * Was anything actually compared? With nothing known about the candidate (a
+ * guest applicant has no profile) the score is 0 out of 0 factors, which
+ * would read as "Low fit, likely a poor mutual fit". Never show a verdict
+ * built on nothing.
+ */
+export function hasFitSignal(fit: {
+  coverage?: { scored_count: number } | null;
+}): boolean {
+  return !fit.coverage || fit.coverage.scored_count > 0;
+}
+
 export function scoreToBucket(score: number): FitBucket {
   if (score >= 75) return "excellent";
   if (score >= 60) return "strong";

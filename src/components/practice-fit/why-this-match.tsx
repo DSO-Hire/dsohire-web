@@ -28,7 +28,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronUp, Plus } from "lucide-react";
 import { FitWordmark, FitMark } from "@/components/practice-fit/brand/fit-wordmark";
-import { bucketStyle } from "@/lib/practice-fit/buckets";
+import { bucketStyle, hasFitSignal } from "@/lib/practice-fit/buckets";
 import type {
   FitDimension,
   FitDimensionKey,
@@ -72,7 +72,24 @@ interface NarrativeState {
   errorMessage: string | null;
 }
 
-export function WhyThisMatch({
+export function WhyThisMatch(props: WhyThisMatchProps) {
+  if (!hasFitSignal(props.fit)) {
+    return (
+      <section className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-[var(--rule-strong)] bg-card px-4 py-3">
+        <FitWordmark product={props.fit.product} surface="inherit" className="text-sm text-ink" />
+        <span className="text-sm font-semibold text-ink">Not scored yet</span>
+        <span className="text-xs leading-relaxed text-slate-body">
+          {props.audience === "candidate"
+            ? "Fill in your profile to see how this role fits how you like to work."
+            : "They applied without a profile, so there's nothing to compare yet. This says nothing about how good a match they are."}
+        </span>
+      </section>
+    );
+  }
+  return <ScoredMatch {...props} />;
+}
+
+function ScoredMatch({
   fit,
   candidateId,
   jobId,
