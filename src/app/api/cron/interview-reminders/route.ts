@@ -14,6 +14,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { beat } from "@/lib/admin/heartbeat";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { candidateLink, resolveCandidateContact } from "@/lib/candidate/contact";
 import { getDisplayedDsoName } from "@/lib/dso/affiliation-display";
@@ -56,6 +57,7 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET || authHeader !== expected) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  await beat("interview-reminders");
 
   const admin = createSupabaseServiceRoleClient();
   const report: ReminderReport = {

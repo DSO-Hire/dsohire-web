@@ -28,6 +28,7 @@
 
 import { scheduleFounderAlertFlush } from "@/lib/founder-alerts/flush";
 import { NextResponse } from "next/server";
+import { beat } from "@/lib/admin/heartbeat";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { scheduleJobIndexingSync } from "@/lib/seo/job-indexing";
 
@@ -53,6 +54,7 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET || authHeader !== expected) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  await beat("job-lifecycle");
 
   const admin = createSupabaseServiceRoleClient();
   const nowIso = new Date().toISOString();

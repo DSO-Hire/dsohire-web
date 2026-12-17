@@ -21,6 +21,11 @@ import {
   setDsoFeaturedUntil,
   setDsoDeleted,
 } from "../../dsos/actions";
+import { loadCustomers, loadJobs } from "@/lib/admin/ops";
+import { nowMs, shortDate } from "@/lib/admin/format";
+import { JobRows } from "@/components/admin/job-rows";
+import { ResendInvite } from "@/components/admin/client";
+import { List, Quiet, Section } from "@/components/admin/ui";
 import { ConfirmSubmitButton } from "../../dsos/confirm-submit-button";
 
 export const metadata: Metadata = {
@@ -64,6 +69,10 @@ export default async function DsoAccount360({
     });
   }
 
+  const [customers, allJobs] = await Promise.all([loadCustomers(), loadJobs()]);
+  const ops = customers?.find((c) => c.id === dso.id) ?? null;
+  const jobs = (allJobs ?? []).filter((x) => x.dso_id === dso.id);
+
   return (
     <>
       <BackLink />
@@ -94,6 +103,35 @@ export default async function DsoAccount360({
           </Link>
         )}
       </header>
+
+      {ops && (
+        <div className="mb-10 space-y-10">
+          {ops.invites.length > 0 && (
+            <Section title="Teammates who haven't joined">
+              <List>
+                {ops.invites.map((i) => (
+                  <li key={i.email} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-ink [overflow-wrap:anywhere]">{i.email}</p>
+                      <p className="text-sm text-slate-body">
+                        {i.other_account
+                          ? "Signed up separately instead of accepting"
+                          : i.expired
+                            ? "Invite expired"
+                            : `Invited ${shortDate(i.sent_at)}, still open`}
+                      </p>
+                    </div>
+                    {founder && <ResendInvite dsoId={dso.id} email={i.email} />}
+                  </li>
+                ))}
+              </List>
+            </Section>
+          )}
+          <Section title="Jobs">
+            {jobs.length ? <JobRows jobs={jobs} now={nowMs()} /> : <Quiet>No jobs yet.</Quiet>}
+          </Section>
+        </div>
+      )}
 
       {dso.health.length > 0 && (
         <div className="mb-6 flex flex-wrap gap-2">
@@ -256,10 +294,10 @@ function FeatureForm({
 function BackLink() {
   return (
     <Link
-      href="/admin/search"
+      href="/admin/dsos"
       className="inline-flex items-center gap-2 text-2xs font-bold tracking-[2.5px] uppercase text-heritage-deep hover:text-ink transition-colors mb-6"
     >
-      <ArrowLeft className="h-3.5 w-3.5" /> Search
+      <ArrowLeft className="h-3.5 w-3.5" /> Customers
     </Link>
   );
 }

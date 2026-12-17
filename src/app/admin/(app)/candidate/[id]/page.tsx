@@ -85,7 +85,7 @@ export default async function CandidateAccount360({
         </Panel>
 
         <Panel title="Status">
-          <Row k="Searchable" v={c.isSearchable ? "Yes" : "No"} />
+          <Row k="Open to recruiters" v={c.isSearchable ? "Yes" : "No"} />
           <Row k="Anonymous mode" v={c.anonymousMode ? "On" : "Off"} />
           <Row k="Applications" v={String(c.applicationsCount)} />
         </Panel>

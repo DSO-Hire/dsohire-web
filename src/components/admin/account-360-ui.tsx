@@ -18,10 +18,10 @@ export function fmtDate(iso: string | null): string {
 export function BackLink() {
   return (
     <Link
-      href="/admin/search"
+      href="/admin/candidates"
       className="inline-flex items-center gap-2 text-2xs font-bold tracking-[2.5px] uppercase text-heritage-deep hover:text-ink transition-colors mb-6"
     >
-      <ArrowLeft className="h-3.5 w-3.5" /> Search
+      <ArrowLeft className="h-3.5 w-3.5" /> Candidates
     </Link>
   );
 }

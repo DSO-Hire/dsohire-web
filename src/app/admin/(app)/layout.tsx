@@ -1,100 +1,72 @@
 /**
- * Admin app layout — the Tier-1 gate + persistent sticky shell for every
- * /admin/* surface. `(app)` is a route GROUP, so URLs are unchanged
- * (/admin, /admin/dsos, /admin/analytics, …).
+ * Admin frame and Tier-1 gate for every /admin/* page. `(app)` is a route
+ * group, so URLs are unchanged. The gate (admin_users membership) runs once
+ * here; founder-only pages check again themselves.
  *
- * The gate (admin_users membership) used to live per-page inside AdminShell;
- * it moved up here so it runs once and the sidebar persists across navigation
- * (no remount) — and, crucially, so the rail can be pinned to the viewport.
- * Redirects are byte-identical to the old shell.
- *
- * STICKY FIX: the old AdminShell rendered <aside> as a flex sibling whose
- * height grew with the page, so the "Sign out" footer scrolled away on long
- * pages (e.g. Vantage). Here the aside is `sticky top-0 h-dvh flex-col`;
- * the nav region scrolls internally (`flex-1 overflow-y-auto`) and the footer
- * is pinned (`shrink-0`).
- *
- * Tier-2 (founder-only) nav items are filtered in AdminNav via the `founder`
- * flag (email allowlist) computed here. `support`-role staff never see them.
+ * Desktop gets a rail pinned to the viewport. Phones get a top bar with the
+ * same pages in a drawer, so the admin works from a pocket.
  */
 
 import type { ReactNode } from "react";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LogOut } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSuperadminEmail } from "@/lib/admin/gate";
-import { AdminNav } from "@/components/admin/admin-nav";
+import { INTERNAL_DEVICE_COOKIE } from "@/lib/analytics/recording";
+import { AdminMobileMenu, AdminNav, AdminPalette, SignOut } from "@/components/admin/admin-nav";
+import { MarkDevice } from "@/components/admin/client";
 import { BrandLockup } from "@/components/marketing/site-shell";
 
-export default async function AdminAppLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export default async function AdminAppLayout({ children }: { children: ReactNode }) {
   const supabase = await createSupabaseServerClient();
-
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  if (!user) redirect("/admin/sign-in?next=/admin");
 
-  if (!user) {
-    redirect("/admin/sign-in?next=/admin");
-  }
-
-  // Tier-1 gate — must be in admin_users to see anything in /admin/*.
   const { data: adminRow } = await supabase
     .from("admin_users")
     .select("id, role, full_name")
     .eq("auth_user_id", user.id)
     .maybeSingle();
-
-  if (!adminRow) {
-    // Signed in but not internal staff — bounce to the employer dashboard.
-    // (We don't 403 — not advertising /admin's existence to non-admins.)
-    redirect("/employer/dashboard");
-  }
+  // Signed in but not staff: don't advertise that /admin exists.
+  if (!adminRow) redirect("/employer/dashboard");
 
   const founder = isSuperadminEmail(user.email);
+  const name = (adminRow.full_name as string | null) ?? user.email ?? "Admin";
+  const marked = (await cookies()).get(INTERNAL_DEVICE_COOKIE)?.value === "1";
 
   return (
-    <div className="min-h-dvh bg-cream flex">
-      {/* Sidebar — pinned to the viewport so the footer never scrolls away. */}
-      <aside className="w-[240px] bg-hero text-hero-foreground flex flex-col sticky top-0 h-dvh">
-        <div className="px-6 py-6 border-b border-hero-foreground/10 shrink-0">
-          <Link href="/admin" className="block" aria-label="Admin home">
-            <BrandLockup dark height={32} />
-          </Link>
-          <div className="mt-3 text-2xs font-bold tracking-[2.5px] uppercase text-heritage-light">
-            Admin · {String(adminRow.role)}
-          </div>
-        </div>
+    <div className="min-h-dvh bg-ivory lg:flex">
+      {founder && !marked && <MarkDevice />}
 
-        <nav className="flex-1 overflow-y-auto py-5">
+      <div className="sticky top-0 z-40 flex items-center gap-3 bg-hero px-4 py-2 text-hero-foreground lg:hidden">
+        <Link href="/admin" aria-label="Today" className="shrink-0">
+          <BrandLockup dark height={26} />
+        </Link>
+        <div className="ml-auto w-40">
+          <AdminPalette founder={founder} />
+        </div>
+        <AdminMobileMenu founder={founder} name={name} />
+      </div>
+
+      <aside className="sticky top-0 hidden h-dvh w-[232px] shrink-0 flex-col bg-hero text-hero-foreground lg:flex">
+        <div className="shrink-0 px-5 pt-6 pb-5">
+          <Link href="/admin" className="mb-6 block" aria-label="Today">
+            <BrandLockup dark height={30} />
+          </Link>
+          <AdminPalette founder={founder} />
+        </div>
+        <nav aria-label="Admin" className="flex-1 overflow-y-auto pb-5">
           <AdminNav founder={founder} />
         </nav>
-
-        <div className="p-6 border-t border-hero-foreground/10 shrink-0">
-          <div className="text-xs text-hero-foreground/50 mb-2">
-            Signed in as
-          </div>
-          <div className="text-sm text-hero-foreground font-semibold mb-3 truncate">
-            {adminRow.full_name ?? user.email}
-          </div>
-          <form action="/employer/sign-out" method="post">
-            <button
-              type="submit"
-              className="inline-flex items-center gap-2 text-2xs font-bold tracking-[1.5px] uppercase text-hero-foreground/60 hover:text-hero-foreground transition-colors"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Sign Out
-            </button>
-          </form>
-        </div>
+        <SignOut name={name} />
       </aside>
 
-      {/* Main — its own scroll context. */}
-      <main className="flex-1 p-10 lg:p-14 overflow-y-auto">{children}</main>
+      <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 lg:px-12 lg:py-12">
+        <div className="mx-auto max-w-[1240px]">{children}</div>
+      </main>
     </div>
   );
 }

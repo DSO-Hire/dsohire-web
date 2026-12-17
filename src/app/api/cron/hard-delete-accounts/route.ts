@@ -29,6 +29,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { beat } from "@/lib/admin/heartbeat";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getStripe } from "@/lib/stripe/server";
 
@@ -50,6 +51,7 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET || authHeader !== expected) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  await beat("hard-delete-accounts");
 
   const admin = createSupabaseServiceRoleClient();
   const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
