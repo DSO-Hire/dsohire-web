@@ -386,6 +386,16 @@ export function ApplyWizard(props: ApplyWizardProps) {
   } | null>(null);
   const [pending, startTransition] = useTransition();
 
+  // The confirmation replaces the last step in place, so without this a phone
+  // stays scrolled past it. Focus also gets it announced by screen readers.
+  const confirmationRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!submitted) return;
+    const panel = confirmationRef.current;
+    panel?.focus({ preventScroll: true });
+    panel?.scrollIntoView({ block: "start" });
+  }, [submitted]);
+
   const handleSubmit = () => {
     setSubmitError(null);
 
@@ -501,7 +511,11 @@ export function ApplyWizard(props: ApplyWizardProps) {
   // ── Submitted view ──────────────────────────────────────────
   if (submitted) {
     return (
-      <div className="border border-[var(--rule)] bg-card p-8 sm:p-10">
+      <div
+        ref={confirmationRef}
+        tabIndex={-1}
+        className="scroll-mt-32 border border-[var(--rule)] bg-card p-8 sm:p-10 focus:outline-none"
+      >
         <div className="border-l-4 border-heritage bg-cream p-6">
           <Eyebrow className="text-heritage-deep mb-2">
             {submitted.alreadyApplied ? "Application updated" : "Application sent"}

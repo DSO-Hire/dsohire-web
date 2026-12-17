@@ -10,7 +10,7 @@
  */
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { ArrowRight, CheckCircle2, Mail } from "lucide-react";
 import {
   submitGuestApplication,
@@ -50,9 +50,25 @@ export function GuestApplyForm({
     initial
   );
 
+  // The confirmation replaces a long form, so a phone that was at the Submit
+  // button ends up in the footer. Bring the panel into view and focus it so
+  // screen readers announce it too.
+  const confirmationRef = useRef<HTMLElement>(null);
+  const submitted = Boolean(state.ok && state.email);
+  useEffect(() => {
+    if (!submitted) return;
+    const panel = confirmationRef.current;
+    panel?.focus({ preventScroll: true });
+    panel?.scrollIntoView({ block: "start" });
+  }, [submitted]);
+
   if (state.ok && state.email) {
     return (
-      <section className="border-l-4 border-heritage bg-cream p-8 max-w-[640px]">
+      <section
+        ref={confirmationRef}
+        tabIndex={-1}
+        className="scroll-mt-32 border-l-4 border-heritage bg-cream p-8 max-w-[640px] focus:outline-none"
+      >
         <CheckCircle2
           className="h-8 w-8 text-heritage-deep mb-4"
           aria-hidden
