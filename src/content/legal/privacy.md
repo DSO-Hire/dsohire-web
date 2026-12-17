@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-effectiveDate: 2026-04-30
+effectiveDate: 2026-12-17
 ---
 
 ## 1. Who we are
@@ -62,6 +62,20 @@ We use personal information to:
 - Comply with legal obligations, respond to lawful requests, and enforce our agreements
 - Improve and develop the Services through aggregated and de-identified analytics
 
+### 4.1 Resume reading and PracticeFit match scores
+
+When you upload a resume, our software uses an AI model to read it and pull out facts such as job titles, years of experience, software, certifications, skills, licenses, and city and state. We use those facts to fill in your application and, where you allow it, to help the employer see how your experience lines up with the job.
+
+PracticeFit is our match score. It compares what a job asks for with what you've told us, from your profile, the PracticeFit assessment if you've taken it, and (for applications) your resume. Here is how it works and its limits:
+
+- **It never decides anything.** A PracticeFit score never rejects, ranks out, or hides an application. Every application reaches the employer, and every hiring decision is made by people at the employer.
+- **A resume can help, never hurt.** Something your resume doesn't mention is never held against you; the employer sees it as something to ask about. If a resume or profile doesn't give us enough for a fair score, or a resume-based read would come out weak, we show "Not scored yet" instead of a low score.
+- **It doesn't use protected characteristics.** PracticeFit compares job-related factors only, such as role, experience, location, software, licenses, schedule, and pay. We don't collect the characteristics listed in section 3.4, so they can't be part of it.
+- **You can say no.** Each application form has a box to stop us scoring how your resume lines up with that job. In your account's privacy settings you can also turn PracticeFit sharing off, which stops employers seeing your scores. Applications sent before December 17, 2026 are never scored from the resume.
+- **Written summaries.** The employer may see a short AI-written summary explaining a score. It describes what your resume or profile shows, and never says a license or certification has been verified.
+
+You can ask us how a score was reached, or to correct the information behind it, by writing to info@dsohire.com.
+
 ## 5. Legal bases for processing
 
 We process personal information based on: (a) your consent (which you may withdraw at any time); (b) the necessity of processing to provide the Services you requested; (c) compliance with legal obligations; and (d) our legitimate interests in operating, securing, and improving the Services, where those interests are not overridden by your rights.
@@ -71,7 +85,7 @@ We process personal information based on: (a) your consent (which you may withdr
 We share personal information only as described below:
 
 - With employers who post jobs, when you apply to their listings: the employer receives the resume, profile, and any application materials you submit. Employers act as independent controllers of that information after they receive it.
-- With service providers (sub-processors) who help us operate the Services, including hosting (Vercel), database (Supabase), payments (Stripe), transactional email (Resend), human email (Microsoft 365), and analytics. These providers process information on our instructions and under written agreements that restrict their use of the information.
+- With service providers (sub-processors) who help us operate the Services, including hosting (Vercel), database (Supabase), payments (Stripe), transactional email (Resend), human email (Microsoft 365), AI processing for resume reading and match summaries (Anthropic), mapping to turn a city and state into a location for distance matching (Mapbox), and analytics. Anthropic processes resume text only to return results to us and does not use it to train its models. These providers process information on our instructions and under written agreements that restrict their use of the information.
 - With professional advisors (attorneys, accountants, auditors) under duty of confidentiality.
 - With successors in a merger, acquisition, financing, or sale of assets, where personal information is one of the assets transferred.
 - With law enforcement or government authorities when required by valid legal process or to protect rights, safety, or property.

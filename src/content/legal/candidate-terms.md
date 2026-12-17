@@ -1,6 +1,6 @@
 ---
 title: Job Seeker Terms of Use
-effectiveDate: 2026-04-30
+effectiveDate: 2026-12-17
 ---
 
 ## 1. Acceptance
@@ -26,6 +26,10 @@ You represent and warrant that: (a) Candidate Content is accurate to the best of
 When you apply to a job posting, your Candidate Content (including your resume, profile, and any application messages) is delivered to the employer who posted that job. The employer becomes an independent controller of that information from the moment of delivery, subject to the employer's own privacy practices. DSO Hire LLC is not responsible for how an employer handles your Candidate Content after it has been delivered.
 
 You may receive communications from employers, from us, and from any service providers we use to deliver email or messaging. You can manage marketing communications preferences in your account; transactional communications (such as confirmations and account notifications) cannot be turned off while your account is active.
+
+## 5A. Resume reading and PracticeFit
+
+When you upload a resume, our software uses AI to read it, and we may show the employer a PracticeFit match score or summary based on it. PracticeFit never turns anyone down or hides an application, and anything your resume leaves out is never counted against you. You can opt out on each application form, or turn PracticeFit sharing off in your privacy settings. Section 4.1 of our Privacy Policy explains how this works.
 
 ## 6. No employment relationship; no guarantee
 
