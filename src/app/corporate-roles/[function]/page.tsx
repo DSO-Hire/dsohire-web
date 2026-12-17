@@ -71,6 +71,7 @@ export default async function CorporateFunctionPage({ params }: PageProps) {
       "id, dso_id, title, slug, employment_type, posted_at, compensation_min, compensation_max, compensation_period, compensation_visible, work_mode, authority_level"
     )
     .eq("status", "active")
+    .eq("visibility", "public") // E1.22: internal-only jobs stay out of discovery
     .eq("scope", "corporate")
     .eq("corporate_function", fn.slug)
     .is("deleted_at", null)
