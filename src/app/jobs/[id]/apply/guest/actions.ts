@@ -23,6 +23,7 @@
  * return a fake success.
  */
 
+import { candidateLink } from "@/lib/candidate/contact";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email/send";
@@ -164,7 +165,7 @@ export async function submitGuestApplication(
   const { data: existingGuest } = await admin
     .from("candidates")
     .select("id, resume_url")
-    .ilike("email", email)
+    .eq("email", email)
     .eq("is_guest", true)
     .maybeSingle();
 
@@ -400,7 +401,10 @@ export async function submitGuestApplication(
   // row yet, so we use dispatchNotification directly with `userId: null`
   // and an explicit `to:` address. (The notification orchestrator's
   // user-preference check is skipped when userId is null.)
-  const claimUrl = `${SITE_URL}/candidate/claim?email=${encodeURIComponent(email)}&next=${encodeURIComponent("/candidate/dashboard")}`;
+  const claimUrl = candidateLink(
+    { email, userId: null },
+    `/candidate/applications/${applicationId}`
+  );
   const { data: dsoRow } = await admin
     .from("dsos")
     .select("name")
@@ -408,7 +412,7 @@ export async function submitGuestApplication(
     .maybeSingle();
   const dsoName = (dsoRow?.name as string | undefined) ?? "the practice";
 
-  void sendEmail({
+  after(() => sendEmail({
     to: email,
     subject: `Application received: ${job.title as string}`,
     template: "candidate.application_received.guest",
@@ -421,10 +425,10 @@ export async function submitGuestApplication(
       dsoName,
       trackingUrl: claimUrl,
     }),
-  });
+  }));
 
   // Notify DSO members.
-  void (async () => {
+  after(async () => {
     try {
       const { data: members } = await admin
         .from("dso_users")
@@ -440,7 +444,7 @@ export async function submitGuestApplication(
           const res = await admin.auth.admin.getUserById(m.auth_user_id);
           const memberEmail = res.data?.user?.email ?? null;
           if (!memberEmail) continue;
-          void dispatchNotification({
+          await dispatchNotification({
             userId: m.auth_user_id,
             eventKind: "employer.new_application",
             relatedDsoId: job.dso_id as string,
@@ -464,7 +468,7 @@ export async function submitGuestApplication(
     } catch (err) {
       console.warn("[guest-apply] employer notify failed", err);
     }
-  })();
+  });
 
   // Vantage goal — guest application submitted. after() so the write survives
   // the serverless freeze (fail-silent).
@@ -493,7 +497,7 @@ export async function submitGuestApplication(
     ok: true,
     email,
     message: createdGuest
-      ? "Application submitted. Check your inbox to claim your account."
+      ? "Application submitted."
       : "Application submitted. We've updated your existing guest profile.",
   };
 }

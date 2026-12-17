@@ -14,7 +14,8 @@ export type FounderAlertKind =
   | "subscription_canceled"
   | "payment_failed"
   | "job_posted"
-  | "application";
+  | "application"
+  | "broken";
 
 export interface FounderAlertRow {
   id: string;
@@ -42,6 +43,16 @@ const TIER_LABELS: Record<string, string> = {
   growth: "Growth",
   scale: "Scale",
   enterprise: "Enterprise",
+};
+
+const BROKEN_LABELS: Record<string, string> = {
+  applicant_confirmation: "An applicant never got their confirmation email.",
+  employer_notice: "The office never got the email about a new application.",
+  message_to_candidate: "The office sent a message, but the applicant was never emailed about it.",
+  message_to_employer: "An applicant sent a message, but the office was never emailed about it.",
+  interview_offer: "The office offered interview times, but the applicant was never emailed.",
+  email_failed: "An email to one side of an application bounced or failed.",
+  resume_missing: "An application lists a resume, but the file isn't there.",
 };
 
 function str(v: unknown): string | null {
@@ -176,6 +187,27 @@ export function formatFounderAlert(row: FounderAlertRow, siteUrl: string): Forma
         priority: 3,
         tags: ["inbox_tray"],
         url: jobUrl,
+      };
+    }
+    case "broken": {
+      const title = str(p.title) ?? "a job";
+      const problem = BROKEN_LABELS[str(p.check) ?? ""] ?? "A step in an application didn't go through.";
+      return {
+        subject: `BROKEN: ${title} at ${dso}`,
+        text: lines(
+          problem,
+          "",
+          `Job: "${title}" at ${dso}`,
+          `Application reference: ${str(p.application_id) ?? "n/a"}`,
+          `Account: ${dsoUrl}`,
+          "",
+          "No applicant details are included here on purpose."
+        ),
+        pushTitle: "Something broke",
+        pushMessage: `${problem} ${title} · ${dso}`,
+        priority: 5,
+        tags: ["rotating_light"],
+        url: dsoUrl,
       };
     }
     default:

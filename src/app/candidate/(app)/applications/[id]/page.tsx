@@ -328,19 +328,13 @@ export default async function CandidateApplicationDetailPage({
         <CandidateInterviewPicker proposal={activeProposal} />
       )}
 
-      {showEeoCard && (
-        <div className="mb-8">
-          <EeoSelfId applicationId={app.id} />
-        </div>
-      )}
-
       <header className="mb-8">
         <Eyebrow className="mb-2">
           Application ·{" "}
           {STATUS_LABELS[app.status as StageKind] ?? app.status}
         </Eyebrow>
         <h1 className="text-3xl sm:text-5xl font-extrabold tracking-[-1.5px] leading-[1.05] text-ink mb-2">
-          {job?.title ?? "Job removed"}
+          {job?.title ?? "This job has closed"}
         </h1>
         <div className="flex items-center gap-3 flex-wrap">
           {displayed && (
@@ -465,6 +459,14 @@ export default async function CandidateApplicationDetailPage({
           )}
         </aside>
       </div>
+
+      {/* Optional, so it comes after the things they opened the page for:
+          interview times, status and messages. */}
+      {showEeoCard && (
+        <div className="mt-12">
+          <EeoSelfId applicationId={app.id} />
+        </div>
+      )}
     </>
   );
 }

@@ -46,3 +46,19 @@ test("unknown kinds still produce an alert", () => {
   const a = formatFounderAlert(row("mystery", {}, null), SITE);
   assert.equal(a.url, "https://dsohire.com/admin");
 });
+
+test("a broken alert says what failed and carries no applicant details", () => {
+  const a = formatFounderAlert(
+    {
+      id: "1",
+      kind: "broken",
+      dso_id: "d1",
+      created_at: "2026-12-17T19:40:00Z",
+      payload: { check: "message_to_candidate", dso_name: "Elm Dental", title: "Hygienist", application_id: "app-1" },
+    },
+    "https://dsohire.com",
+  );
+  assert.equal(a.subject, "BROKEN: Hygienist at Elm Dental");
+  assert.match(a.text, /applicant was never emailed/);
+  assert.equal(a.priority, 5);
+});

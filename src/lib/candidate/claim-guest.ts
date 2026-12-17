@@ -34,7 +34,10 @@ export async function claimGuestCandidateRow(
   const { data: guestRow } = await admin
     .from("candidates")
     .select("id, claim_expires_at")
-    .ilike("email", opts.email)
+    // Exact match: in ilike, "_" in an address would match any character and
+    // could hand over someone else's application. Guest emails are stored
+    // lowercased.
+    .eq("email", opts.email.trim().toLowerCase())
     .eq("is_guest", true)
     .is("auth_user_id", null)
     .maybeSingle();

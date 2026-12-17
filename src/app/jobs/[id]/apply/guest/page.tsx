@@ -160,9 +160,8 @@ export default async function GuestApplyPage({ params, searchParams }: PageProps
           <div className="mt-6 border-l-4 border-heritage bg-cream p-4 max-w-[640px]">
             <p className="text-xs text-ink leading-relaxed">
               <strong>No account required.</strong> Submit your application
-              with just an email. After you apply, we&apos;ll send you a
-              magic link to claim your account so you can track this and
-              future applications &mdash; entirely optional.{" "}
+              with just an email. Afterwards you can track it from the
+              confirmation we send, without a password.{" "}
               <Link
                 href={`/candidate/sign-up?next=${encodeURIComponent(`/jobs/${jobId}/apply`)}`}
                 className="font-semibold underline underline-offset-2 hover:text-heritage-deep"

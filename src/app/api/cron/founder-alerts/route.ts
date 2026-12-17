@@ -5,10 +5,16 @@
  * (scheduled job publishes, a flush that died mid-send). Pinged every 5
  * minutes by .github/workflows/founder-alerts.yml because Vercel Hobby only
  * allows daily crons.
+ *
+ * The same sweep guards the applicant/employer conversation: it re-sends any
+ * message email that never went out, and raises a BROKEN alert when a step in
+ * an application didn't reach the other side.
  */
 
 import { NextResponse } from "next/server";
 import { flushFounderAlerts } from "@/lib/founder-alerts/flush";
+import { checkApplicationHealth } from "@/lib/founder-alerts/health";
+import { retryMissedMessageEmails } from "@/lib/messages/notify";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -18,6 +24,10 @@ export async function GET(request: Request) {
   if (!process.env.CRON_SECRET || request.headers.get("authorization") !== expected) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const report = await flushFounderAlerts();
-  return NextResponse.json(report);
+  // Order matters: repair first, then look for what's still broken, then tell
+  // the founder. Each step handles its own errors.
+  const messages = await retryMissedMessageEmails();
+  const health = await checkApplicationHealth();
+  const alerts = await flushFounderAlerts();
+  return NextResponse.json({ ...alerts, messages, health });
 }

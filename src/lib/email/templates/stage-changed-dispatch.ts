@@ -15,6 +15,7 @@
  * candidate has turned the `candidate.stage_changed` preference off.
  */
 
+import { candidateLink, resolveCandidateContact } from "@/lib/candidate/contact";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { dispatchCandidateEmail } from "./dispatch";
 import { resolveCandidateReplyTo } from "@/lib/email/candidate-reply-to";
@@ -58,7 +59,7 @@ export async function dispatchStageChangedEmail(
     // Pull candidate row — name parts + auth user id.
     const { data: cand, error: candErr } = await admin
       .from("candidates")
-      .select("first_name, full_name, auth_user_id")
+      .select("first_name, full_name")
       .eq("id", input.candidateId)
       .maybeSingle();
 
@@ -70,23 +71,14 @@ export async function dispatchStageChangedEmail(
       return;
     }
 
-    const authUserId = (cand as { auth_user_id: string | null }).auth_user_id;
-    if (!authUserId) {
-      // Guest applications never get stage-change emails — no auth record.
+    const contact = await resolveCandidateContact(admin, input.candidateId);
+    if (!contact) {
+      console.warn("[dispatchStageChangedEmail] candidate not reachable", {
+        candidateId: input.candidateId,
+      });
       return;
     }
-
-    // Resolve recipient email from auth.users via the admin API.
-    const { data: authUserResp, error: authErr } =
-      await admin.auth.admin.getUserById(authUserId);
-    if (authErr || !authUserResp?.user?.email) {
-      console.warn(
-        "[dispatchStageChangedEmail] auth user lookup failed",
-        { authUserId, error: authErr }
-      );
-      return;
-    }
-    const recipientEmail = authUserResp.user.email;
+    const recipientEmail = contact.email;
 
     const firstName = greetingFirstName({
       first_name: (cand as { first_name: string | null }).first_name,
@@ -96,7 +88,10 @@ export async function dispatchStageChangedEmail(
       (cand as { full_name: string | null }).full_name ?? firstName;
 
     const jobUrl = `${SITE_URL}/jobs/${input.jobId}`;
-    const applicationUrl = `${SITE_URL}/candidate/applications/${input.applicationId}`;
+    const applicationUrl = candidateLink(
+      contact,
+      `/candidate/applications/${input.applicationId}`
+    );
 
     // DSO name for the fallback React component — affiliation-MASKED so a
     // candidate sees the practice name, never the corporate DSO. Raw
@@ -117,7 +112,7 @@ export async function dispatchStageChangedEmail(
 
     const shared = {
       dsoId: input.dsoId,
-      recipientUserId: authUserId,
+      recipientUserId: contact.userId,
       recipientEmail,
       replyTo,
       displayDsoName: dsoName,

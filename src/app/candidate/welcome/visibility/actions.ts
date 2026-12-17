@@ -21,7 +21,9 @@
  * them here). Demographic/EEO answers are never exposed to anyone.
  */
 
+import { cookies } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { AFTER_WELCOME_COOKIE, afterWelcomePath } from "@/lib/candidate/after-welcome";
 import {
   mapVisibilityChoice,
   type VisibilityChoice,
@@ -67,6 +69,14 @@ export async function saveVisibilityChoice(
   if (error) {
     console.error("[welcome/visibility] save failed", error);
     return { ok: false, error: "Couldn't save — try again." };
+  }
+
+  // Someone who came from an email about their application goes there first.
+  const jar = await cookies();
+  const application = afterWelcomePath(jar.get(AFTER_WELCOME_COOKIE)?.value);
+  if (application) {
+    jar.delete({ name: AFTER_WELCOME_COOKIE, path: "/candidate" });
+    return { ok: true, dest: application };
   }
 
   const hasTrack = Boolean(

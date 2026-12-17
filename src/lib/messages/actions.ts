@@ -27,11 +27,7 @@ import {
 import { recordAuditEvent } from "@/lib/audit/record";
 import { demoWriteBlockError } from "@/lib/demo/mode";
 import { can } from "@/lib/permissions/capabilities";
-import { dispatchNotification } from "@/lib/notifications/dispatcher";
-import { dispatchCandidateEmail } from "@/lib/email/templates/dispatch";
-import { getDisplayedDsoName } from "@/lib/dso/affiliation-display";
-import { MessageReceived } from "@/emails/MessageReceived";
-import { greetingFirstName } from "@/lib/candidate/name";
+import { dispatchMessageNotification } from "./notify";
 
 export interface ApplicationMessageAttachment {
   id: string;
@@ -78,7 +74,6 @@ export type DeleteMessageResult = { ok: true } | { ok: false; error: string };
 
 export type MarkReadResult = { ok: true } | { ok: false; error: string };
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dsohire.com";
 
 const MAX_BODY = 5000;
 
@@ -341,15 +336,18 @@ export async function sendApplicationMessage({
     }
   }
 
-  // Fire-and-forget recipient notification.
-  void dispatchMessageNotification({
-    applicationId: data.application_id as string,
-    messageId,
-    senderRole,
-    senderUserId: user.id,
-    senderDsoUserId,
-    body: finalBody,
-  });
+  // after() keeps the function alive until the email is handed off; a bare
+  // void could be frozen mid-send once the response goes out.
+  after(() =>
+    dispatchMessageNotification({
+      applicationId: data.application_id as string,
+      messageId,
+      senderRole,
+      senderUserId: user.id,
+      senderDsoUserId,
+      body: finalBody,
+    })
+  );
 
   revalidatePath(`/employer/applications/${applicationId}`);
   revalidatePath(`/candidate/applications/${applicationId}`);
@@ -852,214 +850,4 @@ function rowToMessage(row: InsertedRow): ApplicationMessageRow {
     edited_at: row.edited_at ?? null,
     deleted_at: row.deleted_at ?? null,
   };
-}
-
-interface DispatchArgs {
-  applicationId: string;
-  messageId: string;
-  senderRole: "candidate" | "employer";
-  senderUserId: string;
-  senderDsoUserId: string | null;
-  body: string;
-}
-
-async function dispatchMessageNotification(
-  args: DispatchArgs
-): Promise<void> {
-  try {
-    const admin = createSupabaseServiceRoleClient();
-
-    // Resolve application + job + dso + candidate context.
-    const { data: appRow } = await admin
-      .from("applications")
-      .select("id, candidate_id, job_id")
-      .eq("id", args.applicationId)
-      .maybeSingle();
-    if (!appRow) return;
-
-    const { data: job } = await admin
-      .from("jobs")
-      .select("id, title, dso_id")
-      .eq("id", appRow.job_id as string)
-      .maybeSingle();
-    if (!job) return;
-
-    const { data: dso } = await admin
-      .from("dsos")
-      .select("id, name")
-      .eq("id", job.dso_id as string)
-      .maybeSingle();
-
-    const { data: cand } = await admin
-      .from("candidates")
-      .select("id, auth_user_id, first_name, full_name")
-      .eq("id", appRow.candidate_id as string)
-      .maybeSingle();
-
-    const jobTitle = (job.title as string | null) ?? "your role";
-    const dsoName = (dso?.name as string | null) ?? "the hiring team";
-    const candidateFullName =
-      ((cand?.full_name as string | null) ?? "").trim() || "the candidate";
-
-    // Resolve sender display name.
-    let senderName = "Someone";
-    if (args.senderRole === "candidate") {
-      senderName = candidateFullName;
-    } else if (args.senderDsoUserId) {
-      const { data: dsoUser } = await admin
-        .from("dso_users")
-        .select("full_name")
-        .eq("id", args.senderDsoUserId)
-        .maybeSingle();
-      const full = ((dsoUser?.full_name as string | null) ?? "").trim();
-      if (full) senderName = full;
-    }
-
-    // Resolve recipient identity + email + first-name + deep link.
-    let recipientAuthUserId: string | null = null;
-    let recipientEmail: string | null = null;
-    let recipientName = "there";
-    let deepLink = `${SITE_URL}/jobs/${appRow.job_id}`;
-    const relatedDsoId: string | null = job.dso_id as string;
-    const relatedCandidateId: string | null = appRow.candidate_id as string;
-
-    if (args.senderRole === "candidate") {
-      // Notify the DSO. Pick any one DSO admin/owner; fall back to first
-      // recruiter if no admin/owner exists.
-      const { data: adminCandidates } = await admin
-        .from("dso_users")
-        .select("auth_user_id, full_name, role")
-        .eq("dso_id", job.dso_id as string);
-      const candidates =
-        ((adminCandidates ?? []) as Array<{
-          auth_user_id: string;
-          full_name: string | null;
-          role: string;
-        }>) ?? [];
-      const ranked = [...candidates].sort((a, b) => {
-        const order: Record<string, number> = {
-          owner: 0,
-          admin: 1,
-          recruiter: 2,
-        };
-        return (order[a.role] ?? 9) - (order[b.role] ?? 9);
-      });
-      const recipient = ranked[0] ?? null;
-      if (recipient) {
-        recipientAuthUserId = recipient.auth_user_id;
-        const { data: authUser } = await admin.auth.admin.getUserById(
-          recipient.auth_user_id
-        );
-        recipientEmail = authUser?.user?.email ?? null;
-        recipientName =
-          (recipient.full_name ?? "").split(" ")[0].trim() || "there";
-      }
-      deepLink = `${SITE_URL}/employer/applications/${appRow.id}#message-${args.messageId}`;
-    } else {
-      // Notify the candidate.
-      if (cand?.auth_user_id) {
-        recipientAuthUserId = cand.auth_user_id as string;
-        const { data: authUser } = await admin.auth.admin.getUserById(
-          cand.auth_user_id as string
-        );
-        recipientEmail = authUser?.user?.email ?? null;
-        recipientName = greetingFirstName(
-          {
-            first_name: (cand?.first_name as string | null) ?? null,
-            full_name: (cand?.full_name as string | null) ?? null,
-          },
-          "there",
-        );
-      }
-      deepLink = `${SITE_URL}/candidate/applications/${appRow.id}#message-${args.messageId}`;
-    }
-
-    if (!recipientEmail || !recipientAuthUserId) return;
-
-    const subject = `${senderName} sent you a message about ${jobTitle}`;
-    const fallbackReact = MessageReceived({
-      recipientName,
-      senderName,
-      senderRole: args.senderRole,
-      jobTitle,
-      dsoName,
-      candidateName: candidateFullName,
-      messageBody: args.body,
-      deepLink,
-      fullMessageLink: deepLink,
-    });
-
-    if (args.senderRole === "employer") {
-      // Recipient is the candidate → eligible for the DSO's custom template
-      // (Phase 4.5.f). dispatchCandidateEmail short-circuits to the fallback
-      // when the DSO isn't on Growth+ or hasn't customized this template.
-      // Affiliation-MASK the DSO name for the candidate (raw dsoName leaks
-      // the corporate name through both the fallback + custom templates).
-      let candidateDsoName = dsoName;
-      try {
-        const displayed = await getDisplayedDsoName({
-          jobId: appRow.job_id as string,
-          viewer: { role: "candidate", applicationId: appRow.id as string },
-        });
-        if (displayed.name) candidateDsoName = displayed.name;
-      } catch (e) {
-        console.warn("[messages] dso name resolve failed", e);
-      }
-      void dispatchCandidateEmail({
-        kind: "application.message_received",
-        dsoId: job.dso_id as string,
-        recipientUserId: recipientAuthUserId,
-        recipientEmail,
-        displayDsoName: candidateDsoName,
-        candidate: {
-          first_name: recipientName,
-          full_name: candidateFullName ?? recipientName,
-          email: recipientEmail,
-        },
-        job: {
-          title: jobTitle,
-          url: `${SITE_URL}/jobs/${appRow.job_id}`,
-        },
-        extraContext: {
-          message: {
-            preview: args.body.slice(0, 200),
-            thread_url: deepLink,
-          },
-        },
-        relatedDsoId,
-        relatedCandidateId,
-        fallback: {
-          subject,
-          react: MessageReceived({
-            recipientName,
-            senderName,
-            senderRole: args.senderRole,
-            jobTitle,
-            dsoName: candidateDsoName,
-            candidateName: candidateFullName,
-            messageBody: args.body,
-            deepLink,
-            fullMessageLink: deepLink,
-          }),
-        },
-      });
-    } else {
-      // Recipient is a DSO admin/owner — employer-internal notification, no
-      // custom-template path. Goes through dispatchNotification directly.
-      void dispatchNotification({
-        userId: recipientAuthUserId,
-        eventKind: "application.message_received",
-        relatedDsoId,
-        relatedCandidateId,
-        email: {
-          to: recipientEmail,
-          subject,
-          react: fallbackReact,
-        },
-      });
-    }
-  } catch (err) {
-    // Never throw out of fire-and-forget.
-    console.warn("[messages] notification dispatch failed", err);
-  }
 }

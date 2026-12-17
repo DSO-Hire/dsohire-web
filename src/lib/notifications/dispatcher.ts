@@ -51,8 +51,12 @@ export interface DispatchEmailPayload {
 }
 
 export interface DispatchNotificationInput {
-  /** Recipient's auth.users.id. Used for prefs lookup + dispatch log. */
-  userId: string;
+  /**
+   * Recipient's auth.users.id. Used for prefs lookup + dispatch log. Null for
+   * a guest applicant: they have no preferences row, so the event default
+   * applies and email_log is the only record.
+   */
+  userId: string | null;
   eventKind: NotificationEventKind;
   /** Defaults to "email" — the only channel actually fired in v1. */
   channel?: NotificationChannel;
@@ -174,10 +178,9 @@ export async function dispatchNotification(
 
   // Commercial mail (digests, product updates, job alerts, newsletter, …)
   // carries a one-click unsubscribe header; transactional mail gets null.
-  const listUnsubscribeUrl = listUnsubscribeUrlForEvent(
-    input.userId,
-    input.eventKind
-  );
+  const listUnsubscribeUrl = input.userId
+    ? listUnsubscribeUrlForEvent(input.userId, input.eventKind)
+    : null;
 
   // Hand off to the existing email helper. It already writes to email_log
   // for the legacy audit; we ALSO write to notification_dispatch_log for
@@ -243,11 +246,12 @@ export async function dispatchNotification(
  * what userId is passed in via the call sites.
  */
 async function resolvePreference(
-  userId: string,
+  userId: string | null,
   eventKind: NotificationEventKind,
   channel: NotificationChannel
 ): Promise<PreferenceDefault> {
   const fallback = NOTIFICATION_DEFAULTS[eventKind][channel];
+  if (!userId) return fallback;
   try {
     const admin = createSupabaseServiceRoleClient();
     const { data, error } = await admin
@@ -271,7 +275,7 @@ async function resolvePreference(
 }
 
 async function writeDispatchLog(args: {
-  userId: string;
+  userId: string | null;
   eventKind: NotificationEventKind;
   channel: NotificationChannel;
   status: NotificationDispatchStatus;
@@ -280,6 +284,7 @@ async function writeDispatchLog(args: {
   payload?: Record<string, unknown>;
   errorMessage?: string;
 }): Promise<void> {
+  if (!args.userId) return;
   try {
     const admin = createSupabaseServiceRoleClient();
     await admin.from("notification_dispatch_log").insert({

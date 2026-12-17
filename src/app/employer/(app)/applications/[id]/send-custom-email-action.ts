@@ -20,6 +20,7 @@
  * surface them inline.
  */
 
+import { resolveCandidateContact } from "@/lib/candidate/contact";
 import {
   createSupabaseServerClient,
   createSupabaseServiceRoleClient,
@@ -127,7 +128,7 @@ export async function sendCustomTemplateEmail(input: {
       .maybeSingle(),
     supabase
       .from("candidates")
-      .select("first_name, full_name, auth_user_id")
+      .select("first_name, full_name")
       .eq("id", (appRow as { candidate_id: string }).candidate_id)
       .maybeSingle(),
   ]);
@@ -143,24 +144,17 @@ export async function sendCustomTemplateEmail(input: {
   const cand = candRow as {
     first_name: string | null;
     full_name: string | null;
-    auth_user_id: string | null;
   };
-  if (!cand.auth_user_id) {
-    return {
-      ok: false,
-      error:
-        "This candidate doesn't have an account yet (guest application). Reach out by other means.",
-    };
-  }
-
   // Look up email + DSO row via service-role.
   const admin = createSupabaseServiceRoleClient();
-  const { data: authUserResp, error: authErr } =
-    await admin.auth.admin.getUserById(cand.auth_user_id);
-  if (authErr || !authUserResp?.user?.email) {
+  const contact = await resolveCandidateContact(
+    admin,
+    (appRow as { candidate_id: string }).candidate_id
+  );
+  if (!contact) {
     return { ok: false, error: "Couldn't resolve the candidate's email." };
   }
-  const recipientEmail = authUserResp.user.email;
+  const recipientEmail = contact.email;
 
   const { data: dsoRow } = await admin
     .from("dsos")
@@ -221,7 +215,7 @@ export async function sendCustomTemplateEmail(input: {
     template: kind, // shows up in email_log; e.g. "custom.interview-prep"
     react: CustomTemplate({ previewText, bodyHtml: cleanBody }),
     relatedDsoId: dsoId,
-    relatedCandidateId: cand.auth_user_id,
+    relatedCandidateId: contact.candidateId,
   });
 
   if (!sendResult.ok) {
