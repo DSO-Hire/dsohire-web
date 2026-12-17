@@ -20,6 +20,7 @@
  * surface them inline.
  */
 
+import { after } from "next/server";
 import { resolveCandidateContact } from "@/lib/candidate/contact";
 import {
   createSupabaseServerClient,
@@ -226,7 +227,7 @@ export async function sendCustomTemplateEmail(input: {
   }
 
   // Audit log — surfaces in the DSO's activity feed.
-  void recordAuditEvent({
+  after(() => recordAuditEvent({
     dsoId,
     actorUserId: user.id,
     eventKind: "application.custom_email_sent",
@@ -242,7 +243,7 @@ export async function sendCustomTemplateEmail(input: {
       recipient_email: recipientEmail,
       message_id: sendResult.messageId ?? null,
     },
-  });
+  }));
 
   return { ok: true, messageId: sendResult.messageId };
 }

@@ -14,6 +14,7 @@
  * notified, so re-mentioning the same teammate after an edit doesn't spam.
  */
 
+import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import {
   createSupabaseServerClient,
@@ -140,14 +141,14 @@ export async function createApplicationComment({
 
   // Fire-and-forget mention notifications. Failures here do NOT roll back.
   if (cleanMentions.length > 0) {
-    void dispatchMentionEmails({
+    after(() => dispatchMentionEmails({
       commentId: data.id as string,
       applicationId,
       authorName: (dsoUser.full_name as string | null) ?? null,
       dsoId: dsoUser.dso_id as string,
       newMentionIds: cleanMentions,
       body: cleanBody,
-    });
+    }));
   }
 
   revalidatePath(`/employer/applications/${applicationId}`);
@@ -230,14 +231,14 @@ export async function updateApplicationComment({
       .eq("auth_user_id", user.id)
       .maybeSingle();
     if (dsoUser) {
-      void dispatchMentionEmails({
+      after(() => dispatchMentionEmails({
         commentId: data.id as string,
         applicationId: data.application_id as string,
         authorName: (dsoUser.full_name as string | null) ?? null,
         dsoId: dsoUser.dso_id as string,
         newMentionIds: newMentions,
         body: cleanBody,
-      });
+      }));
     }
   }
 
@@ -348,7 +349,7 @@ async function dispatchMentionEmails(
           .split(" ")[0]
           .trim() || "there";
 
-      void dispatchNotification({
+      after(() => dispatchNotification({
         userId: mentionedAuthId,
         eventKind: "employer.comment_mention",
         relatedDsoId: dsoId,
@@ -363,7 +364,7 @@ async function dispatchMentionEmails(
             deepLink,
           }),
         },
-      });
+      }));
     }
   } catch (err) {
     // Never throw out of fire-and-forget; just log.

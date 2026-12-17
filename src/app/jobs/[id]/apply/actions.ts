@@ -495,7 +495,7 @@ export async function applyToJob(
   }
 
   // Fire transactional emails — fire-and-forget, never block on these.
-  void sendApplicationEmails({
+  after(() => sendApplicationEmails({
     applicationId,
     jobId,
     candidateId: candidate.id as string,
@@ -505,18 +505,18 @@ export async function applyToJob(
     candidateHeadline: (candidate.headline as string | null) ?? null,
     dsoId: job.dso_id as string,
     jobTitle: job.title as string,
-  });
+  }));
 
   // Drop a system message into the candidate's inbox thread (Phase 4.8)
   // only on the FIRST submission — re-submissions update the existing
   // application row + answers without a new "received" event.
   if (!alreadyApplied) {
-    void dispatchInboxSystemMessage({
+    after(() => dispatchInboxSystemMessage({
       applicationId,
       eventKind: "application_received",
       senderRole: "employer",
       body: `Your application for ${job.title} was received. We'll let you know when the team reviews it or moves it forward.`,
-    });
+    }));
 
     // N13: fire the application.received automation trigger ADDITIVELY —
     // AFTER the existing ack email + inbox message above (which are untouched,
@@ -866,7 +866,7 @@ async function sendApplicationEmails(
     if (candidateEmail) {
       const firstName =
         params.candidateFirstName?.trim() || candidateDisplayName;
-      void dispatchCandidateEmail({
+      await dispatchCandidateEmail({
         kind: "candidate.application_received",
         dsoId: params.dsoId,
         recipientUserId: params.candidateAuthUserId,
@@ -935,7 +935,7 @@ async function sendApplicationEmails(
 
     for (const recipient of memberEmailLookups) {
       if (!recipient.email) continue;
-      void dispatchNotification({
+      await dispatchNotification({
         userId: recipient.authUserId,
         eventKind: "employer.new_application",
         relatedDsoId: params.dsoId,

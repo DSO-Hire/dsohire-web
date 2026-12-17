@@ -1352,12 +1352,12 @@ export async function setJobStatus(
       }
       const { data: activeApps } = await appsQuery;
       for (const app of (activeApps ?? []) as Array<Record<string, unknown>>) {
-        void dispatchInboxSystemMessage({
+        after(() => dispatchInboxSystemMessage({
           applicationId: app.id as string,
           eventKind: "job_filled",
           senderRole: "employer",
           body: `${jobTitle} has been filled. Thanks for your interest — we'll let you know about future openings.`,
-        });
+        }));
       }
     }
   }

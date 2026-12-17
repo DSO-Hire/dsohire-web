@@ -27,6 +27,7 @@
  * (the apply action), not here — that's where the cooldown matters.
  */
 
+import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import {
   createSupabaseServerClient,
@@ -180,12 +181,12 @@ export async function withdrawApplication(input: {
   // pipeline view picks up the withdrawal in-app, not just on the
   // kanban board (Phase 4.8 email-supplement vision). senderRole
   // 'candidate' so the employer's unread-count picks it up.
-  void dispatchInboxSystemMessage({
+  after(() => dispatchInboxSystemMessage({
     applicationId: input.applicationId,
     eventKind: "application_withdrawn",
     senderRole: "candidate",
     body: "The candidate withdrew their application.",
-  });
+  }));
 
   revalidatePath("/candidate/applications");
   revalidatePath(`/candidate/applications/${input.applicationId}`);
