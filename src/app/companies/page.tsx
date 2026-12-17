@@ -285,6 +285,8 @@ export default async function CompaniesPage({ searchParams }: PageProps) {
     // Default: name (already DB-ordered).
     return sorted;
   })();
+  // The featured group sits above the grid, so it counts as listed too.
+  const listedCount = dsos.length + (featuredDso ? 1 : 0);
 
   return (
     <SiteShell>
@@ -317,11 +319,11 @@ export default async function CompaniesPage({ searchParams }: PageProps) {
 
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div className="text-2xs font-bold tracking-[2.5px] uppercase text-slate-meta">
-            {dsos.length === 0
+            {listedCount === 0
               ? "No dental groups match these filters"
-              : dsos.length === 1
+              : listedCount === 1
                 ? "1 dental group listed"
-                : `${dsos.length} dental groups listed`}
+                : `${listedCount} dental groups listed`}
           </div>
           {dsos.length > 1 && (
             <ListSort

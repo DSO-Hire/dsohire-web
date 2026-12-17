@@ -945,13 +945,17 @@ html, body {
   display: flex;
   gap: 14px;
   width: max-content;
+  /* Same as the gap, so half the track is a whole number of cards: no hop. */
+  padding-right: 14px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .mq-track { animation: mq-scroll 45s linear infinite; }
-  .mq:hover .mq-track { animation-play-state: paused; }
+  .mq:hover .mq-track,
+  .mq:focus-within .mq-track { animation-play-state: paused; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mq { overflow-x: auto; mask-image: none; -webkit-mask-image: none; }
+  .mq-track > [data-repeat] { display: none; }
 }
 @keyframes mq-scroll {
   from { transform: translateX(0); }

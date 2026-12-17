@@ -25,7 +25,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { CORPORATE_FUNCTIONS } from "@/lib/corporate/functions";
 
 export const MIN_JOBS_FOR_COUNTERS = 20;
-export const MIN_JOBS_FOR_MARQUEE = 6;
+/** 3 on Cam's call (2026-12-17): the first customer has three live roles. */
+export const MIN_JOBS_FOR_MARQUEE = 3;
 
 export interface MarqueeJob {
   id: string;
@@ -91,8 +92,8 @@ function formatPay(r: Record<string, unknown>): string | null {
       return `$${Math.round(min / 1000)}–${Math.round(max / 1000)}K${suffix}`;
     return `$${min}–${max}${suffix}`;
   }
-  const single = min ?? max;
-  return single != null ? `${fmt(single)}${suffix}` : null;
+  // One end only: say which end it is, so a floor never reads as a flat rate.
+  return min != null ? `From ${fmt(min)}${suffix}` : `Up to ${fmt(max!)}${suffix}`;
 }
 
 export async function getHomeLiveSnapshot(): Promise<HomeLiveSnapshot> {

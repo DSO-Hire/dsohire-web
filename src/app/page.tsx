@@ -156,6 +156,12 @@ function Hero({ live }: { live: HomeLiveSnapshot }) {
 function LiveMarketBand({ live }: { live: HomeLiveSnapshot }) {
   const hasMarquee = live.marquee.length > 0;
   if (!hasMarquee && !live.showCounters) return null;
+  // The track slides by exactly half its width, so each half has to be wider
+  // than any screen. Repeat a short list until a half holds at least 9 cards.
+  const half = hasMarquee
+    ? Array.from({ length: Math.ceil(9 / live.marquee.length) }, () => live.marquee).flat()
+    : [];
+  const loop = [...half, ...half];
   return (
     // Heritage wash — the centerpiece band deliberately breaks the
     // ivory/cream rhythm (Cam, Day 31). White cards pop against it.
@@ -177,7 +183,9 @@ function LiveMarketBand({ live }: { live: HomeLiveSnapshot }) {
               style={{ "--mk-delay": "70ms" } as React.CSSProperties}
               className="text-2xl sm:text-4xl font-extrabold tracking-[-1.2px] leading-[1.1] text-ink"
             >
-              Real openings. Live counts. No vanity numbers.
+              {live.showCounters
+                ? "Real openings. Live counts. No vanity numbers."
+                : "Real openings, posted by the groups hiring."}
             </h2>
           </div>
 
@@ -207,7 +215,7 @@ function LiveMarketBand({ live }: { live: HomeLiveSnapshot }) {
         <div data-reveal style={{ "--mk-delay": "200ms" } as React.CSSProperties}>
           <div className="mq">
             <div className="mq-track">
-              {[...live.marquee, ...live.marquee].map((job, i) => (
+              {loop.map((job, i) => (
                 <MarqueeCard key={`${job.id}-${i}`} job={job} ariaHidden={i >= live.marquee.length} />
               ))}
             </div>
@@ -246,6 +254,7 @@ function MarqueeCard({ job, ariaHidden }: { job: MarqueeJob; ariaHidden?: boolea
       href={`/jobs/${job.id}`}
       aria-hidden={ariaHidden || undefined}
       tabIndex={ariaHidden ? -1 : undefined}
+      data-repeat={ariaHidden || undefined}
       className="group/card flex flex-col w-[280px] shrink-0 bg-card border border-[var(--rule)] px-5 py-4 hover:border-heritage hover:shadow-2 transition-all"
     >
       <span className="inline-flex self-start items-center px-1.5 py-0.5 mb-2.5 text-2xs font-semibold text-heritage-deep border border-heritage/30" style={{ background: "var(--heritage-tint)" }}>
