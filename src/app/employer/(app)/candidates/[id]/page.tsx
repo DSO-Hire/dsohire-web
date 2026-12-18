@@ -34,9 +34,10 @@ import {
   type CPVCertification,
 } from "@/components/candidate/candidate-profile-view";
 import {
-  anonymousDisplayLabel,
+  employerViewOf,
   getDsoAppliedCandidateIds,
 } from "@/lib/candidate/anonymity";
+import { isBlocked } from "@/lib/sourcing/blocklist";
 
 export const dynamic = "force-dynamic";
 
@@ -81,7 +82,7 @@ export default async function CandidateDetailPage({ params }: PageProps) {
   const { data: candidate } = await supabase
     .from("candidates")
     .select(
-      "id, full_name, headline, summary, current_title, years_experience, years_experience_dental, avatar_url, profile_accent_color, license_states, current_location_city, current_location_state, desired_roles, desired_locations, availability, skills, pms_systems, languages, schedule_preferences, linkedin_url, resume_url, is_searchable, anonymous_mode"
+      "id, full_name, headline, summary, current_title, years_experience, years_experience_dental, avatar_url, profile_accent_color, license_states, current_location_city, current_location_state, desired_roles, desired_locations, availability, skills, pms_systems, languages, schedule_preferences, linkedin_url, resume_url, is_searchable, anonymous_mode, contact_info_visibility, resume_visibility"
     )
     .eq("id", id)
     .is("deleted_at", null)
@@ -204,6 +205,8 @@ export default async function CandidateDetailPage({ params }: PageProps) {
     resume_url: string | null;
     is_searchable: boolean;
     anonymous_mode: boolean;
+    contact_info_visibility: string | null;
+    resume_visibility: string | null;
   };
 
   // Anonymity: mask name/photo/contact unless this candidate has applied to one
@@ -214,8 +217,16 @@ export default async function CandidateDetailPage({ params }: PageProps) {
     dsoUser.dso_id as string,
     [c.id]
   );
-  const masked = c.anonymous_mode && !appliedToUs.has(c.id);
-  const displayName = masked ? anonymousDisplayLabel(c) : c.full_name;
+  // A candidate who blocked this DSO, or asked to be hidden from their
+  // current employer (this DSO), can't be opened by link either, unless
+  // they've applied here, which is their own choice to be seen.
+  if (!appliedToUs.has(c.id) && (await isBlocked(supabase, dsoUser.dso_id as string, c.id))) {
+    notFound();
+  }
+  // One shared rule (also used by the candidate's own preview).
+  const view = employerViewOf(c, appliedToUs.has(c.id));
+  const masked = view.masked;
+  const displayName = view.full_name;
 
   return (
     <>
@@ -245,12 +256,12 @@ export default async function CandidateDetailPage({ params }: PageProps) {
         viewer="employer"
         data={{
           full_name: displayName,
-          headline: c.headline,
-          summary: c.summary,
+          headline: view.headline,
+          summary: view.summary,
           current_title: c.current_title,
           years_experience: c.years_experience,
           years_experience_dental: c.years_experience_dental,
-          avatar_url: masked ? null : c.avatar_url,
+          avatar_url: view.avatar_url,
           accent_color: c.profile_accent_color,
           license_states: c.license_states,
           current_location_city: c.current_location_city,
@@ -262,8 +273,8 @@ export default async function CandidateDetailPage({ params }: PageProps) {
           pms_systems: c.pms_systems,
           languages: c.languages,
           schedule_preferences: c.schedule_preferences,
-          linkedin_url: masked ? null : c.linkedin_url,
-          resume_url: masked ? null : c.resume_url,
+          linkedin_url: view.linkedin_url,
+          resume_url: view.resume_url,
         }}
         work={work}
         education={education}

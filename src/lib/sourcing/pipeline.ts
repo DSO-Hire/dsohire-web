@@ -154,7 +154,8 @@ export async function getProspectPipeline(
         ? anonymousDisplayLabel(c ?? {})
         : c?.full_name ?? "Candidate",
       masked,
-      headline: c?.headline ?? null,
+      // Free text often names the current office: hidden while anonymous.
+      headline: masked ? null : c?.headline ?? null,
       currentTitle: c?.current_title ?? null,
       yearsExperience: c?.years_experience ?? null,
       location,

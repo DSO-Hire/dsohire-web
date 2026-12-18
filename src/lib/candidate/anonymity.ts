@@ -85,3 +85,68 @@ export async function getDsoAppliedCandidateIds(
   }
   return out;
 }
+
+/* ───────── What an employer sees of a candidate ─────────
+ * ONE rule for the employer's candidate page AND the candidate's own
+ * "see what employers see" preview, so the preview can never promise more
+ * privacy than the employer page delivers, or show less than it shows.
+ */
+
+export interface EmployerViewInput extends AnonymizableCandidate {
+  full_name: string | null;
+  headline: string | null;
+  summary: string | null;
+  avatar_url: string | null;
+  linkedin_url: string | null;
+  resume_url: string | null;
+  anonymous_mode: boolean | null;
+  contact_info_visibility?: string | null;
+  resume_visibility?: string | null;
+}
+
+export interface EmployerView {
+  /** Name and photo are hidden (anonymous mode, not applied here). */
+  masked: boolean;
+  full_name: string;
+  headline: string | null;
+  summary: string | null;
+  avatar_url: string | null;
+  linkedin_url: string | null;
+  /** Kept only as a flag that a resume is on file; never a link. */
+  resume_url: string | null;
+}
+
+/**
+ * What `applied` (has this candidate applied to the viewing DSO?) unlocks:
+ * an application is the candidate choosing to be seen, so everything shows.
+ * Before that:
+ *  - anonymous mode hides name, photo and their own free text (headline and
+ *    summary often name the current office);
+ *  - contact links (LinkedIn) show only if contact info is set to "always";
+ *  - the resume shows as "on file" only if set to public or verified DSOs.
+ */
+export function employerViewOf(c: EmployerViewInput, applied: boolean): EmployerView {
+  if (applied) {
+    return {
+      masked: false,
+      full_name: c.full_name ?? "Candidate",
+      headline: c.headline,
+      summary: c.summary,
+      avatar_url: c.avatar_url,
+      linkedin_url: c.linkedin_url,
+      resume_url: c.resume_url,
+    };
+  }
+  const masked = Boolean(c.anonymous_mode);
+  const contactOpen = c.contact_info_visibility === "always";
+  const resumeOpen = c.resume_visibility === "public" || c.resume_visibility === "verified_dso_only";
+  return {
+    masked,
+    full_name: masked ? anonymousDisplayLabel(c) : (c.full_name ?? "Candidate"),
+    headline: masked ? null : c.headline,
+    summary: masked ? null : c.summary,
+    avatar_url: masked ? null : c.avatar_url,
+    linkedin_url: !masked && contactOpen ? c.linkedin_url : null,
+    resume_url: !masked && resumeOpen ? c.resume_url : null,
+  };
+}

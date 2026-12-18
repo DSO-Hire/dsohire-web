@@ -42,3 +42,24 @@ test("getBlockedCandidateIdsForDso: a missing dso id returns an empty set with n
   assert.ok(out instanceof Set);
   assert.equal(out.size, 0);
 });
+
+/* ── "Hide my profile from my current employer": company name matching ── */
+import { companyMatchesEmployer } from "@/lib/sourcing/blocklist";
+
+const bridgeway = ["Bridgeway Dental Partners", "Bridgeway Dental, Arvada", "Riverfront Family Dental"];
+
+test("current employer: the DSO's own name in the job matches", () => {
+  assert.equal(companyMatchesEmployer("Bridgeway Dental", bridgeway), true);
+  assert.equal(companyMatchesEmployer("bridgeway dental partners llc", bridgeway), true);
+});
+
+test("current employer: a practice name matches, even under a private affiliation", () => {
+  assert.equal(companyMatchesEmployer("Riverfront Family Dental", bridgeway), true);
+  assert.equal(companyMatchesEmployer("Bridgeway Dental - Arvada office", bridgeway), true);
+});
+
+test("current employer: an unrelated office does not match", () => {
+  assert.equal(companyMatchesEmployer("Aspen Dental", bridgeway), false);
+  assert.equal(companyMatchesEmployer("Family Dental Care", bridgeway), false);
+  assert.equal(companyMatchesEmployer("", bridgeway), false);
+});

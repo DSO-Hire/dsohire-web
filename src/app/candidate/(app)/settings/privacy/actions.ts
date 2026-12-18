@@ -17,6 +17,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 const BLOCK_LIST_CAP = 100;
 
@@ -179,11 +180,27 @@ export interface BlockedEmployer {
 }
 
 export async function addBlockedEmployer(
-  dsoId: string,
-  reason?: string
+  /** "dso:<id>", "loc:<practice id>" (from search), or a bare DSO id. */
+  pick: string,
+  reason?: string,
+  /** The name the candidate picked in search (practice or DSO), shown in their list. */
+  label?: string
 ): Promise<Result> {
   const ctx = await getCandidateContext();
   if (!ctx.ok) return ctx;
+
+  // Resolve the pick to the DSO to block. A practice pick is looked up here,
+  // server-side, so the browser never learns which DSO owns it.
+  let dsoId = pick.startsWith("dso:") ? pick.slice(4) : pick;
+  if (pick.startsWith("loc:")) {
+    const { data: loc } = await createSupabaseServiceRoleClient()
+      .from("dso_locations")
+      .select("dso_id")
+      .eq("id", pick.slice(4))
+      .maybeSingle();
+    if (!loc?.dso_id) return { ok: false, error: "Couldn't find that office." };
+    dsoId = loc.dso_id as string;
+  }
 
   // Cap enforcement.
   const { count } = await ctx.supabase
@@ -204,6 +221,7 @@ export async function addBlockedEmployer(
       candidate_id: ctx.candidateId,
       dso_id: dsoId,
       reason_optional: reason?.trim() || null,
+      blocked_label: label?.trim().slice(0, 200) || null,
     });
 
   if (error) {
@@ -241,49 +259,108 @@ export async function removeBlockedEmployer(id: string): Promise<Result> {
 // ─────────────────────────────────────────────────────────────────────
 
 export interface DsoSearchResult {
+  /**
+   * Opaque pick token: "dso:<id>" or "loc:<practice id>". A practice result
+   * never carries its DSO's id to the browser, so two results can't be
+   * compared to work out a private affiliation. addBlockedEmployer resolves it.
+   */
   id: string;
+  /** What the candidate sees and picks: a DSO name or a practice name. */
   name: string;
-  slug: string | null;
-  practice_count: number | null;
-  headquarters_city: string | null;
-  headquarters_state: string | null;
+  /** One quiet line under the name: place, and the group only when public. */
+  detail: string | null;
+  kind: "dso" | "practice";
 }
 
+/**
+ * Find an employer to block by DSO name OR practice name. A practice that
+ * hides its DSO affiliation is shown by its own name only, never with the
+ * parent's (blocking it still blocks the whole DSO). Practices that hide even
+ * their own name are left out: listing them would confirm they use DSO Hire.
+ * Their staff are covered by "Hide my profile from my current employer",
+ * which matches on every practice name.
+ */
 export async function searchDsosForBlock(
   query: string
 ): Promise<{ ok: true; results: DsoSearchResult[] } | { ok: false; error: string }> {
   const ctx = await getCandidateContext();
   if (!ctx.ok) return { ok: false, error: ctx.error };
 
-  const trimmed = query.trim();
+  const trimmed = query.trim().replace(/[%_,()]/g, " ").trim();
   if (trimmed.length < 2) {
     return { ok: true, results: [] };
   }
 
-  // Pull active DSOs matching the query. ilike is fine at our scale.
-  const { data, error } = await ctx.supabase
-    .from("dsos")
-    .select("id, name, slug, practice_count, headquarters_city, headquarters_state")
-    .ilike("name", `%${trimmed}%`)
-    .eq("status", "active")
-    .order("name")
-    .limit(20);
+  const admin = createSupabaseServiceRoleClient();
+  const [dsoRes, locRes] = await Promise.all([
+    admin
+      .from("dsos")
+      .select("id, name, headquarters_city, headquarters_state, practice_count")
+      .ilike("name", `%${trimmed}%`)
+      .eq("status", "active")
+      .order("name")
+      .limit(12),
+    admin
+      .from("dso_locations")
+      .select("id, dso_id, name, city, state, public_dso_affiliation, anonymize_name, dsos!inner(name, status)")
+      .ilike("name", `%${trimmed}%`)
+      .eq("anonymize_name", false)
+      .eq("dsos.status", "active")
+      .order("name")
+      .limit(12),
+  ]);
 
-  if (error) {
-    console.error("[settings/privacy] searchDsosForBlock", error);
-    return { ok: false, error: "Couldn't search DSOs." };
+  if (dsoRes.error || locRes.error) {
+    console.error("[settings/privacy] searchDsosForBlock", dsoRes.error ?? locRes.error);
+    return { ok: false, error: "Couldn't search employers." };
   }
 
-  return {
-    ok: true,
-    results:
-      (data as DsoSearchResult[] | null)?.map((d) => ({
-        id: d.id,
-        name: d.name,
-        slug: d.slug,
-        practice_count: d.practice_count,
-        headquarters_city: d.headquarters_city,
-        headquarters_state: d.headquarters_state,
-      })) ?? [],
-  };
+  const place = (city: string | null, state: string | null) =>
+    [city, state].filter(Boolean).join(", ") || null;
+
+  const dsoResults: DsoSearchResult[] = ((dsoRes.data ?? []) as Array<{
+    id: string;
+    name: string;
+    headquarters_city: string | null;
+    headquarters_state: string | null;
+    practice_count: number | null;
+  }>).map((d) => ({
+    id: `dso:${d.id}`,
+    name: d.name,
+    detail:
+      [place(d.headquarters_city, d.headquarters_state), d.practice_count ? `${d.practice_count} practices` : null]
+        .filter(Boolean)
+        .join(" · ") || null,
+    kind: "dso",
+  }));
+
+  const seen = new Set(
+    ((dsoRes.data ?? []) as Array<{ id: string; name: string }>).map((d) => `${d.id}|${d.name.toLowerCase()}`)
+  );
+  const practiceResults: DsoSearchResult[] = [];
+  for (const l of (locRes.data ?? []) as unknown as Array<{
+    id: string;
+    dso_id: string;
+    name: string;
+    city: string | null;
+    state: string | null;
+    public_dso_affiliation: boolean;
+    dsos: { name: string } | Array<{ name: string }> | null;
+  }>) {
+    const key = `${l.dso_id}|${l.name.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const parent = Array.isArray(l.dsos) ? l.dsos[0]?.name : l.dsos?.name;
+    practiceResults.push({
+      id: `loc:${l.id}`,
+      name: l.name,
+      detail:
+        [place(l.city, l.state), l.public_dso_affiliation && parent ? `Part of ${parent}` : null]
+          .filter(Boolean)
+          .join(" · ") || null,
+      kind: "practice",
+    });
+  }
+
+  return { ok: true, results: [...dsoResults, ...practiceResults].slice(0, 20) };
 }
