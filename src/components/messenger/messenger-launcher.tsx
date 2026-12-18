@@ -1,7 +1,15 @@
 "use client";
 
 /**
- * MessengerLauncher — single bottom-right launcher (Option B, 2026-07-08).
+ * MessengerLauncher: the docked Messages | Help panel.
+ *
+ * 2026-12-18: no floating button any more. It sat on top of work (the last
+ * board column, sticky footers) and repeated the Inbox unread count, so six
+ * unread looked like twelve. The panel now opens from the quick-reply button
+ * beside Inbox in the sidebar (openMessenger("messages")) and from the "?"
+ * key (Help). The unread count lives in one place: the Inbox nav badge.
+ *
+ * History: single bottom-right launcher (Option B, 2026-07-08).
  * One FAB with the chat-bubble icon + live unread badge; opens a docked
  * panel with Messages | Help tabs. Replaces the separate ChatWidget FAB +
  * SupportLauncher "?" on the employer shell (candidate keeps its Help-only
@@ -17,12 +25,18 @@
  */
 
 import { useEffect, useState } from "react";
-import { MessageCircle, X } from "lucide-react";
+import { X } from "lucide-react";
 import { ChatPanel } from "@/components/chat/chat-widget";
 import { SupportContent } from "@/components/support/support-drawer";
-import { useInputFocused } from "@/lib/ui/floating-ui";
 
 type Tab = "messages" | "help";
+
+const OPEN_EVENT = "dsohire:open-messenger";
+
+/** Open the docked panel on a tab, from anywhere in the employer app. */
+export function openMessenger(tab: Tab = "messages") {
+  window.dispatchEvent(new CustomEvent<Tab>(OPEN_EVENT, { detail: tab }));
+}
 
 export function MessengerLauncher({
   dsoId,
@@ -36,7 +50,17 @@ export function MessengerLauncher({
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("messages");
   const [unread, setUnread] = useState(0);
-  const inputFocused = useInputFocused();
+
+  // The sidebar's quick-reply button (and anything else) opens us by event.
+  useEffect(() => {
+    function onOpen(e: Event) {
+      const next = (e as CustomEvent<Tab>).detail;
+      setTab(next === "help" ? "help" : "messages");
+      setOpen(true);
+    }
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_EVENT, onOpen);
+  }, []);
 
   // Global "?" opens Help (skip while typing — same guard as the old
   // SupportLauncher, which the /help page's OpenSupportButton relies on);
@@ -76,7 +100,7 @@ export function MessengerLauncher({
           "fixed bottom-0 right-6 z-[56] print:hidden" + (open ? "" : " hidden")
         }
       >
-        <div className="w-[380px] max-w-[calc(100vw-2rem)] h-[560px] max-h-[calc(100dvh-5rem)] bg-card border border-[var(--rule-strong)] border-b-0 shadow-2xl rounded-t-lg overflow-hidden flex flex-col">
+        <div className="w-[380px] max-w-[calc(100vw-2rem)] h-[560px] max-h-[calc(100dvh-5rem)] bg-card border border-[var(--rule-strong)] border-b-0 shadow-2xl overflow-hidden flex flex-col">
           {/* Tab strip (navy) — the panel's header bar. */}
           <div className="bg-hero text-hero-foreground flex items-stretch shrink-0">
             {TABS.map(({ key, label }) => {
@@ -97,7 +121,7 @@ export function MessengerLauncher({
                 >
                   {label}
                   {key === "messages" && unread > 0 && (
-                    <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-heritage text-primary-foreground text-2xs font-bold align-middle">
+                    <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-heritage text-primary-foreground text-2xs font-bold align-middle">
                       {unread > 99 ? "99+" : unread}
                     </span>
                   )}
@@ -145,27 +169,6 @@ export function MessengerLauncher({
         </div>
       </div>
 
-      {/* FAB — hidden while the panel is open (the panel's X closes). */}
-      {!open && (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Open messages and help"
-          title="Messages & help — press ? for help"
-          className={
-            "fixed bottom-5 right-6 z-[55] size-14 rounded-full bg-primary text-primary-foreground shadow-lg opacity-80 hover:opacity-100 focus-visible:opacity-100 hover:bg-primary/90 transition duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-heritage focus-visible:ring-offset-2 flex items-center justify-center print:hidden" +
-            // Yield on phones when a text field is focused (keeps desktop).
-            (inputFocused ? " max-lg:hidden" : "")
-          }
-        >
-          <MessageCircle className="size-6" />
-          {unread > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-heritage text-primary-foreground text-2xs font-bold flex items-center justify-center border-2 border-ivory">
-              {unread > 99 ? "99+" : unread}
-            </span>
-          )}
-        </button>
-      )}
     </>
   );
 }

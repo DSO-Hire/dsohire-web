@@ -16,7 +16,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { MessageSquareReply } from "lucide-react";
 import { Eyebrow } from "@/components/brand/eyebrow";
+import { openMessenger } from "@/components/messenger/messenger-launcher";
 import { isEmployerNavItemActive } from "./employer-nav-active";
 
 export interface RailNavItem {
@@ -52,12 +54,12 @@ export function EmployerRailNav({ groups }: { groups: RailNavGroup[] }) {
           {group.items.map((item) => {
             const isActive = isEmployerNavItemActive(pathname, item);
             return (
-              <li key={item.id}>
+              <li key={item.id} className="flex items-stretch">
                 <Link
                   href={item.href}
                   data-tip={item.label}
                   className={
-                    "rail-item group relative flex items-center gap-3 px-3 py-2 text-xs font-semibold tracking-[0.2px] border border-transparent transition-colors " +
+                    "rail-item group relative flex flex-1 min-w-0 items-center gap-3 px-3 py-2 text-xs font-semibold tracking-[0.2px] border border-transparent transition-colors " +
                     (isActive
                       ? "rail-item-on text-sidebar-foreground"
                       : "text-sidebar-foreground/80 hover:bg-sidebar-foreground/5 hover:text-sidebar-foreground")
@@ -74,6 +76,20 @@ export function EmployerRailNav({ groups }: { groups: RailNavGroup[] }) {
                     </span>
                   ) : null}
                 </Link>
+                {item.id === "inbox" && (
+                  // Quick reply: the docked Messages panel, without leaving
+                  // the page you're on. (Replaces the old floating button.)
+                  // rail-label hides it in the slim rail, like the labels.
+                  <button
+                    type="button"
+                    onClick={() => openMessenger("messages")}
+                    aria-label="Quick reply to candidates"
+                    title="Quick reply without leaving this page"
+                    className="rail-label shrink-0 px-2 text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-foreground/5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-heritage"
+                  >
+                    <MessageSquareReply className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
               </li>
             );
           })}
