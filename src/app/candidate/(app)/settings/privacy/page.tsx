@@ -47,7 +47,7 @@ export default async function CandidatePrivacyPage() {
     supabase
       .from("candidate_blocked_employers")
       .select(
-        "id, dso_id, reason_optional, created_at, dsos:dsos(name, slug)"
+        "id, dso_id, reason_optional, blocked_label, created_at, dsos:dsos(name, slug)"
       )
       .eq("candidate_id", candidateId)
       .order("created_at", { ascending: false }),
@@ -64,13 +64,15 @@ export default async function CandidatePrivacyPage() {
       id: string;
       dso_id: string;
       reason_optional: string | null;
+      blocked_label: string | null;
       created_at: string;
       dsos: { name: string; slug: string | null } | null;
     };
     return {
       id: r.id,
       dso_id: r.dso_id,
-      dso_name: r.dsos?.name ?? "(unknown DSO)",
+      // The name they picked (a practice may hide its group), else the DSO's.
+      dso_name: r.blocked_label ?? r.dsos?.name ?? "Blocked employer",
       dso_slug: r.dsos?.slug ?? null,
       reason_optional: r.reason_optional,
       created_at: r.created_at,

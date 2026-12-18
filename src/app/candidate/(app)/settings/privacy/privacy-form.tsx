@@ -327,14 +327,14 @@ function BlockListSection({ blocked }: { blocked: BlockedEmployer[] }) {
 
   const onAdd = (dso: DsoSearchResult) => {
     setError(null);
-    if (items.some((i) => i.dso_id === dso.id)) {
+    if (items.some((i) => i.dso_id === dso.id || i.dso_name.toLowerCase() === dso.name.toLowerCase())) {
       setQuery("");
       setResults([]);
       return;
     }
     setBusy(true);
     startWork(async () => {
-      const r = await addBlockedEmployer(dso.id);
+      const r = await addBlockedEmployer(dso.id, undefined, dso.name);
       setBusy(false);
       if (!r.ok) return setError(r.error);
       // Optimistic insertion — server doesn't return the new row, so we
@@ -345,7 +345,7 @@ function BlockListSection({ blocked }: { blocked: BlockedEmployer[] }) {
           id: `pending-${dso.id}`,
           dso_id: dso.id,
           dso_name: dso.name,
-          dso_slug: dso.slug,
+          dso_slug: null,
           reason_optional: null,
           created_at: new Date().toISOString(),
         },
@@ -369,8 +369,8 @@ function BlockListSection({ blocked }: { blocked: BlockedEmployer[] }) {
   return (
     <SectionCard
       icon={<Lock className="size-5 text-heritage" />}
-      title={`Blocked DSOs${items.length > 0 ? ` (${items.length})` : ""}`}
-      description="DSOs you don't want to surface to or be surfaced by. Up to 100. Practice-level only at launch — corporate-parent rollup ships in a follow-up."
+      title={`Blocked employers${items.length > 0 ? ` (${items.length})` : ""}`}
+      description="Offices or dental groups you never want to find you or contact you. Blocking an office blocks its whole group. Up to 100."
     >
       <div className="relative">
         <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm focus-within:border-heritage focus-within:ring-1 focus-within:ring-heritage">
@@ -379,7 +379,7 @@ function BlockListSection({ blocked }: { blocked: BlockedEmployer[] }) {
             type="text"
             value={query}
             onChange={(e) => runSearch(e.target.value)}
-            placeholder="Search a DSO by name…"
+            placeholder="Search an office or dental group…"
             className="flex-1 outline-none placeholder:text-meta-foreground"
             disabled={items.length >= 100}
           />
@@ -399,17 +399,9 @@ function BlockListSection({ blocked }: { blocked: BlockedEmployer[] }) {
                       <span className="block font-medium text-foreground">
                         {dso.name}
                       </span>
-                      <span className="text-xs text-muted-foreground">
-                        {[
-                          dso.headquarters_city,
-                          dso.headquarters_state,
-                        ]
-                          .filter(Boolean)
-                          .join(", ") || "Location not set"}
-                        {dso.practice_count
-                          ? ` · ${dso.practice_count} practices`
-                          : ""}
-                      </span>
+                      {dso.detail && (
+                        <span className="text-xs text-muted-foreground">{dso.detail}</span>
+                      )}
                     </span>
                     <span className="text-xs font-medium text-heritage">
                       Block
@@ -424,7 +416,7 @@ function BlockListSection({ blocked }: { blocked: BlockedEmployer[] }) {
 
       {items.length === 0 ? (
         <p className="mt-3 text-sm italic text-muted-foreground">
-          No DSOs blocked yet.
+          No employers blocked yet.
         </p>
       ) : (
         <ul className="mt-3 flex flex-wrap gap-2">
@@ -606,20 +598,16 @@ function ViewAsDsoCard() {
   return (
     <SectionCard
       icon={<Eye className="size-5 text-heritage" />}
-      title="View as a DSO"
-      description="See exactly what an employer sees before they get any of your contact info or full name."
+      title="See what employers see"
+      description="Your profile exactly as an employer sees it, with these privacy settings applied, before and after you apply."
     >
       <Link
-        href="/candidate/profile?as=dso"
+        href="/candidate/profile/preview"
         className="inline-flex items-center gap-2 rounded-md border border-heritage/40 bg-card px-4 py-2 text-sm font-medium text-foreground hover:border-heritage"
       >
         <ExternalLink className="size-4 text-heritage" />
-        Open my profile in DSO view
+        Open the employer view
       </Link>
-      <p className="mt-2 text-xs text-muted-foreground">
-        Coming soon — preview rendering ships in a follow-up. The link is
-        live so you can bookmark it now.
-      </p>
     </SectionCard>
   );
 }

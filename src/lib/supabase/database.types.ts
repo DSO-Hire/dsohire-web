@@ -1411,6 +1411,7 @@ export type Database = {
       }
       candidate_blocked_employers: {
         Row: {
+          blocked_label: string | null
           candidate_id: string
           created_at: string
           dso_id: string
@@ -1418,6 +1419,7 @@ export type Database = {
           reason_optional: string | null
         }
         Insert: {
+          blocked_label?: string | null
           candidate_id: string
           created_at?: string
           dso_id: string
@@ -1425,6 +1427,7 @@ export type Database = {
           reason_optional?: string | null
         }
         Update: {
+          blocked_label?: string | null
           candidate_id?: string
           created_at?: string
           dso_id?: string

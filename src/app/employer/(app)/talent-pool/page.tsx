@@ -149,7 +149,8 @@ export default async function TalentPoolPage({ searchParams }: PageProps) {
         full_name: masked
           ? anonymousDisplayLabel(c ?? {})
           : c?.full_name ?? null,
-        headline: c?.headline ?? null,
+        // Free text often names the current office: hidden while anonymous.
+        headline: masked ? null : c?.headline ?? null,
         current_title: c?.current_title ?? null,
         years_experience: c?.years_experience ?? null,
         avatar_url: masked ? null : c?.avatar_url ?? null,
@@ -392,6 +393,8 @@ export default async function TalentPoolPage({ searchParams }: PageProps) {
       return {
         ...r,
         full_name: masked ? anonymousDisplayLabel(r) : r.full_name,
+        // Free text often names the current office: hidden while anonymous.
+        headline: masked ? null : r.headline,
         avatar_url: masked ? null : r.avatar_url,
         cert_kinds: certKindsByCand.get(r.id) ?? [],
         saved: savedSet.has(r.id),
