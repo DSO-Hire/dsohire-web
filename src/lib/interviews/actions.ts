@@ -78,6 +78,7 @@ import {
 } from "@/lib/integrations/calendar-push";
 import { getDisplayedDsoName } from "@/lib/dso/affiliation-display";
 import { greetingFirstName } from "@/lib/candidate/name";
+import { getJobAudience } from "@/lib/notifications/job-audience";
 
 export interface InterviewActionResult {
   ok: boolean;
@@ -517,8 +518,8 @@ export async function bookInterviewSlot(
           },
         })
       : null;
-    const dsoNameForCandidate =
-      candidateDisplayed?.name || dsoNameCorporate;
+    // Neutral on a failed lookup: never fall back to the corporate name.
+    const dsoNameForCandidate = candidateDisplayed?.name || "the practice";
 
     // Email candidate
     const contact = await resolveCandidateContact(
@@ -564,7 +565,15 @@ export async function bookInterviewSlot(
         .select("auth_user_id, full_name, role, preferred_timezone")
         .eq("dso_id", dsoId)
         .in("role", ["owner", "admin", "recruiter", "hiring_manager"]);
-      for (const m of (members ?? []) as Array<{
+      // Only teammates who can see this job (confidential + office scope).
+      const allowed = new Set(
+        jobIdForViewer
+          ? (await getJobAudience({ jobId: jobIdForViewer, dsoId }, admin)).map((a) => a.authUserId)
+          : []
+      );
+      for (const m of ((members ?? []) as Array<{ auth_user_id: string }>).filter((x) =>
+        allowed.has(x.auth_user_id)
+      ) as Array<{
         auth_user_id: string;
         full_name: string | null;
         role: string;

@@ -38,6 +38,8 @@ import {
   type RuleFacts,
   type StageChangedEvent,
 } from "./types";
+import { authUserCanAccessJob } from "@/lib/notifications/job-audience";
+import { isBlocked } from "@/lib/sourcing/blocklist";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dsohire.com";
 
@@ -360,6 +362,11 @@ async function runNurtureEmail(
   }
 
   const admin = createSupabaseServiceRoleClient();
+  // A candidate who blocked this employer gets no nurture email, even about
+  // a job they applied to (fails safe: unknown block state = skip).
+  if (await isBlocked(admin, event.dsoId, event.candidateId)) {
+    return { action_kind: "email_candidate_nurture", status: "skipped", note: "candidate blocked employer" };
+  }
   const { data: cand } = await admin
     .from("candidates")
     .select("first_name, full_name, auth_user_id")
@@ -383,12 +390,14 @@ async function runNurtureEmail(
   // the corporate DSO name, when the DSO has masking on. Same posture as the
   // offer flow. Raw dsos.name here was an affiliation leak.
   let dsoName = "the hiring team";
+  let isCorporate = false;
   try {
     const displayed = await getDisplayedDsoName({
       jobId: event.jobId,
       viewer: { role: "candidate", applicationId: event.applicationId },
     });
     if (displayed.name) dsoName = displayed.name;
+    isCorporate = displayed.isCorporate;
   } catch (e) {
     console.warn("[automations] nurture dso name resolve failed", e);
   }
@@ -400,7 +409,7 @@ async function runNurtureEmail(
   const subject = fill(rawSubject);
   const body = fill(rawBody);
   const applicationUrl = `${SITE_URL}/candidate/applications/${event.applicationId}`;
-  const replyTo = await resolveCandidateReplyTo(event.dsoId);
+  const replyTo = await resolveCandidateReplyTo(event.dsoId, { masked: !isCorporate });
 
   await dispatchNotification({
     userId: authUserId,
@@ -453,6 +462,14 @@ async function runNotifyTeammate(
   const authUserId = (teammate?.auth_user_id as string | null) ?? null;
   if (!authUserId) {
     return { action_kind: "notify_teammate", status: "skipped", note: "teammate not found" };
+  }
+  // The teammate must be able to see this job (confidential search,
+  // hiring-manager offices), or the email itself would reveal it.
+  if (
+    !event.jobId ||
+    !(await authUserCanAccessJob({ authUserId, jobId: event.jobId, dsoId: event.dsoId }, admin))
+  ) {
+    return { action_kind: "notify_teammate", status: "skipped", note: "no access to job" };
   }
 
   const { data: authResp, error: authErr } =

@@ -38,6 +38,9 @@ import { recordGoal } from "@/lib/analytics/record-goal";
 import { after } from "next/server";
 import { scheduleFounderAlertFlush } from "@/lib/founder-alerts/flush";
 import { parseResumeForApplication } from "@/lib/resume/parse-on-apply";
+import { getDisplayedDsoName } from "@/lib/dso/affiliation-display";
+import { getJobAudience } from "@/lib/notifications/job-audience";
+import { resolveCandidateReplyTo } from "@/lib/email/candidate-reply-to";
 
 export interface GuestApplyState {
   ok: boolean;
@@ -413,34 +416,47 @@ export async function submitGuestApplication(
     .select("name")
     .eq("id", job.dso_id as string)
     .maybeSingle();
+  // Corporate name: employer-facing subject lines only.
   const dsoName = (dsoRow?.name as string | undefined) ?? "the practice";
 
-  after(() => sendEmail({
-    to: email,
-    subject: `Application received: ${job.title as string}`,
-    template: "candidate.application_received.guest",
-    replyTo: "cam@dsohire.com",
-    relatedDsoId: job.dso_id as string,
-    relatedCandidateId: candidateId,
-    react: ApplicationReceived({
-      candidateName: composeName({ first_name: firstName, last_name: lastName }),
-      jobTitle: job.title as string,
-      dsoName,
-      trackingUrl: claimUrl,
-    }),
-  }));
+  after(async () => {
+    // What the guest may see: the shared affiliation helper (private
+    // locations, anonymized offices, reveal policy). Neutral on failure.
+    let candidateDsoName = "the hiring team";
+    let isCorporate = false;
+    try {
+      const displayed = await getDisplayedDsoName({
+        jobId: job.id as string,
+        viewer: { role: "candidate", applicationId },
+      });
+      candidateDsoName = displayed.name;
+      isCorporate = displayed.isCorporate;
+    } catch (err) {
+      console.warn("[guest-apply] display name lookup failed", err);
+    }
+    await sendEmail({
+      to: email,
+      subject: `Application received: ${job.title as string}`,
+      template: "candidate.application_received.guest",
+      replyTo: await resolveCandidateReplyTo(job.dso_id as string, { masked: !isCorporate }),
+      relatedDsoId: job.dso_id as string,
+      relatedCandidateId: candidateId,
+      react: ApplicationReceived({
+        candidateName: composeName({ first_name: firstName, last_name: lastName }),
+        jobTitle: job.title as string,
+        dsoName: candidateDsoName,
+        trackingUrl: claimUrl,
+      }),
+    });
+  });
 
   // Notify DSO members.
   after(async () => {
     try {
-      const { data: members } = await admin
-        .from("dso_users")
-        .select("auth_user_id, full_name")
-        .eq("dso_id", job.dso_id as string);
-      const recipients = (members ?? []) as Array<{
-        auth_user_id: string;
-        full_name: string | null;
-      }>;
+      // Teammates who can see this job (confidential + office scope).
+      const recipients = (
+        await getJobAudience({ jobId: job.id as string, dsoId: job.dso_id as string }, admin)
+      ).map((m) => ({ auth_user_id: m.authUserId, full_name: m.fullName }));
       const employerApplicationUrl = `${SITE_URL}/employer/applications/${applicationId}`;
       for (const m of recipients) {
         try {

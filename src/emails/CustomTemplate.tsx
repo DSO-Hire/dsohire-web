@@ -11,6 +11,7 @@
 
 import type { ReactElement } from "react";
 import { Layout } from "./components/Layout";
+import { brand } from "./lib/brand";
 
 interface CustomTemplateProps {
   /** Plain-text preview shown in the inbox list (unrendered). */
@@ -27,7 +28,7 @@ export function CustomTemplate({
   // inject the sanitized HTML directly as a child div. No interactive
   // script tags or inline event handlers can survive the sanitizer.
   return (
-    <Layout previewText={previewText}>
+    <Layout audience="candidate" previewText={previewText}>
       <div
         style={customBody}
         dangerouslySetInnerHTML={{ __html: bodyHtml }}
@@ -36,14 +37,21 @@ export function CustomTemplate({
   );
 }
 
+CustomTemplate.PreviewProps = {
+  previewText: "A note from the hiring team",
+  bodyHtml:
+    "<p>Hi Maria,</p><p>Thanks for applying. We'd love to set up a time to talk this week.</p><p>Jeremy</p>",
+} satisfies CustomTemplateProps;
+
 export default CustomTemplate;
 
 /* ───── styles ─────
    Match the typographic feel of the existing React Email components so a
    custom template doesn't visually drift from the system defaults. */
 
+// The DSO's own words: rendered exactly as written, only the type is set.
 const customBody = {
-  color: "#14233F",
-  fontSize: "15px",
+  color: brand.ink,
+  fontSize: "16px",
   lineHeight: "1.65",
 };

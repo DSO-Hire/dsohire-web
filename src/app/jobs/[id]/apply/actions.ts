@@ -34,6 +34,8 @@ import { after } from "next/server";
 import { readResumeFitChoice } from "@/lib/practice-fit/from-resume";
 import { runAutomationsForEvent } from "@/lib/automations/engine";
 import { resolveCandidateReplyTo } from "@/lib/email/candidate-reply-to";
+import { getDisplayedDsoName } from "@/lib/dso/affiliation-display";
+import { getJobAudience } from "@/lib/notifications/job-audience";
 import { ApplicationReceived } from "@/emails/candidate/ApplicationReceived";
 import { NewApplication } from "@/emails/employer/NewApplication";
 import type { ScreeningQuestion } from "./types";
@@ -801,7 +803,7 @@ async function sendApplicationEmails(
         admin
           .from("job_locations")
           .select(
-            "location:dso_locations(name, city, state, public_dso_affiliation)"
+            "location:dso_locations(name, city, state, public_dso_affiliation, anonymize_name)"
           )
           .eq("job_id", params.jobId),
         admin.auth.admin.getUserById(params.candidateAuthUserId),
@@ -813,53 +815,48 @@ async function sendApplicationEmails(
         city: string | null;
         state: string | null;
         public_dso_affiliation: boolean;
+        anonymize_name: boolean;
       } | null;
     }>)
       .map((row) => row.location)
       .filter((l): l is NonNullable<typeof l> => l !== null);
 
+    // Employers see real office names; candidates see an anonymized office
+    // as "Dental Office in {city}", the same rule the job page uses.
     const jobLocationsLabel = formatJobLocations(allLocs);
+    const candidateLocationsLabel = formatJobLocations(
+      allLocs.map((l) =>
+        l.anonymize_name
+          ? { ...l, name: l.city ? `Dental Office in ${l.city}` : "A dental office" }
+          : l
+      )
+    );
 
     const dsoName = (dso?.name as string | undefined) ?? "your DSO";
 
-    // Affiliation display for the candidate confirmation email
-    // (Phase 4.5.b launch-blocker). At apply time, the application is
-    // fresh (status='new', affiliation_revealed=false), so:
-    //   - Public job → DSO name
-    //   - Private job + policy=never|after_hire|per_application →
-    //     practice name (single-loc) or "Multiple locations"
-    // The "after_hire" policy can flip later when status changes;
-    // future status-change emails would re-run this logic. Per Cam's
-    // 2026-05-08 direction, only NEW emails use the affiliation
-    // wrapper; the receipt email runs once at apply time.
-    const allLocsPublic =
-      allLocs.length === 0 || allLocs.every((l) => l.public_dso_affiliation);
-    const policy =
-      ((dso?.affiliation_reveal_policy as
-        | "never"
-        | "after_hire"
-        | "per_application"
-        | undefined) ?? "never");
-    // For a fresh application, only `never` reveals (it can't); after_hire
-    // requires status='hired' which isn't the case yet; per_application
-    // requires the bit flipped which isn't either. So when the job is
-    // private, the email always uses the masked name.
-    const policyAllowsRevealAtApply = false; // see comment above
-    const singlePracticeName =
-      allLocs.length === 1 ? allLocs[0]!.name : null;
-    const displayedEmployerName = allLocsPublic
-      ? dsoName
-      : policyAllowsRevealAtApply
-        ? dsoName
-        : (singlePracticeName ?? "Multiple locations");
-    // Suppress unused warning — `policy` is reserved for the
-    // status-change email wave we'll wire next.
-    void policy;
+    // What the candidate may see as the employer's name: the shared
+    // affiliation helper (private locations, anonymized offices, scope,
+    // reveal policy). A failed lookup falls back to a neutral label, never
+    // the corporate name.
+    let displayedEmployerName = "the hiring team";
+    let displayIsCorporate = false;
+    try {
+      const displayed = await getDisplayedDsoName({
+        jobId: params.jobId,
+        viewer: { role: "candidate", applicationId: params.applicationId },
+      });
+      displayedEmployerName = displayed.name;
+      displayIsCorporate = displayed.isCorporate;
+    } catch (err) {
+      console.warn("[apply] display name lookup failed", err);
+    }
     const candidateEmail = candidateAuthUser?.data?.user?.email ?? null;
     const candidateDisplayName = params.candidateName?.trim() || "there";
     // Reply-To routes candidate replies to the DSO (configured careers inbox
     // or owner email), never the platform founder. Was hardcoded before.
-    const candidateReplyTo = await resolveCandidateReplyTo(params.dsoId);
+    const candidateReplyTo = await resolveCandidateReplyTo(params.dsoId, {
+      masked: !displayIsCorporate,
+    });
 
     /* ── Email 1: candidate confirmation ──
        Phase 4.5.f: dispatchCandidateEmail() short-circuits to a custom
@@ -874,6 +871,7 @@ async function sendApplicationEmails(
         recipientUserId: params.candidateAuthUserId,
         recipientEmail: candidateEmail,
         displayDsoName: displayedEmployerName,
+        displayIsCorporate,
         candidate: {
           first_name: firstName,
           full_name: candidateDisplayName,
@@ -882,7 +880,7 @@ async function sendApplicationEmails(
         job: {
           title: params.jobTitle,
           url: `${SITE_URL}/jobs/${params.jobId}`,
-          location_name: jobLocationsLabel || null,
+          location_name: candidateLocationsLabel || null,
         },
         relatedDsoId: params.dsoId,
         relatedCandidateId: params.candidateId,
@@ -899,18 +897,12 @@ async function sendApplicationEmails(
       });
     }
 
-    /* ── Email 2: every DSO member ── */
-    const { data: dsoMembers } = await admin
-      .from("dso_users")
-      .select("auth_user_id, full_name, role")
-      .eq("dso_id", params.dsoId);
-
-    const memberRows =
-      (dsoMembers ?? []) as Array<{
-        auth_user_id: string;
-        full_name: string | null;
-        role: string;
-      }>;
+    /* ── Email 2: teammates who can see this job ──
+       Same rule as the app: confidential jobs reach only owners, admins and
+       assigned teammates; hiring managers only hear about their offices. */
+    const memberRows = (
+      await getJobAudience({ jobId: params.jobId, dsoId: params.dsoId }, admin)
+    ).map((m) => ({ auth_user_id: m.authUserId, full_name: m.fullName, role: m.role }));
 
     if (memberRows.length === 0) return;
 

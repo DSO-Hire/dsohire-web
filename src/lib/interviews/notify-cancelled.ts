@@ -10,6 +10,7 @@ import { InterviewCancelled } from "@/emails/InterviewCancelled";
 import { candidateLink, resolveCandidateContact } from "@/lib/candidate/contact";
 import { greetingFirstName } from "@/lib/candidate/name";
 import { getDisplayedDsoName } from "@/lib/dso/affiliation-display";
+import { getJobAudience } from "@/lib/notifications/job-audience";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dsohire.com";
 
@@ -62,7 +63,11 @@ export async function notifyInterviewCancelled(args: {
         .select("auth_user_id, full_name, preferred_timezone")
         .eq("dso_id", dsoId)
         .in("role", ["owner", "admin", "recruiter", "hiring_manager"]);
-      for (const m of members ?? []) {
+      // Only teammates who can see this job (confidential + office scope).
+      const allowed = new Set(
+        (await getJobAudience({ jobId: app.job_id as string, dsoId }, admin)).map((a) => a.authUserId)
+      );
+      for (const m of (members ?? []).filter((x) => allowed.has(x.auth_user_id as string))) {
         const { data: auth } = await admin.auth.admin.getUserById(m.auth_user_id as string);
         const to = auth?.user?.email;
         if (!to) continue;

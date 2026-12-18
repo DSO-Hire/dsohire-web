@@ -1,18 +1,20 @@
 /**
- * WeeklyDigest (employer) — Monday-morning roundup of the past week.
- *
- * Sent every Monday at 8am US Central via Vercel cron
- * (/api/cron/weekly-digest). Hits each dso_users.role IN ('owner',
- * 'admin') user once. Suppresses if there's truly nothing to report
- * (no apps, no hires, no stale candidates) to avoid empty-noise emails.
- *
- * Phase 5C / E6.10. Reuses Layout + PrimaryButton.
+ * WeeklyDigest (employer owners and admins): the week's hiring numbers, the
+ * most-applied jobs and candidates who have waited too long. Commercial-style
+ * mail: postal address plus one-click unsubscribe.
  */
 
-import { Heading, Section, Text } from "@react-email/components";
 import { Layout } from "../components/Layout";
-import { PrimaryButton } from "../components/PrimaryButton";
 import { brand } from "../lib/brand";
+import {
+  Action,
+  Headline,
+  ItemList,
+  Paragraph,
+  SectionHeading,
+  StatRow,
+  StatusLabel,
+} from "../components/kit";
 
 export interface WeeklyDigestTopJob {
   title: string;
@@ -51,7 +53,7 @@ export interface WeeklyDigestProps {
 export function WeeklyDigest({
   recipientFirstName = "there",
   dsoName = "your DSO",
-  weekRangeLabel = "May 5 – May 11",
+  weekRangeLabel = "May 5 to May 11",
   applicationsThisWeek = 0,
   applicationsLastWeek = 0,
   hiresThisWeek = 0,
@@ -62,237 +64,77 @@ export function WeeklyDigest({
   unsubscribeUrl,
 }: WeeklyDigestProps) {
   const delta = applicationsThisWeek - applicationsLastWeek;
-  const deltaLabel =
-    delta === 0
-      ? "flat week-over-week"
-      : delta > 0
-        ? `+${delta} vs last week`
-        : `${delta} vs last week`;
-
+  const deltaLabel = delta === 0 ? "same as last week" : delta > 0 ? `+${delta} vs last week` : `${delta} vs last week`;
+  const quiet = applicationsThisWeek === 0 && hiresThisWeek === 0;
+  const named = recipientFirstName && recipientFirstName !== "there";
   return (
-    <Layout previewText={`${dsoName} · ${applicationsThisWeek} apps · ${hiresThisWeek} hire${hiresThisWeek === 1 ? "" : "s"} this week`}>
-      <Text style={eyebrow}>Weekly digest · {weekRangeLabel}</Text>
-      <Heading style={heading}>
-        {applicationsThisWeek === 0 && hiresThisWeek === 0
-          ? `A quiet week at ${dsoName}.`
-          : `${dsoName} · this week`}
-      </Heading>
-      <Text style={paragraph}>
-        Hi {recipientFirstName}, here&apos;s how hiring moved at{" "}
-        <strong style={strong}>{dsoName}</strong>{" "}over the past 7 days.
-      </Text>
-
-      <Section style={tilesRow}>
-        <Section style={tile}>
-          <Text style={tileLabel}>Apps</Text>
-          <Text style={tileValue}>{applicationsThisWeek}</Text>
-          <Text style={tileSecondary}>{deltaLabel}</Text>
-        </Section>
-        <Section style={tile}>
-          <Text style={tileLabel}>Hires</Text>
-          <Text style={tileValue}>{hiresThisWeek}</Text>
-          <Text style={tileSecondary}>this week</Text>
-        </Section>
-        <Section style={tile}>
-          <Text style={tileLabel}>Open roles</Text>
-          <Text style={tileValue}>{openRoles}</Text>
-          <Text style={tileSecondary}>currently active</Text>
-        </Section>
-      </Section>
-
+    <Layout
+      audience="employer"
+      commercial
+      previewText={`${applicationsThisWeek} applications and ${hiresThisWeek} hire${hiresThisWeek === 1 ? "" : "s"} this week`}
+      reason={`You're getting this because you're an owner or admin on ${dsoName}.`}
+      unsubscribe={{
+        href: unsubscribeUrl ?? brand.employerEmailSettingsUrl,
+        label: "Unsubscribe from weekly digests",
+      }}
+    >
+      <StatusLabel>Your week · {weekRangeLabel}</StatusLabel>
+      <Headline>{quiet ? "A quiet week" : "Here's your hiring week"}</Headline>
+      <Paragraph>
+        {named ? `${recipientFirstName}, here's` : "Here's"} how hiring moved at {dsoName} over the past 7 days.
+      </Paragraph>
+      <StatRow
+        stats={[
+          { label: "Applications", value: applicationsThisWeek, note: deltaLabel },
+          { label: "Hires", value: hiresThisWeek },
+          { label: "Open roles", value: openRoles },
+        ]}
+      />
       {topJobs.length > 0 && (
-        <Section style={listSection}>
-          <Text style={sectionTitle}>Top jobs this week</Text>
-          {topJobs.map((job) => (
-            <Text key={job.url} style={listRow}>
-              <a href={job.url} style={inlineLinkBold}>
-                {job.title}
-              </a>{" "}
-              <span style={listMeta}>· {job.apps_this_week} apps</span>
-            </Text>
-          ))}
-        </Section>
+        <>
+          <SectionHeading>Most applied this week</SectionHeading>
+          <ItemList
+            items={topJobs.map((job) => ({
+              title: job.title,
+              href: job.url,
+              meta: `${job.apps_this_week} application${job.apps_this_week === 1 ? "" : "s"}`,
+            }))}
+          />
+        </>
       )}
-
       {staleCandidates.length > 0 && (
-        <Section style={listSection}>
-          <Text style={sectionTitle}>
-            Candidates sitting more than 14 days
-          </Text>
-          <Text style={smallParagraph}>
-            Worth a nudge: the longer an applicant waits, the more
-            likely they accept somewhere else.
-          </Text>
-          {staleCandidates.map((c) => (
-            <Text key={c.url} style={listRow}>
-              <a href={c.url} style={inlineLinkBold}>
-                {c.name}
-              </a>{" "}
-              <span style={listMeta}>
-                · {c.job_title} · {c.stage_label} · {c.days_in_stage}d
-              </span>
-            </Text>
-          ))}
-        </Section>
+        <>
+          <SectionHeading>Waiting more than 14 days</SectionHeading>
+          <ItemList
+            items={staleCandidates.map((c) => ({
+              title: c.name,
+              href: c.url,
+              meta: `${c.job_title} · ${c.stage_label} · ${c.days_in_stage} days`,
+            }))}
+          />
+        </>
       )}
-
-      <Section style={buttonWrap}>
-        <PrimaryButton href={dashboardUrl}>
-          Open the dashboard
-        </PrimaryButton>
-      </Section>
-
-      <Text style={smallParagraph}>
-        You&apos;re receiving this because you&apos;re an owner or admin on{" "}
-        {dsoName}.{" "}
-        {unsubscribeUrl ? (
-          <>
-            <a href={unsubscribeUrl} style={inlineLink}>
-              Unsubscribe from weekly digests
-            </a>{" "}
-            or manage all{" "}
-            <a
-              href={`${brand.siteUrl}/employer/settings/notifications`}
-              style={inlineLink}
-            >
-              notification preferences
-            </a>
-            .
-          </>
-        ) : (
-          <>
-            To unsubscribe from weekly digests, update your{" "}
-            <a
-              href={`${brand.siteUrl}/employer/settings/notifications`}
-              style={inlineLink}
-            >
-              notification preferences
-            </a>
-            .
-          </>
-        )}
-      </Text>
+      <Action href={dashboardUrl} label="Open the dashboard" />
     </Layout>
   );
 }
 
+WeeklyDigest.PreviewProps = {
+  recipientFirstName: "Jeremy",
+  dsoName: "Secure Dentures and Implants",
+  weekRangeLabel: "Dec 11 to Dec 17",
+  applicationsThisWeek: 7,
+  applicationsLastWeek: 4,
+  hiresThisWeek: 1,
+  openRoles: 3,
+  topJobs: [
+    { title: "Front Desk Coordinator", apps_this_week: 4, url: "https://dsohire.com/employer/dashboard" },
+    { title: "Associate Dentist", apps_this_week: 3, url: "https://dsohire.com/employer/dashboard" },
+  ],
+  staleCandidates: [
+    { name: "Sam Rivera", job_title: "Associate Dentist", stage_label: "Reviewed", days_in_stage: 16, url: "https://dsohire.com/employer/dashboard" },
+  ],
+  dashboardUrl: "https://dsohire.com/employer/dashboard",
+} satisfies WeeklyDigestProps;
+
 export default WeeklyDigest;
-
-/* ───── styles ───── */
-
-const eyebrow = {
-  color: brand.heritageDeep,
-  fontSize: "10px",
-  fontWeight: 700,
-  letterSpacing: "2.5px",
-  textTransform: "uppercase" as const,
-  margin: "0 0 12px",
-};
-
-const heading = {
-  color: brand.ink,
-  fontSize: "24px",
-  fontWeight: 800,
-  letterSpacing: "-0.6px",
-  lineHeight: "1.2",
-  margin: "0 0 16px",
-};
-
-const paragraph = {
-  color: brand.ink,
-  fontSize: "15px",
-  lineHeight: "1.6",
-  margin: "0 0 24px",
-};
-
-const strong = {
-  fontWeight: 700,
-  color: brand.ink,
-};
-
-const tilesRow = {
-  display: "table" as const,
-  width: "100%",
-  borderCollapse: "collapse" as const,
-  margin: "8px 0 28px",
-};
-
-const tile = {
-  display: "table-cell" as const,
-  width: "33.33%",
-  backgroundColor: brand.cream,
-  borderLeft: `3px solid ${brand.heritage}`,
-  padding: "14px 18px",
-  verticalAlign: "top" as const,
-};
-
-const tileLabel = {
-  color: brand.heritageDeep,
-  fontSize: "9px",
-  fontWeight: 700,
-  letterSpacing: "1.5px",
-  textTransform: "uppercase" as const,
-  margin: "0 0 6px",
-};
-
-const tileValue = {
-  color: brand.ink,
-  fontSize: "26px",
-  fontWeight: 800,
-  letterSpacing: "-0.6px",
-  lineHeight: "1",
-  margin: "0 0 4px",
-};
-
-const tileSecondary = {
-  color: brand.slate,
-  fontSize: "11px",
-  margin: "0",
-};
-
-const listSection = {
-  margin: "24px 0",
-  padding: "0",
-};
-
-const sectionTitle = {
-  color: brand.heritageDeep,
-  fontSize: "10px",
-  fontWeight: 700,
-  letterSpacing: "2px",
-  textTransform: "uppercase" as const,
-  margin: "0 0 8px",
-};
-
-const listRow = {
-  color: brand.ink,
-  fontSize: "14px",
-  lineHeight: "1.6",
-  margin: "0 0 4px",
-};
-
-const listMeta = {
-  color: brand.slate,
-};
-
-const buttonWrap = {
-  margin: "28px 0 8px",
-};
-
-const smallParagraph = {
-  color: brand.slate,
-  fontSize: "13px",
-  lineHeight: "1.6",
-  margin: "0 0 16px",
-};
-
-const inlineLink = {
-  color: brand.heritageDeep,
-  textDecoration: "underline",
-};
-
-const inlineLinkBold = {
-  color: brand.ink,
-  textDecoration: "underline",
-  fontWeight: 700,
-};

@@ -1,15 +1,11 @@
 /**
- * InterviewBooked (shared) — confirmation email sent to BOTH the
- * candidate and each DSO admin after a slot is booked.
- *
- * Audience flag swaps a few copy bits; the rest of the layout is
- * identical so both parties read the same source of truth.
+ * InterviewBooked (shared): confirmation sent to the candidate and each
+ * hiring-team member after a slot is booked. `dsoName` is masked by the
+ * caller for the candidate copy.
  */
 
-import { Heading, Section, Text } from "@react-email/components";
 import { Layout } from "./components/Layout";
-import { PrimaryButton } from "./components/PrimaryButton";
-import { brand } from "./lib/brand";
+import { Action, FinePrint, Headline, Paragraph, StatusLabel, SummaryCard } from "./components/kit";
 
 export interface InterviewBookedProps {
   recipientName?: string | null;
@@ -22,37 +18,26 @@ export interface InterviewBookedProps {
   kindLabel: string;
   locationText: string | null;
   detailUrl: string;
-  /**
-   * IANA timezone the recipient prefers (e.g. "America/Chicago"). Threaded
-   * through `formatStart` so the email renders the interview time in the
-   * viewer's TZ instead of falling back to the Vercel Node runtime's UTC.
-   * Default is the US-centric America/Chicago — matches the column default
-   * added in migration 20260518000001.
-   */
+  /** IANA timezone the recipient prefers; defaults to America/Chicago. */
   recipientTimezone?: string;
 }
 
-function formatStart(
-  iso: string,
-  timezone: string
-): { line1: string; line2: string } {
+export function formatInterviewTime(iso: string, timezone: string): string {
   const d = new Date(iso);
-  return {
-    line1: d.toLocaleString("en-US", {
-      timeZone: timezone,
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-      year: "numeric",
-    }),
-    line2: d.toLocaleString("en-US", {
-      timeZone: timezone,
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-      timeZoneName: "short",
-    }),
-  };
+  const day = d.toLocaleString("en-US", {
+    timeZone: timezone,
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+  const time = d.toLocaleString("en-US", {
+    timeZone: timezone,
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZoneName: "short",
+  });
+  return `${day} at ${time}`;
 }
 
 export function InterviewBooked({
@@ -68,137 +53,54 @@ export function InterviewBooked({
   detailUrl,
   recipientTimezone = "America/Chicago",
 }: InterviewBookedProps) {
-  const greeting = recipientName ? `Hi ${recipientName},` : "Hi,";
-  const { line1, line2 } = formatStart(startAtIso, recipientTimezone);
-
-  const headlineText =
-    audience === "candidate"
-      ? `Your interview with ${dsoName} is confirmed.`
-      : `${candidateName ?? "Candidate"} booked their interview.`;
-  const previewText =
-    audience === "candidate"
-      ? `Interview confirmed: ${line1}`
-      : `Interview booked with ${candidateName ?? "candidate"}`;
-
+  const when = formatInterviewTime(startAtIso, recipientTimezone);
+  const candidate = audience === "candidate";
   return (
-    <Layout previewText={previewText}>
-      <Text style={eyebrow}>Interview confirmed · {kindLabel}</Text>
-      <Heading style={heading}>{greeting}</Heading>
-      <Text style={paragraph}>{headlineText}</Text>
-
-      <Section style={cardSection}>
-        <Text style={cardLabel}>When</Text>
-        <Text style={whenLine1}>{line1}</Text>
-        <Text style={whenLine2}>
-          {line2} · {durationMinutes} minutes
-        </Text>
-        {audience === "employer" && candidateName && (
-          <>
-            <Text style={cardLabel}>Candidate</Text>
-            <Text style={cardValue}>{candidateName}</Text>
-          </>
-        )}
-        <Text style={cardLabel}>Role</Text>
-        <Text style={cardValue}>{jobTitle}</Text>
-        {locationText && (
-          <>
-            <Text style={cardLabel}>Where</Text>
-            <Text style={cardValue}>{locationText}</Text>
-          </>
-        )}
-
-        <Section style={buttonWrap}>
-          <PrimaryButton href={detailUrl}>
-            {audience === "candidate"
-              ? "View application"
-              : "Open application"}
-          </PrimaryButton>
-        </Section>
-      </Section>
-
-      <Text style={smallParagraph}>
-        {audience === "candidate"
-          ? `Need to reschedule? Reply to this email and ${dsoName} can propose new times.`
-          : `Want to add this to your calendar automatically? Connect Google Calendar or Outlook in Integrations (rolling out this week).`}
-      </Text>
+    <Layout
+      audience={audience}
+      previewText={candidate ? `Interview confirmed: ${when}` : `Interview booked with ${candidateName ?? "a candidate"}`}
+    >
+      <StatusLabel>Interview confirmed</StatusLabel>
+      <Headline>
+        {candidate
+          ? recipientName
+            ? `You're all set, ${recipientName}`
+            : "You're all set"
+          : `${candidateName ?? "A candidate"} booked an interview`}
+      </Headline>
+      <Paragraph>
+        {candidate
+          ? `Your interview with ${dsoName} is confirmed.`
+          : "It's on the application, with the details below."}
+      </Paragraph>
+      <SummaryCard
+        rows={[
+          { label: "When", value: when },
+          { label: "Length", value: `${durationMinutes} minutes` },
+          { label: "Type", value: kindLabel },
+          { label: "Candidate", value: candidate ? null : candidateName },
+          { label: "Role", value: jobTitle },
+          { label: "Where", value: locationText },
+        ]}
+      />
+      <Action href={detailUrl} label={candidate ? "View application" : "Open application"} />
+      {candidate && (
+        <FinePrint>Need a different time? Reply to this email and they can offer new ones.</FinePrint>
+      )}
     </Layout>
   );
 }
 
+InterviewBooked.PreviewProps = {
+  recipientName: "Maria",
+  audience: "candidate",
+  dsoName: "Secure Dentures and Implants",
+  jobTitle: "Front Desk Coordinator",
+  startAtIso: "2026-12-22T16:00:00.000Z",
+  durationMinutes: 30,
+  kindLabel: "Video call",
+  locationText: "Link in your dashboard",
+  detailUrl: "https://dsohire.com/candidate/dashboard",
+} satisfies InterviewBookedProps;
+
 export default InterviewBooked;
-
-const eyebrow = {
-  color: brand.heritageDeep,
-  fontSize: "10px",
-  fontWeight: 700,
-  letterSpacing: "2.5px",
-  textTransform: "uppercase" as const,
-  margin: "0 0 12px",
-};
-
-const heading = {
-  color: brand.ink,
-  fontSize: "22px",
-  fontWeight: 800,
-  letterSpacing: "-0.4px",
-  lineHeight: "1.25",
-  margin: "0 0 16px",
-};
-
-const paragraph = {
-  color: brand.ink,
-  fontSize: "15px",
-  lineHeight: "1.6",
-  margin: "0 0 18px",
-};
-
-const cardSection = {
-  backgroundColor: brand.cream,
-  borderLeft: `3px solid ${brand.heritage}`,
-  padding: "20px 24px",
-  margin: "20px 0",
-};
-
-const cardLabel = {
-  color: brand.heritageDeep,
-  fontSize: "10px",
-  fontWeight: 700,
-  letterSpacing: "2px",
-  textTransform: "uppercase" as const,
-  margin: "0 0 4px",
-};
-
-const whenLine1 = {
-  color: brand.ink,
-  fontSize: "18px",
-  fontWeight: 800,
-  lineHeight: "1.25",
-  margin: "0 0 2px",
-};
-
-const whenLine2 = {
-  color: brand.ink,
-  fontSize: "15px",
-  fontWeight: 600,
-  lineHeight: "1.4",
-  margin: "0 0 14px",
-};
-
-const cardValue = {
-  color: brand.ink,
-  fontSize: "14px",
-  fontWeight: 600,
-  lineHeight: "1.45",
-  margin: "0 0 12px",
-};
-
-const buttonWrap = {
-  margin: "12px 0 4px",
-};
-
-const smallParagraph = {
-  color: brand.slate,
-  fontSize: "13px",
-  lineHeight: "1.6",
-  margin: "20px 0 0",
-};

@@ -145,6 +145,7 @@ import {
   type CanonicalOption,
 } from "@/lib/candidate/canonical-lists";
 import type { Metadata } from "next";
+import { getJobAudience } from "@/lib/notifications/job-audience";
 
 // Label maps for resolving linked-credential summaries in the
 // Verifications block (5G.e Tier 2).
@@ -480,7 +481,17 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
     role: "owner" | "admin" | "recruiter";
   };
   const dsoUsersRows = (rawDsoUsers ?? []) as DsoUserRow[];
-  const dsoUsersForThread: CommentDsoUser[] = dsoUsersRows.map((u) => ({
+  // @-mention options: only teammates who can see this job (confidential
+  // search, hiring-manager offices), so nobody gets pulled into a job the
+  // app hides from them.
+  const mentionAudience = new Set(
+    (await getJobAudience({ jobId: app.job_id as string, dsoId: dsoUser.dso_id as string })).map(
+      (m) => m.authUserId
+    )
+  );
+  const dsoUsersForThread: CommentDsoUser[] = dsoUsersRows
+    .filter((u) => mentionAudience.has(u.auth_user_id))
+    .map((u) => ({
     id: u.id,
     authUserId: u.auth_user_id,
     fullName: u.full_name,

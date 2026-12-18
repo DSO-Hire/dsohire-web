@@ -22,6 +22,7 @@ import { NurtureMessage } from "@/emails/candidate/NurtureMessage";
 import { ProspectInterest } from "@/emails/candidate/ProspectInterest";
 import { getDsoAppliedCandidateIds } from "@/lib/candidate/anonymity";
 import { logProspectActivity } from "@/lib/sourcing/pipeline";
+import { isBlocked } from "@/lib/sourcing/blocklist";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dsohire.com";
 const MAX_PER_RUN = 500;
@@ -214,10 +215,13 @@ async function checkExit(admin: Admin, enr: EnrollmentRow): Promise<string | nul
 
   const { data: app } = await admin
     .from("applications")
-    .select("id, stage_id")
+    .select("id, stage_id, candidate_id")
     .eq("id", enr.application_id)
     .maybeSingle();
   if (!app) return "application_gone";
+
+  // The candidate blocked this employer: stop the sequence.
+  if (await isBlocked(admin, enr.dso_id as string, app.candidate_id as string)) return "opted_out";
 
   // Stage moved off the stage the candidate was in at enrollment.
   if (enr.enrolled_stage_id && (app.stage_id as string) !== enr.enrolled_stage_id) {
@@ -288,12 +292,14 @@ async function sendStep(
   // Affiliation-masked name — candidate sees the PRACTICE name, never the
   // corporate DSO, when masking is on. Raw dsos.name was an affiliation leak.
   let dsoName = "the hiring team";
+  let isCorporate = false;
   try {
     const displayed = await getDisplayedDsoName({
       jobId: jobId ?? "",
       viewer: { role: "candidate", applicationId: enr.application_id as string },
     });
     if (displayed.name) dsoName = displayed.name;
+    isCorporate = displayed.isCorporate;
   } catch (e) {
     console.warn("[sequences] dso name resolve failed", e);
   }
@@ -305,7 +311,7 @@ async function sendStep(
       .replaceAll("{{job_title}}", jobTitle)
       .replaceAll("{{practice_name}}", dsoName);
   const applicationUrl = `${SITE_URL}/candidate/applications/${enr.application_id}`;
-  const replyTo = await resolveCandidateReplyTo(enr.dso_id);
+  const replyTo = await resolveCandidateReplyTo(enr.dso_id, { masked: !isCorporate });
 
   await dispatchNotification({
     userId: authUserId,
@@ -350,6 +356,9 @@ async function checkProspectExit(
 
   const candidateId = thread.candidate_id as string;
   const dsoId = thread.dso_id as string;
+  // Blocked from Settings > Privacy writes only candidate_blocked_employers,
+  // not the thread status, so check it directly (fails safe: unknown = blocked).
+  if (await isBlocked(admin, dsoId, candidateId)) return "opted_out";
 
   // Candidate replied in the thread since enrollment.
   const { count: replyCount } = await admin

@@ -29,6 +29,8 @@ import {
   signRevokeToken,
   EMAIL_CHANGE_OTP_TTL_MIN,
 } from "@/lib/auth/email-change";
+import { EmailChangeCode } from "@/emails/candidate/EmailChangeCode";
+import { EmailChangeNotice } from "@/emails/candidate/EmailChangeNotice";
 
 type Result<T = unknown> =
   | ({ ok: true } & T)
@@ -115,10 +117,12 @@ export async function requestEmailChange(
     to: trimmed,
     subject: "Your DSO Hire email change code",
     template: "candidate.email_change_otp",
-    text: `Your DSO Hire email change code is ${code}.\n\nEnter this 6-digit code on the Settings page to finalize moving your account to ${trimmed}.\n\nThe code expires in ${EMAIL_CHANGE_OTP_TTL_MIN} minutes. If you didn't request this, ignore this email — your account stays untouched.`,
-    html: `<p>Your DSO Hire email change code is <strong style="font-size: 22px; letter-spacing: 4px;">${code}</strong>.</p>
-<p>Enter this 6-digit code on the Settings page to finalize moving your account to <strong>${trimmed}</strong>.</p>
-<p style="color: #64748b; font-size: 13px;">The code expires in ${EMAIL_CHANGE_OTP_TTL_MIN} minutes. If you didn't request this, ignore this email — your account stays untouched.</p>`,
+    text: `Your DSO Hire email change code is ${code}.
+
+Enter it on the Settings page to move your account to ${trimmed}.
+
+The code expires in ${EMAIL_CHANGE_OTP_TTL_MIN} minutes. If you didn't ask for this, ignore this email and nothing changes.`,
+    react: EmailChangeCode({ code, newEmail: trimmed, expiresInMinutes: EMAIL_CHANGE_OTP_TTL_MIN }),
   });
 
   if (!newEmailSend.ok) {
@@ -147,12 +151,20 @@ export async function requestEmailChange(
       to: currentEmail,
       subject: "Heads up: an email change was requested on your DSO Hire account",
       template: "candidate.email_change_notice",
-      text: `Someone — most likely you — just requested moving the email on your DSO Hire account from ${currentEmail} to ${trimmed}.\n\nIf this was you, ignore this email; the change finalizes after you enter the 6-digit code we sent to ${trimmed}.\n\nIf this wasn't you, click here to revoke the request:\n${revokeUrl}\n\nThe link works for ${EMAIL_CHANGE_OTP_TTL_MIN} minutes. After that, the request expires on its own.`,
-      html: `<p>Someone — most likely you — just requested moving the email on your DSO Hire account from <strong>${currentEmail}</strong> to <strong>${trimmed}</strong>.</p>
-<p>If this was you, ignore this email; the change finalizes after you enter the 6-digit code we sent to <strong>${trimmed}</strong>.</p>
-<p>If this wasn't you, click below to revoke the request:</p>
-<p><a href="${revokeUrl}" style="display: inline-block; background: #14233F; color: #ffffff; padding: 10px 18px; border-radius: 6px; text-decoration: none; font-weight: 600;">Revoke email change</a></p>
-<p style="color: #64748b; font-size: 13px;">The link works for ${EMAIL_CHANGE_OTP_TTL_MIN} minutes. After that, the request expires on its own.</p>`,
+      text: `Someone, most likely you, asked to move the email on your DSO Hire account from ${currentEmail} to ${trimmed}.
+
+If it was you, there's nothing to do. The change finishes once the code we sent to ${trimmed} is entered.
+
+If it wasn't you, cancel it here:
+${revokeUrl}
+
+The link works for ${EMAIL_CHANGE_OTP_TTL_MIN} minutes. After that the request expires on its own.`,
+      react: EmailChangeNotice({
+        currentEmail,
+        newEmail: trimmed,
+        revokeUrl,
+        expiresInMinutes: EMAIL_CHANGE_OTP_TTL_MIN,
+      }),
     });
 
     if (oldSend.ok) {

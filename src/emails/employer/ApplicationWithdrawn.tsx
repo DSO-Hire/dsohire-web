@@ -1,9 +1,7 @@
-/** ApplicationWithdrawn: tells the office an applicant pulled out. */
+/** ApplicationWithdrawn (employer): an applicant withdrew. */
 
-import { Heading, Section, Text } from "@react-email/components";
 import { Layout } from "../components/Layout";
-import { PrimaryButton } from "../components/PrimaryButton";
-import { brand } from "../lib/brand";
+import { Action, Headline, Paragraph, StatusLabel, SummaryCard } from "../components/kit";
 
 interface ApplicationWithdrawnProps {
   recipientName: string | null;
@@ -12,41 +10,23 @@ interface ApplicationWithdrawnProps {
   detailUrl: string;
 }
 
-export function ApplicationWithdrawn({
-  recipientName,
-  applicant,
-  jobTitle,
-  detailUrl,
-}: ApplicationWithdrawnProps) {
+export function ApplicationWithdrawn({ applicant, jobTitle, detailUrl }: ApplicationWithdrawnProps) {
   return (
-    <Layout previewText={`${applicant} withdrew from ${jobTitle}`}>
-      <Heading style={heading}>An applicant withdrew</Heading>
-      <Text style={paragraph}>
-        {recipientName ? `Hi ${recipientName}, ` : ""}
-        {applicant} withdrew their application for {jobTitle}. If you had an interview planned, you
-        can take it off your calendar.
-      </Text>
-      <Section style={{ margin: "24px 0" }}>
-        <PrimaryButton href={detailUrl}>View the application</PrimaryButton>
-      </Section>
+    <Layout audience="employer" previewText={`${applicant} withdrew from ${jobTitle}`}>
+      <StatusLabel tone="neutral">Application withdrawn</StatusLabel>
+      <Headline>{applicant} withdrew</Headline>
+      <Paragraph>If you had an interview planned, you can take it off your calendar.</Paragraph>
+      <SummaryCard rows={[{ label: "Role", value: jobTitle }]} />
+      <Action href={detailUrl} label="View the application" />
     </Layout>
   );
 }
 
+ApplicationWithdrawn.PreviewProps = {
+  recipientName: "Jeremy",
+  applicant: "Maria Lopez",
+  jobTitle: "Front Desk Coordinator",
+  detailUrl: "https://dsohire.com/employer/dashboard",
+} satisfies ApplicationWithdrawnProps;
+
 export default ApplicationWithdrawn;
-
-const heading = {
-  color: brand.ink,
-  fontSize: "24px",
-  fontWeight: 800,
-  letterSpacing: "-0.5px",
-  lineHeight: "1.25",
-  margin: "0 0 16px",
-};
-
-const paragraph = {
-  color: brand.ink,
-  fontSize: "15px",
-  lineHeight: "1.6",
-  margin: "0 0 16px",
-};

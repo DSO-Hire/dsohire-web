@@ -34,6 +34,7 @@ import { sendEmail } from "@/lib/email/send";
 import { CustomTemplate } from "@/emails/CustomTemplate";
 import { greetingFirstName } from "@/lib/candidate/name";
 import { recordAuditEvent } from "@/lib/audit/record";
+import { getDisplayedDsoName } from "@/lib/dso/affiliation-display";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL ?? "https://dsohire.com";
@@ -163,8 +164,23 @@ export async function sendCustomTemplateEmail(input: {
     .eq("id", dsoId)
     .maybeSingle();
 
-  const dsoName = (dsoRow?.name as string | undefined) ?? "the hiring team";
-  const dsoSlug = (dsoRow?.slug as string | undefined) ?? "";
+  // {{dso.name}} is what THIS candidate may see (private locations,
+  // anonymized offices, reveal policy), never the raw corporate name. The
+  // profile page and careers link name the corporate DSO, so they only go
+  // out when the shown name is the corporate one.
+  let dsoName = "the hiring team";
+  let showCorporate = false;
+  try {
+    const displayed = await getDisplayedDsoName({
+      jobId: job.id as string,
+      viewer: { role: "candidate", applicationId: input.applicationId },
+    });
+    dsoName = displayed.name;
+    showCorporate = displayed.isCorporate;
+  } catch (err) {
+    console.warn("[custom-email] display name lookup failed", err);
+  }
+  const dsoSlug = showCorporate ? ((dsoRow?.slug as string | undefined) ?? "") : "";
 
   const firstName = greetingFirstName({
     first_name: cand.first_name,
@@ -188,9 +204,10 @@ export async function sendCustomTemplateEmail(input: {
     },
     dso: {
       name: dsoName,
-      profile_url: dsoSlug ? `${SITE_URL}/companies/${dsoSlug}` : SITE_URL,
-      contact_cta_url:
-        (dsoRow?.contact_cta_url as string | null | undefined) ?? "",
+      profile_url: dsoSlug ? `${SITE_URL}/companies/${dsoSlug}` : jobUrl,
+      contact_cta_url: showCorporate
+        ? ((dsoRow?.contact_cta_url as string | null | undefined) ?? "")
+        : "",
     },
   };
 

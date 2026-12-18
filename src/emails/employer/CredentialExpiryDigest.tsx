@@ -1,24 +1,12 @@
 /**
- * CredentialExpiryDigest (employer) — #9d.
- *
- * Weekly heads-up that some hired/active candidates have licenses or certs
- * that are expired or expiring within 30 days. Sent via
- * /api/cron/credential-expiry to owner/admin users; suppressed when a DSO has
- * nothing urgent.
- *
- * PRIVACY (locked Day 35): this email is intentionally CONTENTLESS — it
- * carries only aggregate counts and a CTA, NEVER candidate names or which
- * credential. All specifics live behind auth on the dashboard. Rationale: an
- * email inbox is a softer target than the app; a leaked digest should reveal
- * nothing about who or what. Keep it that way.
- *
- * Reuses Layout + PrimaryButton + brand styles.
+ * CredentialExpiryDigest (employer owners and admins): licenses or
+ * certifications expired or expiring. Counts only; the names stay behind
+ * sign-in on purpose. A compliance notice, not marketing, so it carries the
+ * "Email settings" link rather than a hard unsubscribe.
  */
 
-import { Heading, Section, Text } from "@react-email/components";
 import { Layout } from "../components/Layout";
-import { PrimaryButton } from "../components/PrimaryButton";
-import { brand } from "../lib/brand";
+import { Action, Headline, Paragraph, StatRow, StatusLabel } from "../components/kit";
 
 export interface CredentialExpiryDigestProps {
   recipientFirstName?: string;
@@ -32,7 +20,6 @@ export interface CredentialExpiryDigestProps {
 }
 
 export function CredentialExpiryDigest({
-  recipientFirstName = "there",
   dsoName = "your DSO",
   expiredCount = 0,
   expiringCount = 0,
@@ -40,154 +27,37 @@ export function CredentialExpiryDigest({
   unsubscribeUrl,
 }: CredentialExpiryDigestProps) {
   const total = expiredCount + expiringCount;
-
   return (
     <Layout
-      previewText={`${total} credential${total === 1 ? "" : "s"} need attention. Sign in to review`}
+      audience="employer"
+      previewText={`${total} credential${total === 1 ? "" : "s"} need attention`}
+      reason={`You're getting this because you're an owner or admin on ${dsoName}.`}
+      unsubscribe={unsubscribeUrl ? { href: unsubscribeUrl, label: "Unsubscribe from credential alerts" } : undefined}
     >
-      <Text style={eyebrow}>Credential alert</Text>
-      <Heading style={heading}>
+      <StatusLabel tone="neutral">Credential alert</StatusLabel>
+      <Headline>
         {total} credential{total === 1 ? "" : "s"} need attention
-      </Heading>
-      <Text style={paragraph}>
-        Hi {recipientFirstName}, some licenses or certifications for people
-        you&apos;re hiring or have hired at{" "}
-        <strong style={strong}>{dsoName}</strong> are expired or expiring soon.
-        For privacy, the specifics stay behind sign-in; open your dashboard to
-        see who and take action.
-      </Text>
-
-      <Section style={tilesRow}>
-        <Section style={tile}>
-          <Text style={tileLabel}>Expired</Text>
-          <Text style={tileValue}>{expiredCount}</Text>
-        </Section>
-        <Section style={tile}>
-          <Text style={tileLabel}>Expiring ≤30d</Text>
-          <Text style={tileValue}>{expiringCount}</Text>
-        </Section>
-      </Section>
-
-      <Section style={buttonWrap}>
-        <PrimaryButton href={dashboardUrl}>
-          Sign in to review
-        </PrimaryButton>
-      </Section>
-
-      <Text style={smallParagraph}>
-        You&apos;re receiving this because you&apos;re an owner or admin on{" "}
-        {dsoName}.{" "}
-        {unsubscribeUrl ? (
-          <>
-            <a href={unsubscribeUrl} style={inlineLink}>
-              Unsubscribe from credential alerts
-            </a>{" "}
-            or manage all{" "}
-            <a
-              href={`${brand.siteUrl}/employer/settings/notifications`}
-              style={inlineLink}
-            >
-              notification preferences
-            </a>
-            .
-          </>
-        ) : (
-          <>
-            To change this, update your{" "}
-            <a
-              href={`${brand.siteUrl}/employer/settings/notifications`}
-              style={inlineLink}
-            >
-              notification preferences
-            </a>
-            .
-          </>
-        )}
-      </Text>
+      </Headline>
+      <Paragraph>
+        Some licenses or certifications for people you&apos;re hiring or have hired are
+        expired or expiring soon. For privacy, the names stay behind sign-in.
+      </Paragraph>
+      <StatRow
+        stats={[
+          { label: "Expired", value: expiredCount },
+          { label: "Expiring in 30 days", value: expiringCount },
+        ]}
+      />
+      <Action href={dashboardUrl} label="Sign in to review" />
     </Layout>
   );
 }
 
+CredentialExpiryDigest.PreviewProps = {
+  dsoName: "Secure Dentures and Implants",
+  expiredCount: 1,
+  expiringCount: 3,
+  dashboardUrl: "https://dsohire.com/employer/dashboard",
+} satisfies CredentialExpiryDigestProps;
+
 export default CredentialExpiryDigest;
-
-/* ───── styles (mirrors WeeklyDigest) ───── */
-
-const eyebrow = {
-  color: brand.heritageDeep,
-  fontSize: "10px",
-  fontWeight: 700,
-  letterSpacing: "2.5px",
-  textTransform: "uppercase" as const,
-  margin: "0 0 12px",
-};
-
-const heading = {
-  color: brand.ink,
-  fontSize: "24px",
-  fontWeight: 800,
-  letterSpacing: "-0.6px",
-  lineHeight: "1.2",
-  margin: "0 0 16px",
-};
-
-const paragraph = {
-  color: brand.ink,
-  fontSize: "15px",
-  lineHeight: "1.6",
-  margin: "0 0 24px",
-};
-
-const strong = {
-  fontWeight: 700,
-  color: brand.ink,
-};
-
-const tilesRow = {
-  display: "table" as const,
-  width: "100%",
-  borderCollapse: "collapse" as const,
-  margin: "8px 0 28px",
-};
-
-const tile = {
-  display: "table-cell" as const,
-  width: "50%",
-  backgroundColor: brand.cream,
-  borderLeft: `3px solid ${brand.heritage}`,
-  padding: "14px 18px",
-  verticalAlign: "top" as const,
-};
-
-const tileLabel = {
-  color: brand.heritageDeep,
-  fontSize: "9px",
-  fontWeight: 700,
-  letterSpacing: "1.5px",
-  textTransform: "uppercase" as const,
-  margin: "0 0 6px",
-};
-
-const tileValue = {
-  color: brand.ink,
-  fontSize: "26px",
-  fontWeight: 800,
-  letterSpacing: "-0.6px",
-  lineHeight: "1",
-  margin: "0",
-};
-
-const buttonWrap = {
-  margin: "28px 0 8px",
-};
-
-const smallParagraph = {
-  color: brand.slate,
-  fontSize: "13px",
-  lineHeight: "1.6",
-  margin: "0 0 16px",
-};
-
-const inlineLink = {
-  color: brand.heritageDeep,
-  textDecoration: "underline",
-};

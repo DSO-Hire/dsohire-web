@@ -1,20 +1,21 @@
 /**
- * ApplicationReceived (candidate) — confirmation after passive apply.
+ * ApplicationReceived (candidate): confirmation after they apply.
  *
- * Sent when:
- *   - Candidate submits an application via /jobs/[id] Apply form
- *   - Triggered server-side after `applications` row insert succeeds
- *
- * The magic-link in this email is what unlocks /candidate/dashboard for them
- * to track this and any future applications. Per Q3, account creation is
- * passive — they didn't sign up explicitly, so this email both confirms AND
- * gives them their first sign-in path.
+ * Sent server-side after the `applications` row insert succeeds. The link
+ * is also their first way into /candidate/dashboard, since applying creates
+ * the account passively.
  */
 
-import { Heading, Section, Text } from "@react-email/components";
 import { Layout } from "../components/Layout";
-import { PrimaryButton } from "../components/PrimaryButton";
-import { brand } from "../lib/brand";
+import {
+  Action,
+  FinePrint,
+  Headline,
+  Paragraph,
+  SignOff,
+  StatusLabel,
+  SummaryCard,
+} from "../components/kit";
 
 interface ApplicationReceivedProps {
   candidateName?: string;
@@ -30,98 +31,46 @@ export function ApplicationReceived({
   trackingUrl = "https://dsohire.com/candidate/auth/callback?token=preview",
 }: ApplicationReceivedProps) {
   return (
-    <Layout previewText={`Your application for ${jobTitle} at ${dsoName} was received`}>
-      <Text style={eyebrow}>Application received</Text>
-      <Heading style={heading}>Hi {candidateName},</Heading>
-      <Text style={paragraph}>
-        Your application for <strong style={strong}>{jobTitle}</strong> at{" "}
-        <strong style={strong}>{dsoName}</strong>{" "}was successfully submitted.
-        We&apos;ll email you when the hiring team reviews it or moves it forward.
-      </Text>
+    <Layout
+      audience="candidate"
+      previewText={`Your application for ${jobTitle} at ${dsoName} was received`}
+      reason={`You're getting this because you applied for ${jobTitle} on DSO Hire.`}
+    >
+      <StatusLabel>Application received</StatusLabel>
+      <Headline>
+        {candidateName && candidateName !== "there"
+          ? `Thanks for applying, ${candidateName}`
+          : "Thanks for applying"}
+      </Headline>
+      <Paragraph>
+        It&apos;s with the hiring team now. We&apos;ll email you the moment they
+        review it or move it forward.
+      </Paragraph>
 
-      <Section style={cardSection}>
-        <Text style={cardLabel}>Track this application</Text>
-        <Text style={cardCopy}>
-          See where things stand and read messages from the office. If you applied
-          without an account, we&apos;ll email you a code to confirm it&apos;s you.
-        </Text>
-        <Section style={buttonWrap}>
-          <PrimaryButton href={trackingUrl}>Open my application</PrimaryButton>
-        </Section>
-      </Section>
+      <SummaryCard
+        rows={[
+          { label: "Role", value: jobTitle },
+          { label: "Practice", value: dsoName },
+        ]}
+      />
 
-      <Text style={smallParagraph}>
-        Questions about this application? Reply to this email and we&apos;ll route it
-        to the {dsoName} team.
-      </Text>
+      <Action href={trackingUrl} label="Track my application" />
+
+      <FinePrint>
+        Applied as a guest? We&apos;ll email you a code to sign in, no password
+        needed. Questions? Just reply to this email.
+      </FinePrint>
+
+      <SignOff line="Good luck," />
     </Layout>
   );
 }
 
+ApplicationReceived.PreviewProps = {
+  candidateName: "Maria",
+  jobTitle: "Front Desk Coordinator",
+  dsoName: "Secure Dentures and Implants",
+  trackingUrl: "https://dsohire.com/candidate/dashboard",
+} satisfies ApplicationReceivedProps;
+
 export default ApplicationReceived;
-
-/* ───── styles ───── */
-
-const eyebrow = {
-  color: brand.heritageDeep,
-  fontSize: "10px",
-  fontWeight: 700,
-  letterSpacing: "2.5px",
-  textTransform: "uppercase" as const,
-  margin: "0 0 12px",
-};
-
-const heading = {
-  color: brand.ink,
-  fontSize: "26px",
-  fontWeight: 800,
-  letterSpacing: "-0.6px",
-  lineHeight: "1.2",
-  margin: "0 0 16px",
-};
-
-const paragraph = {
-  color: brand.ink,
-  fontSize: "15px",
-  lineHeight: "1.6",
-  margin: "0 0 20px",
-};
-
-const strong = {
-  fontWeight: 700,
-  color: brand.ink,
-};
-
-const cardSection = {
-  backgroundColor: brand.cream,
-  borderLeft: `3px solid ${brand.heritage}`,
-  padding: "20px 24px",
-  margin: "24px 0",
-};
-
-const cardLabel = {
-  color: brand.heritageDeep,
-  fontSize: "10px",
-  fontWeight: 700,
-  letterSpacing: "2px",
-  textTransform: "uppercase" as const,
-  margin: "0 0 8px",
-};
-
-const cardCopy = {
-  color: brand.ink,
-  fontSize: "14px",
-  lineHeight: "1.55",
-  margin: "0 0 8px",
-};
-
-const buttonWrap = {
-  margin: "16px 0 4px",
-};
-
-const smallParagraph = {
-  color: brand.slate,
-  fontSize: "13px",
-  lineHeight: "1.6",
-  margin: "20px 0 0",
-};

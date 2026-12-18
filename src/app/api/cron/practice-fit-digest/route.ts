@@ -146,7 +146,17 @@ export async function GET(request: Request) {
   for (const c of candidates) {
     if (processed >= candidateCap) break;
 
-    const email = c.email?.trim() || null;
+    // Their CURRENT login email (candidates.email can be stale after an
+    // address change), falling back to the stored one only if the lookup fails.
+    let email: string | null = c.email?.trim() || null;
+    if (c.auth_user_id) {
+      try {
+        const { data: au } = await admin.auth.admin.getUserById(c.auth_user_id);
+        email = au?.user?.email?.trim() || null;
+      } catch {
+        // keep stored address
+      }
+    }
     // onlyEmail restricts the run to one recipient WITHOUT counting the rest as
     // evaluated (keeps the test report clean).
     if (onlyEmail && email !== onlyEmail) continue;

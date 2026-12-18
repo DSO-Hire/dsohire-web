@@ -9,9 +9,9 @@
  * wall of URL.
  */
 
-import { Section, Text } from "@react-email/components";
+import { Text } from "@react-email/components";
 import { Layout } from "../components/Layout";
-import { PrimaryButton } from "../components/PrimaryButton";
+import { Action, StatusLabel } from "../components/kit";
 import { brand } from "../lib/brand";
 
 export interface FounderAlertLink {
@@ -65,23 +65,28 @@ function buttonLabel(label: string): string {
 
 export function FounderAlert({ eyebrow, paragraphs, links, when, details }: FounderAlertProps) {
   const [primary, ...others] = links;
+  const [lead, ...rest] = paragraphs;
+  const broken = /broken|fail/i.test(eyebrow);
   return (
-    <Layout previewText={paragraphs[0] ?? eyebrow}>
-      <Text style={eyebrowStyle}>{eyebrow}</Text>
-      {paragraphs.map((p, i) => (
-        <Text key={i} style={i === 0 ? lead : body}>
+    <Layout audience="founder" previewText={lead ?? eyebrow} reason={`Founder alert · ${when}`}>
+      <StatusLabel align="left" tone={broken ? "alert" : "default"}>{eyebrow}</StatusLabel>
+      {lead && <Text style={leadStyle}>{lead}</Text>}
+      {rest.map((p, i) => (
+        <Text key={i} style={body}>
           {p}
         </Text>
       ))}
       {details && <Text style={pre}>{details}</Text>}
       {primary && (
-        <Section style={{ marginTop: "24px" }}>
-          <PrimaryButton href={primary.url}>{buttonLabel(primary.label)}</PrimaryButton>
-        </Section>
+        <Action
+          href={primary.url}
+          label={buttonLabel(primary.label)}
+          secondary={others[0] ? { href: others[0].url, label: buttonLabel(others[0].label) } : undefined}
+        />
       )}
-      {others.length > 0 && (
+      {others.length > 1 && (
         <Text style={secondary}>
-          {others.map((o, i) => (
+          {others.slice(1).map((o, i) => (
             <span key={o.url}>
               {i > 0 && " · "}
               <a href={o.url} style={link}>
@@ -91,24 +96,25 @@ export function FounderAlert({ eyebrow, paragraphs, links, when, details }: Foun
           ))}
         </Text>
       )}
-      <Text style={meta}>Founder alert · {when}</Text>
     </Layout>
   );
 }
 
-const font = "Manrope, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
-const eyebrowStyle = {
-  fontFamily: font,
-  fontSize: "11px",
-  fontWeight: 700,
-  letterSpacing: "1.5px",
-  textTransform: "uppercase" as const,
-  color: brand.heritageDeep,
-  margin: "0 0 10px",
-};
-const lead = { fontFamily: font, fontSize: "18px", lineHeight: "26px", fontWeight: 600, color: brand.ink, margin: "0 0 12px", whiteSpace: "pre-line" as const };
-const body = { fontFamily: font, fontSize: "15px", lineHeight: "23px", color: brand.slate, margin: "0 0 12px", whiteSpace: "pre-line" as const };
-const pre = { fontFamily: "Menlo, Consolas, monospace", fontSize: "12px", lineHeight: "18px", color: brand.slate, whiteSpace: "pre-wrap" as const, backgroundColor: brand.ivoryDeep, padding: "12px", margin: "12px 0" };
-const secondary = { fontFamily: font, fontSize: "14px", margin: "16px 0 0" };
-const link = { color: brand.heritageDeep, fontWeight: 600, textDecoration: "underline" };
-const meta = { fontFamily: font, fontSize: "12px", color: brand.slateMeta, margin: "28px 0 0" };
+FounderAlert.PreviewProps = {
+  eyebrow: "Application",
+  paragraphs: [
+    "New application for Front Desk Coordinator at Secure Dentures and Implants (Tulsa, OK).",
+    "Guest applicant. Resume attached. PracticeFit not taken yet.",
+  ],
+  links: [
+    { label: "Listing", url: "https://dsohire.com/jobs/preview" },
+    { label: "Account", url: "https://dsohire.com/admin" },
+  ],
+  when: "Dec 18, 2026, 10:41 AM CT",
+} satisfies FounderAlertProps;
+
+const leadStyle = { fontSize: "19px", lineHeight: "27px", fontWeight: 600, color: brand.ink, margin: "0 0 12px", whiteSpace: "pre-line" as const };
+const body = { fontSize: "15px", lineHeight: "23px", color: brand.slate, margin: "0 0 12px", whiteSpace: "pre-line" as const };
+const pre = { fontFamily: "Menlo, Consolas, monospace", fontSize: "12px", lineHeight: "18px", color: brand.slate, whiteSpace: "pre-wrap" as const, backgroundColor: brand.cream, border: `1px solid ${brand.hairline}`, padding: "12px", margin: "12px 0 20px" };
+const secondary = { fontSize: "14px", margin: "12px 0 0" };
+const link = { color: brand.heritageDeep, fontWeight: 500, textDecoration: "underline" };

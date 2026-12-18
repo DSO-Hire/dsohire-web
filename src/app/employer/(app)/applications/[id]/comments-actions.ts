@@ -23,6 +23,7 @@ import {
 import { demoWriteBlockError } from "@/lib/demo/mode";
 import { dispatchNotification } from "@/lib/notifications/dispatcher";
 import { CommentMention } from "@/emails/employer/CommentMention";
+import { getJobAudience } from "@/lib/notifications/job-audience";
 
 export interface CommentActionState {
   ok: boolean;
@@ -314,9 +315,22 @@ async function dispatchMentionEmails(
     // are by definition members of the same DSO that owns the application.
     const { data: appRow } = await admin
       .from("applications")
-      .select("id, candidate_id")
+      .select("id, candidate_id, job_id")
       .eq("id", applicationId)
       .maybeSingle();
+    if (!appRow?.job_id) return;
+
+    // Only teammates who can see this job get the email. Mention ids come
+    // from the browser, so this is also what stops a crafted request from
+    // emailing another DSO's user or a removed teammate.
+    const audience = await getJobAudience(
+      { jobId: appRow.job_id as string, dsoId },
+      admin
+    );
+    const allowed = new Map(audience.map((m) => [m.authUserId, m]));
+    const recipients = newMentionIds.filter((id) => allowed.has(id));
+    if (recipients.length === 0) return;
+
     let candidateName = "a candidate";
     if (appRow?.candidate_id) {
       const { data: cand } = await admin
@@ -332,22 +346,15 @@ async function dispatchMentionEmails(
     const subject = `${author} mentioned you on ${candidateName}`;
     const deepLink = `${SITE_URL}/employer/applications/${applicationId}#comment-${commentId}`;
 
-    for (const mentionedAuthId of newMentionIds) {
+    for (const mentionedAuthId of recipients) {
       const { data: authUser } =
         await admin.auth.admin.getUserById(mentionedAuthId);
       const recipientEmail = authUser?.user?.email ?? null;
       if (!recipientEmail) continue;
 
-      // First-name greeting from dso_users.full_name (preferred) or fallback.
-      const { data: recipientDsoUser } = await admin
-        .from("dso_users")
-        .select("full_name")
-        .eq("auth_user_id", mentionedAuthId)
-        .maybeSingle();
       const recipientName =
-        ((recipientDsoUser?.full_name as string | null) ?? "")
-          .split(" ")[0]
-          .trim() || "there";
+        (allowed.get(mentionedAuthId)?.fullName ?? "").split(" ")[0].trim() ||
+        "there";
 
       after(() => dispatchNotification({
         userId: mentionedAuthId,
