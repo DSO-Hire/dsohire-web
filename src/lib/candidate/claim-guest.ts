@@ -20,6 +20,36 @@ import type { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 type ServiceRoleClient = ReturnType<typeof createSupabaseServiceRoleClient>;
 
+/**
+ * Can this guest still open (claim) their application? The 90-day window
+ * keeps abandoned guest rows from being claimed forever, but it must never
+ * strand someone mid-process: every email we send a guest (a message, an
+ * interview, an offer) links to the claim page, so while they have an
+ * application on file the link has to work. Ownership is proven by the
+ * emailed code either way.
+ */
+export function guestStillClaimable(
+  claimExpiresAt: string | null,
+  hasApplication: boolean,
+  now: Date = new Date(),
+): boolean {
+  if (hasApplication) return true;
+  return !claimExpiresAt || new Date(claimExpiresAt) > now;
+}
+
+/** Load a guest's claim state by id: their window and whether they've applied. */
+export async function guestClaimState(
+  admin: ServiceRoleClient,
+  candidateId: string,
+  claimExpiresAt: string | null,
+): Promise<boolean> {
+  const { count } = await admin
+    .from("applications")
+    .select("id", { count: "exact", head: true })
+    .eq("candidate_id", candidateId);
+  return guestStillClaimable(claimExpiresAt, (count ?? 0) > 0);
+}
+
 export async function claimGuestCandidateRow(
   admin: ServiceRoleClient,
   opts: {
@@ -43,8 +73,11 @@ export async function claimGuestCandidateRow(
     .maybeSingle();
   if (!guestRow) return null;
 
-  const expiresAt = guestRow.claim_expires_at as string | null;
-  const stillClaimable = !expiresAt || new Date(expiresAt) > new Date();
+  const stillClaimable = await guestClaimState(
+    admin,
+    guestRow.id as string,
+    guestRow.claim_expires_at as string | null,
+  );
   if (!stillClaimable) return null;
 
   const { error } = await admin
