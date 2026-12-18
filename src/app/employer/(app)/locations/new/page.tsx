@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { LocationForm } from "../location-form";
+import { getDefaultPublicAffiliation } from "@/lib/dso/privacy-defaults";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Add Location" };
@@ -28,6 +29,12 @@ export default async function NewLocationPage() {
     .eq("auth_user_id", user.id)
     .maybeSingle();
   if (!dsoUser) redirect("/employer/onboarding");
+
+  // The new practice starts from the DSO's privacy default, shown on the form.
+  const [{ data: dso }, defaultPublicAffiliation] = await Promise.all([
+    supabase.from("dsos").select("name").eq("id", dsoUser.dso_id).maybeSingle(),
+    getDefaultPublicAffiliation(supabase, dsoUser.dso_id as string),
+  ]);
 
   return (
     <>
@@ -53,7 +60,12 @@ export default async function NewLocationPage() {
         </p>
       </header>
 
-      <LocationForm dsoId={dsoUser.dso_id} mode="create" />
+      <LocationForm
+        dsoId={dsoUser.dso_id}
+        mode="create"
+        dsoName={(dso?.name as string | undefined) ?? undefined}
+        defaultPublicAffiliation={defaultPublicAffiliation}
+      />
     </>
   );
 }

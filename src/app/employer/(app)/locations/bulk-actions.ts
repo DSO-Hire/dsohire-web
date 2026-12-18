@@ -34,6 +34,7 @@ import { geocodeCityState, geocodeStreetAddress } from "@/lib/geocoding/mapbox";
 import { recordAuditEvent } from "@/lib/audit/record";
 import { demoWriteBlockError } from "@/lib/demo/mode";
 import { normalizeWebsite } from "@/lib/url/normalize-website";
+import { getDefaultPublicAffiliation } from "@/lib/dso/privacy-defaults";
 
 const MAX_ROWS = 1000;
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -290,6 +291,9 @@ export async function bulkAddLocations(
     else failed.push(result.failure);
   });
 
+  // Every imported practice starts from the DSO's privacy default.
+  const publicDsoAffiliation = await getDefaultPublicAffiliation(supabase, dsoId);
+
   // Sequential inserts so RLS-denied rows surface as real failures.
   let succeededCount = 0;
   const succeededIds: string[] = [];
@@ -305,6 +309,7 @@ export async function bulkAddLocations(
         state: row.state,
         postal_code: row.postal_code || null,
         website: row.website,
+        public_dso_affiliation: publicDsoAffiliation,
       })
       .select("id")
       .single();

@@ -318,7 +318,10 @@ export const STAGE_HEAT_CLASSES: Record<
 > = {
   cool: "bg-ink/5 text-slate-meta",
   warm: "bg-warning-bg text-warning",
-  hot: "bg-stage-brick/15 text-stage-brick animate-pulse",
+  // Static on purpose (was an endless pulse): the brick card edge plus a
+  // bolder pill still reads from across the room without motion that
+  // ignores reduced-motion settings.
+  hot: "bg-stage-brick/15 text-stage-brick font-semibold ring-1 ring-inset ring-stage-brick/40",
 };
 
 /**

@@ -59,16 +59,28 @@ interface LocationFormProps {
    * since new locations default to public + can be flipped post-create).
    */
   dsoName?: string;
+  /**
+   * Create mode: the DSO's default for new practices (Settings > Affiliation).
+   * The privacy choices are shown on create too, prefilled from this, so
+   * nobody adds a practice without seeing whether it shows the group's name.
+   */
+  defaultPublicAffiliation?: boolean;
 }
 
 const initialState: LocationActionState = { ok: false };
 
-export function LocationForm({ dsoId, mode, initial, dsoName }: LocationFormProps) {
+export function LocationForm({
+  dsoId,
+  mode,
+  initial,
+  dsoName,
+  defaultPublicAffiliation,
+}: LocationFormProps) {
   const action = mode === "edit" ? updateLocation : createLocation;
   const [state, formAction, pending] = useActionState(action, initialState);
   const router = useRouter();
   const [showDsoAffiliation, setShowDsoAffiliation] = useState<boolean>(
-    initial?.public_dso_affiliation ?? true
+    initial?.public_dso_affiliation ?? defaultPublicAffiliation ?? true
   );
   const [anonymizeName, setAnonymizeName] = useState<boolean>(
     initial?.anonymize_name ?? false
@@ -167,7 +179,7 @@ export function LocationForm({ dsoId, mode, initial, dsoName }: LocationFormProp
           in formData even when the checkbox is unchecked (browsers
           omit unchecked checkbox values, which would otherwise leave
           the existing DB value unchanged on submit). */}
-      {mode === "edit" && (
+      {(
         <div className="border border-[var(--rule-strong)] bg-cream/50 px-5 py-4">
           <div className="flex items-center justify-between gap-3 mb-2">
             <div className="text-2xs font-bold tracking-[2.5px] uppercase text-heritage-deep">
@@ -179,6 +191,7 @@ export function LocationForm({ dsoId, mode, initial, dsoName }: LocationFormProp
                 state above shows their pending edit; this shows the
                 last-persisted truth. After save, router.refresh()
                 pulls a fresh prop and this badge re-aligns. */}
+            {mode === "edit" && (
             <span
               className={
                 "inline-flex items-center px-2 py-0.5 text-2xs font-bold tracking-[1.2px] uppercase " +
@@ -191,6 +204,7 @@ export function LocationForm({ dsoId, mode, initial, dsoName }: LocationFormProp
                 ? "Currently public"
                 : "Currently private"}
             </span>
+            )}
           </div>
           <label className="flex items-start gap-3 cursor-pointer">
             <input
@@ -221,7 +235,7 @@ export function LocationForm({ dsoId, mode, initial, dsoName }: LocationFormProp
                 location they touch — &ldquo;most-private&rdquo;
                 inherits across the whole job.
               </p>
-              {showDsoAffiliation !==
+              {mode === "edit" && showDsoAffiliation !==
                 (initial?.public_dso_affiliation ?? true) && (
                 <p className="mt-2 text-xs text-warning font-semibold">
                   Unsaved change. Click Save to persist.
@@ -243,12 +257,13 @@ export function LocationForm({ dsoId, mode, initial, dsoName }: LocationFormProp
           masked public/candidate listings show a neutral "Dental Office in
           {city}" instead of this practice's name. Edit-mode only; same
           hidden-input pattern as the affiliation toggle above. */}
-      {mode === "edit" && (
+      {(
         <div className="border border-[var(--rule-strong)] bg-cream/50 px-5 py-4">
           <div className="flex items-center justify-between gap-3 mb-3">
             <div className="text-2xs font-bold tracking-[1.5px] uppercase text-heritage-deep">
               Practice-name anonymity
             </div>
+            {mode === "edit" && (
             <span
               className={
                 "inline-flex items-center px-2 py-0.5 text-2xs font-bold tracking-[1.2px] uppercase " +
@@ -259,6 +274,7 @@ export function LocationForm({ dsoId, mode, initial, dsoName }: LocationFormProp
             >
               {(initial?.anonymize_name ?? false) ? "Name hidden" : "Name shown"}
             </span>
+            )}
           </div>
           <label className="flex items-start gap-3 cursor-pointer">
             <input
@@ -281,7 +297,7 @@ export function LocationForm({ dsoId, mode, initial, dsoName }: LocationFormProp
                 team always sees the real name. Most useful alongside hiding the{" "}
                 {dsoName ?? "DSO"} name above.
               </p>
-              {anonymizeName !== (initial?.anonymize_name ?? false) && (
+              {mode === "edit" && anonymizeName !== (initial?.anonymize_name ?? false) && (
                 <p className="mt-2 text-xs text-warning font-semibold">
                   Unsaved change. Click Save to persist.
                 </p>

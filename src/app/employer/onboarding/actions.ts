@@ -10,6 +10,7 @@
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { SUPPORT_EMAIL } from "@/lib/contact";
+import { getDefaultPublicAffiliation } from "@/lib/dso/privacy-defaults";
 
 export interface OnboardingState {
   ok: boolean;
@@ -41,6 +42,7 @@ export async function addFirstLocation(
   const { error } = await supabase.from("dso_locations").insert({
     dso_id: dsoId,
     name,
+    public_dso_affiliation: await getDefaultPublicAffiliation(supabase, dsoId),
     address_line1: addressLine1 || null,
     city,
     state,
