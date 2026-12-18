@@ -31,6 +31,7 @@ import type {
   CorporateAffiliationPolicy,
 } from "./actions";
 import type { Metadata } from "next";
+import { DefaultPrivacyForm } from "./default-privacy-form";
 
 export const metadata: Metadata = { title: "Affiliation · Settings" };
 
@@ -60,7 +61,7 @@ export default async function AffiliationSettingsPage() {
 
   const { data: dso } = await supabase
     .from("dsos")
-    .select("name, affiliation_reveal_policy, corporate_affiliation_policy")
+    .select("name, affiliation_reveal_policy, corporate_affiliation_policy, default_public_affiliation")
     .eq("id", dsoUser.dso_id)
     .maybeSingle();
 
@@ -146,6 +147,18 @@ export default async function AffiliationSettingsPage() {
             </p>
           </div>
         </div>
+      </div>
+
+      <div className="mb-14 pb-10 border-b border-[var(--rule)]">
+        <h3 className="text-lg font-bold text-ink">Default for new practices</h3>
+        <p className="mt-1 mb-4 text-sm text-slate-body leading-relaxed">
+          Every practice you add, import or set up starts with this. You can still change
+          any single practice on its own page, and the add form asks each time.
+        </p>
+        <DefaultPrivacyForm
+          current={(dso?.default_public_affiliation as boolean | undefined) ?? true}
+          dsoName={dsoName}
+        />
       </div>
 
       <AffiliationPolicyForm

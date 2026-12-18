@@ -223,3 +223,67 @@ export async function updateCorporateAffiliationPolicy(
   revalidatePath("/employer/settings/affiliation");
   return { ok: true, message: "Saved." };
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// updateDefaultPublicAffiliation (2026-12-18)
+// ═══════════════════════════════════════════════════════════════════════
+// The starting privacy for every new practice (add, bulk import,
+// onboarding). Existing practices are untouched.
+
+export async function updateDefaultPublicAffiliation(
+  _prev: AffiliationActionState,
+  formData: FormData
+): Promise<AffiliationActionState> {
+  const raw = String(formData.get("default_public_affiliation") ?? "");
+  if (raw !== "true" && raw !== "false") {
+    return { ok: false, error: "Pick one of the two options before saving." };
+  }
+  const value = raw === "true";
+
+  const supabase = await createSupabaseServerClient();
+  const demoBlock = await demoWriteBlockError(supabase);
+  if (demoBlock) return { ok: false, error: demoBlock };
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Sign in required." };
+
+  const { data: dsoUser } = await supabase
+    .from("dso_users")
+    .select("dso_id, role, permission_overrides")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+  if (!dsoUser) return { ok: false, error: "No DSO membership." };
+  if (
+    !can(
+      dsoUser.role as string,
+      (dsoUser as Record<string, unknown>).permission_overrides,
+      "settings.manage"
+    )
+  ) {
+    return { ok: false, error: "You don't have permission to change this setting." };
+  }
+
+  const { error } = await supabase
+    .from("dsos")
+    .update({ default_public_affiliation: value })
+    .eq("id", dsoUser.dso_id);
+  if (error) return { ok: false, error: error.message };
+
+  void recordAuditEvent({
+    dsoId: dsoUser.dso_id as string,
+    actorUserId: user.id,
+    eventKind: "settings.default_affiliation_changed",
+    targetTable: "dsos",
+    targetId: dsoUser.dso_id as string,
+    summary: value
+      ? "New practices now show the group name by default"
+      : "New practices now hide the group name by default",
+    metadata: { default_public_affiliation: value },
+  });
+
+  revalidatePath("/employer/settings/affiliation");
+  revalidatePath("/employer/locations/new");
+  return { ok: true, message: "Saved." };
+}

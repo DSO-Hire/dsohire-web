@@ -923,7 +923,7 @@ export default async function CandidateDashboardPage() {
             mode="setup"
             totalSteps={3}
             doneSteps={profilePct >= 100 ? 1 : 0}
-            hint="Most candidates who finish these three steps hear back from an employer within 5 days."
+            hint="A complete profile helps employers see why you're a fit, and makes applying faster."
             steps={[
               {
                 label: "Complete your profile",

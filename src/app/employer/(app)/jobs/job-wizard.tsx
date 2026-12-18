@@ -558,7 +558,9 @@ export function JobWizard({
   const [questions, setQuestions] = useState<WizardScreeningQuestion[]>(
     initialQuestions ?? []
   );
-  const [status, setStatus] = useState(initial?.status ?? "draft");
+  // Someone who walks through every step means to post: default to Publish,
+  // with Draft one click away on the review step.
+  const [status, setStatus] = useState(initial?.status ?? "active");
   // v1.1 — PracticeFit inputs.
   const [specialty, setSpecialty] = useState<Set<string>>(
     new Set(initial?.specialty ?? [])

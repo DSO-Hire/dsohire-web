@@ -24,6 +24,7 @@ import { geocodeCityState, geocodeStreetAddress } from "@/lib/geocoding/mapbox";
 import { recordAuditEvent } from "@/lib/audit/record";
 import { SUPPORT_EMAIL } from "@/lib/contact";
 import { normalizeWebsite } from "@/lib/url/normalize-website";
+import { getDefaultPublicAffiliation } from "@/lib/dso/privacy-defaults";
 
 export interface LocationActionState {
   ok: boolean;
@@ -168,11 +169,17 @@ export async function createLocation(
   const demoBlock = await demoWriteBlockError(supabase);
   if (demoBlock) return { ok: false, error: demoBlock };
 
+  // The form asks; if the field is missing, fall back to the DSO's default.
+  const publicDsoAffiliation =
+    fields.publicDsoAffiliation ?? (await getDefaultPublicAffiliation(supabase, fields.dsoId));
+
   const { data: inserted, error } = await supabase
     .from("dso_locations")
     .insert({
       dso_id: fields.dsoId,
       name: fields.name,
+      public_dso_affiliation: publicDsoAffiliation,
+      anonymize_name: fields.anonymizeName ?? false,
       address_line1: fields.addressLine1 || null,
       address_line2: fields.addressLine2 || null,
       city: fields.city,

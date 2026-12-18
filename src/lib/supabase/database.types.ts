@@ -2930,6 +2930,7 @@ export type Database = {
       }
       dsos: {
         Row: {
+          default_public_affiliation: boolean
           acquisition_channel: string | null
           acquisition_source: string | null
           affiliation_reveal_policy: Database["public"]["Enums"]["dso_affiliation_reveal_policy"]
@@ -2973,6 +2974,7 @@ export type Database = {
           work_life_balance: number | null
         }
         Insert: {
+          default_public_affiliation?: boolean
           acquisition_channel?: string | null
           acquisition_source?: string | null
           affiliation_reveal_policy?: Database["public"]["Enums"]["dso_affiliation_reveal_policy"]
@@ -3016,6 +3018,7 @@ export type Database = {
           work_life_balance?: number | null
         }
         Update: {
+          default_public_affiliation?: boolean
           acquisition_channel?: string | null
           acquisition_source?: string | null
           affiliation_reveal_policy?: Database["public"]["Enums"]["dso_affiliation_reveal_policy"]

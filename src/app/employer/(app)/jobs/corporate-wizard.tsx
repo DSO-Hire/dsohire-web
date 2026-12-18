@@ -467,7 +467,9 @@ export function CorporateJobWizard({
   const [questions, setQuestions] = useState<WizardScreeningQuestion[]>(
     initialQuestions ?? []
   );
-  const [status, setStatus] = useState(initial?.status ?? "draft");
+  // Someone who walks through every step means to post: default to Publish,
+  // with Draft one click away on the review step.
+  const [status, setStatus] = useState(initial?.status ?? "active");
 
   const [error, setError] = useState<string | null>(null);
 

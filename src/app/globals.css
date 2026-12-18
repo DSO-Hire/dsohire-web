@@ -2676,3 +2676,11 @@ html {
   html.ocs-live .ocs-toast { white-space: normal; width: calc(100% - 2rem); bottom: 1rem; font-size: var(--text-xs); }
   html.ocs-live .ocs-footnote { padding: 1.25rem 1.25rem 2rem; }
 }
+
+/* Decorative "live" pings never loop for people who asked for less motion.
+   (Loading skeletons keep their pulse: they show work in progress.) */
+@media (prefers-reduced-motion: reduce) {
+  .animate-ping {
+    animation: none;
+  }
+}
