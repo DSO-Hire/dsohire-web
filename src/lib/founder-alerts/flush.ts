@@ -18,6 +18,7 @@
  */
 
 import { after } from "next/server";
+import { FounderAlert, parseAlertText } from "@/emails/admin/FounderAlert";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email/send";
 import { formatFounderAlert, type FounderAlertRow, type FormattedAlert } from "./format";
@@ -75,13 +76,32 @@ export async function flushFounderAlerts(): Promise<FlushReport> {
   return report;
 }
 
+/** "APPLICATION: Dental Assistant at X" -> "Application". */
+function alertEyebrow(subject: string): string {
+  const head = subject.includes(":") ? subject.split(":")[0] : "Alert";
+  return head.charAt(0) + head.slice(1).toLowerCase();
+}
+
 async function sendAlertEmail(alert: FormattedAlert, row: FounderAlertRow): Promise<string | null> {
+  const when = new Date(row.created_at).toLocaleString("en-US", {
+    timeZone: "America/Chicago",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
   try {
     const res = await sendEmail({
       to: founderAlertEmails(),
       subject: alert.subject,
       template: `internal.founder_alert.${row.kind}`,
-      text: `${alert.text}\n\n—\nDSO Hire founder alert · ${new Date(row.created_at).toLocaleString("en-US", { timeZone: "America/Chicago" })} CT`,
+      text: `${alert.text}\n\n—\nDSO Hire founder alert · ${when} CT`,
+      react: FounderAlert({
+        eyebrow: alertEyebrow(alert.subject),
+        ...parseAlertText(alert.text),
+        when: `${when} CT`,
+      }),
       relatedDsoId: row.dso_id,
     });
     return res.ok ? null : (res.error ?? "email send failed");
