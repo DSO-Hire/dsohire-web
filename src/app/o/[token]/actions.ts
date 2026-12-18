@@ -44,6 +44,7 @@ import { dispatchInboxSystemMessage } from "@/lib/inbox/dispatch-system";
 import { recordAuditEvent } from "@/lib/audit/record";
 import { OfferAccepted } from "@/emails/employer/OfferAccepted";
 import { OfferDeclined } from "@/emails/employer/OfferDeclined";
+import { authUserCanAccessJob, getJobAudience } from "@/lib/notifications/job-audience";
 
 const SIGNED_NAME_MIN = 2;
 const SIGNED_NAME_MAX = 120;
@@ -456,7 +457,14 @@ async function loadOfferContext(
   // notification reply-to + addressing.
   let senderEmail: string | null = null;
   let senderName: string | null = null;
-  if (sentByUserId) {
+  // Only a sender who is STILL on the team and can still see this job gets
+  // the candidate's response. A removed teammate keeps their login, so
+  // looking up their email alone would send the candidate's details to
+  // someone who no longer works there.
+  const senderStillHasAccess =
+    sentByUserId != null &&
+    (await authUserCanAccessJob({ authUserId: sentByUserId, jobId, dsoId }, admin));
+  if (sentByUserId && senderStillHasAccess) {
     try {
       const { data: au } = await admin.auth.admin.getUserById(sentByUserId);
       senderEmail = au?.user?.email ?? null;
@@ -474,6 +482,19 @@ async function loadOfferContext(
         | string
         | null
         | undefined) ?? null;
+  }
+  // Sender gone: tell an owner or admin instead, so the response isn't lost.
+  if (!senderEmail) {
+    const [lead] = await getJobAudience({ jobId, dsoId, roles: ["owner", "admin"] }, admin);
+    if (lead) {
+      try {
+        const { data: au } = await admin.auth.admin.getUserById(lead.authUserId);
+        senderEmail = au?.user?.email ?? null;
+        senderName = lead.fullName;
+      } catch (err) {
+        console.warn("[offer-response] fallback recipient lookup failed", err);
+      }
+    }
   }
 
   // Existing response, if any. We surface "already responded" without

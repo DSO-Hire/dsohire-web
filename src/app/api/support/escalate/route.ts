@@ -125,7 +125,9 @@ export async function POST(request: Request) {
   // Recent activity (last 5 audit events for this user).
   const { data: recentEvents } = await admin
     .from("audit_events")
-    .select("event_kind, summary, created_at")
+    // Event type and time only: summaries can name candidates, and support
+    // doesn't need that to help.
+    .select("event_kind, created_at")
     .eq("actor_user_id", user.id)
     .order("created_at", { ascending: false })
     .limit(5);
@@ -165,12 +167,9 @@ export async function POST(request: Request) {
       pageUrl: r.page_url ?? "(unknown)",
       pageTitle: r.page_title ?? null,
       transcript,
-      recentEvents:
-        (recentEvents as Array<{
-          event_kind: string;
-          summary: string;
-          created_at: string;
-        }> | null) ?? [],
+      recentEvents: ((recentEvents as Array<{ event_kind: string; created_at: string }> | null) ?? []).map(
+        (e) => ({ ...e, summary: e.event_kind.replaceAll("_", " ").replaceAll(".", ": ") })
+      ),
       requestId,
       adminUrl: `${SITE_URL}/admin/support/${requestId}`,
     }),

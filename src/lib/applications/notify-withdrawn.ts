@@ -7,6 +7,7 @@
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email/send";
 import { ApplicationWithdrawn } from "@/emails/employer/ApplicationWithdrawn";
+import { getJobAudience } from "@/lib/notifications/job-audience";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dsohire.com";
 
@@ -27,12 +28,11 @@ export async function notifyApplicationWithdrawn(applicationId: string): Promise
     const jobTitle = (job.title as string | null) ?? "your job";
     const applicant = (cand?.full_name as string | null) ?? "An applicant";
 
-    const { data: members } = await admin
-      .from("dso_users")
-      .select("auth_user_id, full_name")
-      .eq("dso_id", job.dso_id as string)
-      .in("role", ["owner", "admin", "recruiter", "hiring_manager"]);
-    for (const m of members ?? []) {
+    // Teammates who can see this job (confidential + office scope).
+    const members = (
+      await getJobAudience({ jobId: app.job_id as string, dsoId: job.dso_id as string }, admin)
+    ).map((m) => ({ auth_user_id: m.authUserId, full_name: m.fullName }));
+    for (const m of members) {
       const { data: auth } = await admin.auth.admin.getUserById(m.auth_user_id as string);
       const to = auth?.user?.email;
       if (!to) continue;

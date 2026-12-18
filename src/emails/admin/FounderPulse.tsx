@@ -1,13 +1,8 @@
-/**
- * FounderPulse — the founder-only Vantage digest email (build spec §7 / Phase 4).
- *
- * Sent to Cam only (superadmin allowlist) by /api/cron/founder-pulse. Contentless
- * + aggregate: traffic, top channels, sign-ups, and funnel movement WoW. No PII,
- * no candidate identity — same firewall as the rest of Vantage.
- */
+/** FounderPulse (founder only): the daily or weekly business numbers. */
 
-import { Heading, Section, Text } from "@react-email/components";
 import { Layout } from "../components/Layout";
+import { Action, ItemList, SectionHeading, StatRow, StatusLabel } from "../components/kit";
+import { Text } from "@react-email/components";
 import { brand } from "../lib/brand";
 
 export interface FounderPulseChannel {
@@ -28,10 +23,11 @@ export interface FounderPulseProps {
   dashboardUrl?: string;
 }
 
-function delta(now: number, prev: number): string {
+function delta(now: number, prev: number, cadence: "weekly" | "daily"): string {
   const d = now - prev;
-  if (d === 0) return "flat WoW";
-  return d > 0 ? `+${d} WoW` : `${d} WoW`;
+  const vs = cadence === "daily" ? "vs day before" : "vs last week";
+  if (d === 0) return `same ${vs.replace("vs ", "as ")}`;
+  return d > 0 ? `+${d} ${vs}` : `${d} ${vs}`;
 }
 
 export function FounderPulse({
@@ -48,144 +44,54 @@ export function FounderPulse({
 }: FounderPulseProps) {
   return (
     <Layout
-      previewText={`Vantage · ${visitors} visitors · ${employerSignups + candidateSignups} signups · ${paid} paid`}
+      audience="founder"
+      previewText={`${visitors} visitors, ${employerSignups + candidateSignups} signups, ${paid} paid`}
+      reason={`Founder pulse · ${rangeLabel}`}
     >
-      <Text style={eyebrow}>
-        Vantage {cadence === "daily" ? "daily" : "weekly"} pulse · {rangeLabel}
+      <StatusLabel align="left">{cadence === "daily" ? "Daily pulse" : "Weekly pulse"} · {rangeLabel}</StatusLabel>
+      <Text style={lead}>
+        How the business moved {cadence === "daily" ? "yesterday" : "over the past 7 days"}.
       </Text>
-      <Heading style={heading}>Your founder pulse</Heading>
-      <Text style={paragraph}>
-        First-party, cookieless. Here&apos;s how the business moved{" "}
-        {cadence === "daily" ? "yesterday" : "over the past 7 days"}.
-      </Text>
-
-      <Section style={tilesRow}>
-        <Section style={tile}>
-          <Text style={tileLabel}>Visitors</Text>
-          <Text style={tileValue}>{visitors}</Text>
-          <Text style={tileSecondary}>{delta(visitors, visitorsPrev)}</Text>
-        </Section>
-        <Section style={tile}>
-          <Text style={tileLabel}>Pageviews</Text>
-          <Text style={tileValue}>{pageviews}</Text>
-          <Text style={tileSecondary}>this period</Text>
-        </Section>
-        <Section style={tile}>
-          <Text style={tileLabel}>Paid</Text>
-          <Text style={tileValue}>{paid}</Text>
-          <Text style={tileSecondary}>new subscriptions</Text>
-        </Section>
-      </Section>
-
-      <Section style={tilesRow}>
-        <Section style={tile}>
-          <Text style={tileLabel}>Employer signups</Text>
-          <Text style={tileValue}>{employerSignups}</Text>
-        </Section>
-        <Section style={tile}>
-          <Text style={tileLabel}>Candidate signups</Text>
-          <Text style={tileValue}>{candidateSignups}</Text>
-        </Section>
-      </Section>
-
+      <StatRow
+        stats={[
+          { label: "Visitors", value: visitors, note: delta(visitors, visitorsPrev, cadence) },
+          { label: "Pageviews", value: pageviews },
+          { label: "Paid", value: paid },
+        ]}
+      />
+      <StatRow
+        stats={[
+          { label: "Employer signups", value: employerSignups },
+          { label: "Candidate signups", value: candidateSignups },
+        ]}
+      />
       {topChannels.length > 0 && (
-        <Section style={listSection}>
-          <Text style={sectionTitle}>Top channels</Text>
-          {topChannels.map((c) => (
-            <Text key={c.channel} style={listRow}>
-              <strong style={strong}>{c.channel}</strong>{" "}
-              <span style={listMeta}>· {c.visitors} visitors</span>
-            </Text>
-          ))}
-        </Section>
+        <>
+          <SectionHeading>Top channels</SectionHeading>
+          <ItemList items={topChannels.map((c) => ({ title: c.channel, meta: `${c.visitors} visitors` }))} />
+        </>
       )}
-
-      <Section style={{ marginTop: "24px" }}>
-        <a href={dashboardUrl} style={button}>
-          Open the dashboard
-        </a>
-      </Section>
+      <Action href={dashboardUrl} label="Open the dashboard" />
     </Layout>
   );
 }
 
+const lead = { fontSize: "17px", lineHeight: "25px", fontWeight: 600, color: brand.ink, margin: "0 0 4px" };
+
+FounderPulse.PreviewProps = {
+  rangeLabel: "Dec 11 to Dec 17",
+  cadence: "weekly",
+  visitors: 147,
+  visitorsPrev: 121,
+  pageviews: 612,
+  employerSignups: 2,
+  candidateSignups: 9,
+  paid: 1,
+  topChannels: [
+    { channel: "LinkedIn", visitors: 58 },
+    { channel: "Google", visitors: 41 },
+    { channel: "Direct", visitors: 30 },
+  ],
+} satisfies FounderPulseProps;
+
 export default FounderPulse;
-
-/* ───────────── styles ───────────── */
-
-const eyebrow = {
-  fontSize: "11px",
-  fontWeight: 700,
-  letterSpacing: "2px",
-  textTransform: "uppercase" as const,
-  color: brand.heritageDeep,
-  margin: "0 0 8px",
-};
-const heading = {
-  fontSize: "26px",
-  fontWeight: 800,
-  letterSpacing: "-0.5px",
-  color: brand.ink,
-  margin: "0 0 12px",
-};
-const paragraph = {
-  fontSize: "15px",
-  lineHeight: "1.6",
-  color: brand.slate,
-  margin: "0 0 20px",
-};
-const strong = { color: brand.ink, fontWeight: 700 };
-const tilesRow = {
-  display: "block" as const,
-  margin: "0 0 8px",
-};
-const tile = {
-  display: "inline-block" as const,
-  width: "33%",
-  verticalAlign: "top" as const,
-  padding: "4px 8px 12px 0",
-};
-const tileLabel = {
-  fontSize: "11px",
-  fontWeight: 700,
-  letterSpacing: "1px",
-  textTransform: "uppercase" as const,
-  color: brand.slateMeta,
-  margin: "0 0 2px",
-};
-const tileValue = {
-  fontSize: "28px",
-  fontWeight: 800,
-  letterSpacing: "-0.5px",
-  color: brand.ink,
-  margin: "0",
-};
-const tileSecondary = {
-  fontSize: "12px",
-  color: brand.slateMeta,
-  margin: "2px 0 0",
-};
-const listSection = { margin: "20px 0 0" };
-const sectionTitle = {
-  fontSize: "13px",
-  fontWeight: 700,
-  color: brand.ink,
-  margin: "0 0 8px",
-};
-const listRow = {
-  fontSize: "14px",
-  color: brand.slate,
-  margin: "0 0 6px",
-};
-const listMeta = { color: brand.slateMeta };
-const button = {
-  display: "inline-block",
-  backgroundColor: brand.heritageDeep,
-  color: "#ffffff",
-  fontSize: "13px",
-  fontWeight: 700,
-  letterSpacing: "1px",
-  textTransform: "uppercase" as const,
-  textDecoration: "none",
-  padding: "12px 24px",
-};

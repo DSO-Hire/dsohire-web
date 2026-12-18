@@ -1,9 +1,9 @@
 /**
- * PrimaryButton — brand-styled CTA for emails.
+ * PrimaryButton: the one solid action in an email.
  *
- * Navy block on ivory bg, ivory text, no rounded corners (per brand).
- * Email-safe: uses table-based layout via @react-email/components Button,
- * which renders bulletproof across Outlook, Gmail, Apple Mail.
+ * Navy block, ivory text, sentence case, square corners, at least 44px tall.
+ * React Email's Button emits the Outlook padding hack, so it renders as a
+ * real button everywhere, with live text (never an image).
  */
 
 import { Button } from "@react-email/components";
@@ -12,11 +12,16 @@ import { brand } from "../lib/brand";
 interface PrimaryButtonProps {
   href: string;
   children: React.ReactNode;
+  /** Spans the card, like an app's main button. */
+  fullWidth?: boolean;
 }
 
-export function PrimaryButton({ href, children }: PrimaryButtonProps) {
+export function PrimaryButton({ href, children, fullWidth = false }: PrimaryButtonProps) {
   return (
-    <Button href={href} style={primaryButton}>
+    <Button
+      href={href}
+      style={fullWidth ? { ...primaryButton, display: "block", width: "100%", boxSizing: "border-box" as const, padding: "15px 22px" } : primaryButton}
+    >
       {children}
     </Button>
   );
@@ -25,13 +30,12 @@ export function PrimaryButton({ href, children }: PrimaryButtonProps) {
 const primaryButton = {
   backgroundColor: brand.ink,
   color: brand.ivory,
-  fontSize: "13px",
-  fontWeight: 700,
-  letterSpacing: "1.5px",
-  textTransform: "uppercase" as const,
+  fontFamily: brand.fontFamily,
+  fontSize: "15px",
+  fontWeight: 600,
+  lineHeight: "20px",
   textDecoration: "none",
   textAlign: "center" as const,
-  padding: "16px 32px",
+  padding: "13px 22px",
   display: "inline-block",
-  fontFamily: brand.fontFamily,
 };

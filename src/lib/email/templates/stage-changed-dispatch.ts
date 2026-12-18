@@ -97,17 +97,19 @@ export async function dispatchStageChangedEmail(
     // candidate sees the practice name, never the corporate DSO. Raw
     // dsos.name here was an affiliation leak.
     let dsoName = "the hiring team";
+    let displayIsCorporate = false;
     try {
       const displayed = await getDisplayedDsoName({
         jobId: input.jobId,
         viewer: { role: "candidate", applicationId: input.applicationId },
       });
       if (displayed.name) dsoName = displayed.name;
+      displayIsCorporate = displayed.isCorporate;
     } catch (e) {
       console.warn("[stage-changed] dso name resolve failed", e);
     }
 
-    const replyTo = await resolveCandidateReplyTo(input.dsoId);
+    const replyTo = await resolveCandidateReplyTo(input.dsoId, { masked: !displayIsCorporate });
     const isRejection = input.toStageKind === "rejected";
 
     const shared = {
@@ -116,6 +118,7 @@ export async function dispatchStageChangedEmail(
       recipientEmail,
       replyTo,
       displayDsoName: dsoName,
+      displayIsCorporate,
       candidate: {
         first_name: firstName,
         full_name: fullName,

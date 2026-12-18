@@ -21,6 +21,7 @@ import { getDisplayedDsoName } from "@/lib/dso/affiliation-display";
 import { sendEmail } from "@/lib/email/send";
 import { InterviewReminder } from "@/emails/InterviewReminder";
 import { greetingFirstName } from "@/lib/candidate/name";
+import { getJobAudience } from "@/lib/notifications/job-audience";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -208,7 +209,13 @@ export async function GET(request: Request) {
         .select("auth_user_id, full_name, preferred_timezone")
         .eq("dso_id", dsoId)
         .in("role", ["owner", "admin", "recruiter", "hiring_manager"]);
-      for (const m of (members ?? []) as Array<{
+      // Only teammates who can see this job (confidential + office scope).
+      const allowed = new Set(
+        (await getJobAudience({ jobId: app.job_id, dsoId }, admin)).map((a) => a.authUserId)
+      );
+      for (const m of ((members ?? []) as Array<{ auth_user_id: string }>).filter((x) =>
+        allowed.has(x.auth_user_id)
+      ) as Array<{
         auth_user_id: string;
         full_name: string | null;
         preferred_timezone: string | null;

@@ -169,12 +169,14 @@ export async function approveOffer(
 
   // Candidate-view DSO name (affiliation-masked), parity with sendOffer.
   let dsoName = "Your DSO";
+  let isCorporate = false;
   try {
     const displayed = await getDisplayedDsoName({
       jobId: ctx.jobId,
       viewer: { role: "candidate", applicationId: ctx.applicationId },
     });
     if (displayed.name) dsoName = displayed.name;
+    isCorporate = displayed.isCorporate;
   } catch (e) {
     console.warn("[offer-approval] dso name resolve failed", e);
   }
@@ -201,8 +203,10 @@ export async function approveOffer(
       senderEmail = null;
     }
   }
-  const replyToAddress =
-    (senderEmail ?? undefined) ?? (await resolveCandidateReplyTo(ctx.dsoId));
+  // Masked DSO: never the sender's (likely corporate) login email.
+  const replyToAddress = isCorporate
+    ? ((senderEmail ?? undefined) ?? (await resolveCandidateReplyTo(ctx.dsoId)))
+    : await resolveCandidateReplyTo(ctx.dsoId, { masked: true });
 
   const token = ctx.token;
   const responseUrl = token ? offerResponseUrl(token) : `${SITE_URL}/employer/applications/${ctx.applicationId}`;
@@ -215,6 +219,7 @@ export async function approveOffer(
     template: "employer.offer_letter",
     replyTo: replyToAddress,
     react: OfferLetterEmail({
+      replyable: Boolean(replyToAddress),
       candidateFirstName: firstName(ctx.candidateFullName),
       dsoName,
       jobTitle: ctx.jobTitle,
@@ -389,6 +394,8 @@ async function notifySenderOfDecision(args: {
       .eq("auth_user_id", args.senderAuthId)
       .eq("dso_id", args.dsoId)
       .maybeSingle();
+    // A sender who has left the team keeps their login; never email them.
+    if (!senderRow) return;
     const applicationUrl = `${SITE_URL}/employer/applications/${args.applicationId}`;
     await dispatchNotification({
       userId: args.senderAuthId,

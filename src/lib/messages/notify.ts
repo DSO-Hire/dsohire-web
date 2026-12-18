@@ -169,13 +169,16 @@ export async function dispatchMessageNotification(
       // when the DSO isn't on Growth+ or hasn't customized this template.
       // Affiliation-MASK the DSO name for the candidate (raw dsoName leaks
       // the corporate name through both the fallback + custom templates).
-      let candidateDsoName = dsoName;
+      // Neutral on failure: never fall back to the corporate name.
+      let candidateDsoName = "the hiring team";
+      let displayIsCorporate = false;
       try {
         const displayed = await getDisplayedDsoName({
           jobId: appRow.job_id as string,
           viewer: { role: "candidate", applicationId: appRow.id as string },
         });
         if (displayed.name) candidateDsoName = displayed.name;
+        displayIsCorporate = displayed.isCorporate;
       } catch (e) {
         console.warn("[messages] dso name resolve failed", e);
       }
@@ -185,6 +188,7 @@ export async function dispatchMessageNotification(
         recipientUserId: recipientAuthUserId,
         recipientEmail,
         displayDsoName: candidateDsoName,
+        displayIsCorporate,
         candidate: {
           first_name: recipientName,
           full_name: candidateFullName ?? recipientName,

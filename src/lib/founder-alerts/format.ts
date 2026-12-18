@@ -171,7 +171,7 @@ export function formatFounderAlert(row: FounderAlertRow, siteUrl: string): Forma
         subject: `JOB LIVE: ${title} at ${dso}`,
         text: lines(`${dso} published "${title}".`, "", `Public listing: ${jobUrl}`, `Account: ${dsoUrl}`),
         pushTitle: "Job posted",
-        pushMessage: `${title} · ${dso}`,
+        pushMessage: `${pushJobTitle(p, title)} · ${dso}`,
         priority: 3,
         tags: ["clipboard"],
         url: jobUrl,
@@ -183,7 +183,7 @@ export function formatFounderAlert(row: FounderAlertRow, siteUrl: string): Forma
         subject: `APPLICATION: ${title} at ${dso}`,
         text: lines(`Someone applied to "${title}" at ${dso}.`, "", `Listing: ${jobUrl}`, `Account: ${dsoUrl}`),
         pushTitle: "New application",
-        pushMessage: `${title} · ${dso}`,
+        pushMessage: `${pushJobTitle(p, title)} · ${dso}`,
         priority: 3,
         tags: ["inbox_tray"],
         url: jobUrl,
@@ -217,7 +217,7 @@ export function formatFounderAlert(row: FounderAlertRow, siteUrl: string): Forma
           "No applicant details are included here on purpose."
         ),
         pushTitle: "Something broke",
-        pushMessage: `${problem} ${title} · ${dso}`,
+        pushMessage: `${problem} ${pushJobTitle(p, title)} · ${dso}`,
         priority: 5,
         tags: ["rotating_light"],
         url: dsoUrl,
@@ -226,7 +226,9 @@ export function formatFounderAlert(row: FounderAlertRow, siteUrl: string): Forma
     default:
       return {
         subject: `DSO Hire alert: ${row.kind}`,
-        text: lines(`Event: ${row.kind}`, `DSO: ${dso}`, "", JSON.stringify(p, null, 2)),
+        // Field names only: a future trigger's payload must not be forwarded
+        // wholesale into an email.
+        text: lines(`Event: ${row.kind}`, `DSO: ${dso}`, "", `Fields: ${Object.keys(p).join(", ") || "none"}`),
         pushTitle: "DSO Hire",
         pushMessage: `${row.kind} · ${dso}`,
         priority: 3,
@@ -234,6 +236,14 @@ export function formatFounderAlert(row: FounderAlertRow, siteUrl: string): Forma
         url: dsoUrl,
       };
   }
+}
+
+/**
+ * Phone pushes go through a third-party server (ntfy), so a confidential
+ * job is never named there. The email (to Cam's inbox) keeps the title.
+ */
+function pushJobTitle(p: Record<string, unknown>, title: string): string {
+  return p.confidential === true ? "A confidential job" : title;
 }
 
 function lines(...parts: Array<string | null>): string {

@@ -82,7 +82,17 @@ export async function getTopFitJobsForCandidate(
   const applied = new Set(
     ((appliedRows ?? []) as Array<{ job_id: string }>).map((r) => r.job_id)
   );
-  const pool = jobs.filter((j) => !applied.has(j.id));
+  // Drop employers the candidate has blocked. If the block list can't be
+  // read, show nothing rather than risk surfacing a blocked employer.
+  const { data: blockRows, error: blockErr } = await supabase
+    .from("candidate_blocked_employers")
+    .select("dso_id")
+    .eq("candidate_id", candidateId);
+  if (blockErr) return [];
+  const blocked = new Set(
+    ((blockRows ?? []) as Array<{ dso_id: string }>).map((r) => r.dso_id)
+  );
+  const pool = jobs.filter((j) => !applied.has(j.id) && !blocked.has(j.dso_id));
   if (pool.length === 0) return [];
 
   // Score each (cached). null = role-filtered → excluded from the feed.

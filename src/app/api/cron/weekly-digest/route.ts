@@ -30,6 +30,7 @@ import {
   type WeeklyDigestTopJob,
   type WeeklyDigestStaleCandidate,
 } from "@/emails/employer/WeeklyDigest";
+import { listUnsubscribeUrlForEvent, unsubscribePageUrlForEvent } from "@/lib/notifications/unsubscribe";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -105,11 +106,22 @@ export async function GET(request: Request) {
         .eq("dso_id", dso.id)
         .in("role", ["owner", "admin"]);
 
-      for (const m of (members ?? []) as Array<{
+      // Honor the one-click unsubscribe and the settings toggle.
+      const memberRows = (members ?? []) as Array<{
         auth_user_id: string;
         full_name: string | null;
         role: string;
-      }>) {
+      }>;
+      const { data: optRows } = await admin
+        .from("notification_preferences")
+        .select("user_id")
+        .eq("event_kind", "employer.weekly_digest")
+        .eq("channel", "email")
+        .eq("enabled", false)
+        .in("user_id", memberRows.map((m) => m.auth_user_id));
+      const optedOut = new Set(((optRows ?? []) as Array<{ user_id: string }>).map((r) => r.user_id));
+
+      for (const m of memberRows.filter((x) => !optedOut.has(x.auth_user_id))) {
         try {
           const res = await admin.auth.admin.getUserById(m.auth_user_id);
           const email = res.data?.user?.email ?? null;
@@ -121,7 +133,10 @@ export async function GET(request: Request) {
             subject: `Weekly hiring digest · ${dso.name}`,
             template: "employer.weekly_digest",
             relatedDsoId: dso.id,
+            listUnsubscribeUrl: listUnsubscribeUrlForEvent(m.auth_user_id, "employer.weekly_digest"),
             react: WeeklyDigest({
+              unsubscribeUrl:
+                unsubscribePageUrlForEvent(m.auth_user_id, "employer.weekly_digest") ?? undefined,
               recipientFirstName: firstName ?? "there",
               dsoName: dso.name,
               weekRangeLabel: digest.weekRangeLabel,
@@ -307,10 +322,11 @@ async function buildDigestForDso(
       job_id: string;
       stage_id: string;
       stage_entered_at: string | null;
-      candidates: Array<{ full_name: string | null }>;
+      candidates: { full_name: string | null } | Array<{ full_name: string | null }> | null;
     }>
   ).map((r) => {
-    const cand = r.candidates?.[0];
+    // A to-one embed comes back as an object, not a list.
+    const cand = Array.isArray(r.candidates) ? r.candidates[0] : r.candidates;
     const job = jobMap.get(r.job_id);
     const enteredMs = r.stage_entered_at
       ? new Date(r.stage_entered_at).getTime()
@@ -322,7 +338,7 @@ async function buildDigestForDso(
     const kind = nonTerminalStageKindById.get(r.stage_id) ?? "open";
     return {
       name: cand?.full_name ?? "Candidate",
-      job_title: job?.title ?? "—",
+      job_title: job?.title ?? "Untitled job",
       stage_label: STAGE_LABEL[kind] ?? kind,
       days_in_stage: daysInStage,
       url: `${SITE_URL}/employer/applications/${r.id}`,

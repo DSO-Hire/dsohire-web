@@ -274,21 +274,18 @@ async function dispatchReferenceEmail(requestId: string): Promise<void> {
     }
   }
 
-  // Apply affiliation-reveal policy — the reference is a third party
-  // who shouldn't learn the corporate DSO parent. Same pattern as the
-  // interview emails. Falls back to the raw corporate name if the
-  // resolver fails.
-  if (jobId && applicationId) {
+  // The referee is a third party: they get the PUBLIC view of the
+  // employer name, never the candidate's (a candidate may have had the
+  // corporate parent revealed to them; their referee hasn't). On any
+  // failure the name stays null and the neutral fallback below applies,
+  // never the corporate name.
+  dsoName = null;
+  if (jobId) {
     try {
-      const displayed = await getDisplayedDsoName({
-        jobId,
-        viewer: { role: "candidate", applicationId },
-      });
-      if (displayed?.name) {
-        dsoName = displayed.name;
-      }
+      const displayed = await getDisplayedDsoName({ jobId, viewer: { role: "public" } });
+      if (displayed?.name) dsoName = displayed.name;
     } catch {
-      // keep the raw dsoName fallback
+      // neutral fallback below
     }
   }
 

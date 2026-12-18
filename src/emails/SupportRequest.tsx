@@ -1,15 +1,11 @@
 /**
- * SupportRequest — internal-only email to support@dsohire.com when a
- * user fires the in-app SupportDrawer. NOT sent to customers; just to
- * Cam (or whoever is on support@) with the context block already
- * gathered so triage is fast.
- *
- * Reply-To header on the parent send is set to the author's email, so
- * a direct reply from the inbox goes straight to the user.
+ * SupportRequest (founder/support inbox): a customer sent a support message.
+ * Their message is shown exactly as written. Reply-to is the customer.
  */
 
-import { Heading, Section, Text, Link as EmailLink } from "@react-email/components";
 import { Layout } from "./components/Layout";
+import { Action, FinePrint, ItemList, Quote, SectionHeading, StatusLabel, SummaryCard } from "./components/kit";
+import { Text } from "@react-email/components";
 import { brand } from "./lib/brand";
 
 interface RecentEvent {
@@ -32,6 +28,10 @@ interface SupportRequestProps {
   adminUrl: string;
 }
 
+function when(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", dateStyle: "medium", timeStyle: "short" });
+}
+
 export function SupportRequest({
   authorEmail = "user@example.com",
   authorName = "User",
@@ -40,174 +40,52 @@ export function SupportRequest({
   tier = "solo",
   pageUrl = "https://dsohire.com",
   pageTitle = null,
-  body = "I need help with…",
+  body = "I need help with...",
   recentEvents = [],
   requestId = "00000000-0000-0000-0000-000000000000",
   adminUrl = "https://dsohire.com/admin/support",
 }: SupportRequestProps) {
   return (
-    <Layout previewText={`Support request from ${authorName}`}>
-      <Text style={eyebrow}>New support request</Text>
-      <Heading style={heading}>
-        {authorName} · {dsoName}
-      </Heading>
-
-      <Section style={metaSection}>
-        <Text style={metaRow}>
-          <strong style={metaLabel}>From:</strong>{" "}
-          <EmailLink href={`mailto:${authorEmail}`} style={inlineLink}>
-            {authorEmail}
-          </EmailLink>
-        </Text>
-        <Text style={metaRow}>
-          <strong style={metaLabel}>Role:</strong> {role}
-        </Text>
-        <Text style={metaRow}>
-          <strong style={metaLabel}>Tier:</strong> {tier}
-        </Text>
-        <Text style={metaRow}>
-          <strong style={metaLabel}>Page:</strong>{" "}
-          <EmailLink href={pageUrl} style={inlineLink}>
-            {pageTitle ?? pageUrl}
-          </EmailLink>
-        </Text>
-        <Text style={metaRow}>
-          <strong style={metaLabel}>Request ID:</strong>{" "}
-          <code style={codeText}>{requestId}</code>
-        </Text>
-      </Section>
-
-      <Heading as="h2" style={sectionHeading}>
-        Message
-      </Heading>
-      <Section style={bodySection}>
-        <Text style={bodyText}>{body}</Text>
-      </Section>
-
+    <Layout audience="founder" previewText={`Support request from ${authorName}`} reason={`Support request ${requestId}`}>
+      <StatusLabel align="left">Support request</StatusLabel>
+      <Text style={lead}>
+        {authorName} at {dsoName}
+      </Text>
+      <Quote from={authorName}>{body}</Quote>
+      <SummaryCard
+        rows={[
+          { label: "Email", value: authorEmail },
+          { label: "Role", value: role },
+          { label: "Plan", value: tier },
+          { label: "Page", value: pageTitle ?? pageUrl },
+        ]}
+      />
       {recentEvents.length > 0 && (
         <>
-          <Heading as="h2" style={sectionHeading}>
-            Recent activity
-          </Heading>
-          <Section style={eventsSection}>
-            {recentEvents.map((e, i) => (
-              <Text key={i} style={eventRow}>
-                <code style={codeText}>{e.event_kind}</code>:{" "}
-                {e.summary}{" "}
-                <span style={metaLabel}>
-                  ({new Date(e.created_at).toLocaleString()})
-                </span>
-              </Text>
-            ))}
-          </Section>
+          <SectionHeading>Recent activity</SectionHeading>
+          <ItemList items={recentEvents.map((e) => ({ title: e.summary, meta: when(e.created_at) }))} />
         </>
       )}
-
-      <Text style={footerText}>
-        Reply to this email and the user gets it directly (reply-to set
-        to {authorEmail}). Manage in the{" "}
-        <EmailLink href={adminUrl} style={inlineLink}>
-          support admin
-        </EmailLink>{" "}
-        once it&apos;s wired up.
-      </Text>
+      <Action href={adminUrl} label="Open in support admin" secondary={{ href: pageUrl, label: "Open the page they were on" }} />
+      <FinePrint>Reply to this email and it goes straight to {authorEmail}.</FinePrint>
     </Layout>
   );
 }
 
+const lead = { fontSize: "19px", lineHeight: "27px", fontWeight: 600, color: brand.ink, margin: "0 0 4px" };
+
+SupportRequest.PreviewProps = {
+  authorEmail: "jeremy@example.com",
+  authorName: "Jeremy",
+  dsoName: "Secure Dentures and Implants",
+  role: "owner",
+  tier: "growth",
+  pageUrl: "https://dsohire.com/employer/jobs",
+  pageTitle: "Jobs",
+  body: "How do I add a second office to an existing job?",
+  recentEvents: [{ event_kind: "job.updated", summary: "job: updated", created_at: "2026-12-18T16:02:00.000Z" }],
+  requestId: "3f2a9c1e-0000-0000-0000-000000000000",
+  adminUrl: "https://dsohire.com/admin/support",
+} satisfies SupportRequestProps;
+
 export default SupportRequest;
-
-/* ───── styles ───── */
-
-const eyebrow = {
-  color: brand.heritageDeep,
-  fontSize: "10px",
-  fontWeight: 700,
-  letterSpacing: "2.5px",
-  textTransform: "uppercase" as const,
-  margin: "0 0 12px",
-};
-
-const heading = {
-  color: brand.ink,
-  fontSize: "24px",
-  fontWeight: 800,
-  letterSpacing: "-0.6px",
-  lineHeight: "1.2",
-  margin: "0 0 20px",
-};
-
-const sectionHeading = {
-  color: brand.ink,
-  fontSize: "14px",
-  fontWeight: 700,
-  textTransform: "uppercase" as const,
-  letterSpacing: "1.5px",
-  margin: "24px 0 8px",
-};
-
-const metaSection = {
-  backgroundColor: brand.cream,
-  borderLeft: `3px solid ${brand.heritage}`,
-  padding: "12px 16px",
-  margin: "0 0 16px",
-};
-
-const metaRow = {
-  margin: "0 0 4px",
-  fontSize: "13px",
-  color: brand.ink,
-  lineHeight: "1.5",
-};
-
-const metaLabel = {
-  color: brand.slate,
-  fontWeight: 600,
-};
-
-const bodySection = {
-  backgroundColor: "#FFFFFF",
-  border: `1px solid ${brand.ivoryDeep}`,
-  padding: "14px 16px",
-  margin: "0 0 16px",
-};
-
-const bodyText = {
-  color: brand.ink,
-  fontSize: "14px",
-  lineHeight: "1.6",
-  margin: 0,
-  whiteSpace: "pre-wrap" as const,
-};
-
-const eventsSection = {
-  backgroundColor: brand.cream,
-  padding: "10px 14px",
-  margin: "0 0 24px",
-};
-
-const eventRow = {
-  margin: "0 0 4px",
-  fontSize: "12px",
-  color: brand.ink,
-  lineHeight: "1.5",
-};
-
-const codeText = {
-  fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-  fontSize: "11px",
-  color: brand.heritageDeep,
-};
-
-const inlineLink = {
-  color: brand.heritageDeep,
-  fontWeight: 600,
-  textDecoration: "underline",
-};
-
-const footerText = {
-  color: brand.slate,
-  fontSize: "12px",
-  lineHeight: "1.5",
-  margin: "16px 0 0",
-};

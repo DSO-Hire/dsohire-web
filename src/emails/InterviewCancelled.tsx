@@ -1,13 +1,11 @@
 /**
- * InterviewCancelled: tells the other side an interview or offered times are
- * off. The reason typed by whoever cancelled is never included; it is a
- * private note on their side.
+ * InterviewCancelled: sent to the other side when an interview (or the
+ * offered times) is cancelled. `otherParty` is the office for candidates
+ * (already masked by the caller) or the applicant for employers.
  */
 
-import { Heading, Section, Text } from "@react-email/components";
 import { Layout } from "./components/Layout";
-import { PrimaryButton } from "./components/PrimaryButton";
-import { brand } from "./lib/brand";
+import { Action, Headline, Paragraph, StatusLabel, SummaryCard } from "./components/kit";
 
 interface InterviewCancelledProps {
   recipientName: string | null;
@@ -31,39 +29,35 @@ export function InterviewCancelled({
   const headline = when ? "Your interview was cancelled" : "The interview times were withdrawn";
   const next =
     audience === "candidate"
-      ? "Your application is still open. If they offer new times, we'll email you."
+      ? "Your application is still open. If they offer new times, we'll email you right away."
       : "You can offer new times or send a message from the application.";
   return (
-    <Layout previewText={`${headline}: ${jobTitle}`}>
-      <Heading style={heading}>{headline}</Heading>
-      <Text style={paragraph}>
-        {recipientName ? `Hi ${recipientName}, ` : ""}
-        {when
-          ? `your interview with ${otherParty} for ${jobTitle} on ${when} has been cancelled.`
-          : `${otherParty} withdrew the interview times they offered for ${jobTitle}.`}
-      </Text>
-      <Text style={paragraph}>{next}</Text>
-      <Section style={{ margin: "24px 0" }}>
-        <PrimaryButton href={detailUrl}>View the application</PrimaryButton>
-      </Section>
+    <Layout audience={audience} previewText={`${headline}: ${jobTitle}`}>
+      <StatusLabel tone="neutral">Interview update</StatusLabel>
+      <Headline>{headline}</Headline>
+      <Paragraph>
+        {recipientName ? `Sorry, ${recipientName}. ` : ""}
+        {next}
+      </Paragraph>
+      <SummaryCard
+        rows={[
+          { label: audience === "candidate" ? "With" : "Candidate", value: otherParty },
+          { label: "Role", value: jobTitle },
+          { label: "Was set for", value: when },
+        ]}
+      />
+      <Action href={detailUrl} label="View the application" />
     </Layout>
   );
 }
 
+InterviewCancelled.PreviewProps = {
+  recipientName: "Maria",
+  audience: "candidate",
+  otherParty: "Secure Dentures and Implants",
+  jobTitle: "Front Desk Coordinator",
+  when: "Tue, Dec 22 at 10:00 AM CT",
+  detailUrl: "https://dsohire.com/candidate/dashboard",
+} satisfies InterviewCancelledProps;
+
 export default InterviewCancelled;
-
-const heading = {
-  color: brand.ink,
-  fontSize: "24px",
-  fontWeight: 800,
-  letterSpacing: "-0.5px",
-  lineHeight: "1.25",
-  margin: "0 0 16px",
-};
-
-const paragraph = {
-  color: brand.ink,
-  fontSize: "15px",
-  lineHeight: "1.6",
-  margin: "0 0 16px",
-};

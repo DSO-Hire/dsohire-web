@@ -1,15 +1,19 @@
 /**
- * InterviewProposed (candidate) — "pick a time" email.
- *
- * Sent when an employer proposes one or more interview slots through
- * the Phase 5A scheduling flow. The candidate clicks through to
- * /candidate/applications/[id] to confirm a slot.
+ * InterviewProposed (candidate): the office offered interview times. The
+ * optional message is the hiring team's own words, shown exactly as written.
+ * `dsoName` is masked by the caller.
  */
 
-import { Heading, Section, Text } from "@react-email/components";
 import { Layout } from "../components/Layout";
-import { PrimaryButton } from "../components/PrimaryButton";
-import { brand } from "../lib/brand";
+import {
+  Action,
+  FinePrint,
+  Headline,
+  Paragraph,
+  Quote,
+  StatusLabel,
+  SummaryCard,
+} from "../components/kit";
 
 export interface InterviewProposedProps {
   candidateFirstName?: string | null;
@@ -21,19 +25,12 @@ export interface InterviewProposedProps {
   locationText?: string | null;
   proposedStartsIso?: string[];
   pickUrl?: string;
-  /**
-   * IANA timezone the recipient prefers (e.g. "America/Chicago"). Used to
-   * render proposed slots in the candidate's TZ instead of falling back to
-   * the Vercel Node runtime's UTC. Defaults to the US-centric
-   * America/Chicago — matches the candidates.preferred_timezone default
-   * added in migration 20260518000001.
-   */
+  /** IANA timezone the recipient prefers; defaults to America/Chicago. */
   recipientTimezone?: string;
 }
 
 function formatSlot(iso: string, timezone: string): string {
-  const d = new Date(iso);
-  return d.toLocaleString("en-US", {
+  return new Date(iso).toLocaleString("en-US", {
     timeZone: timezone,
     weekday: "short",
     month: "short",
@@ -57,140 +54,48 @@ export function InterviewProposed({
   pickUrl = "https://dsohire.com/candidate/dashboard",
   recipientTimezone = "America/Chicago",
 }: InterviewProposedProps) {
-  const greeting = candidateFirstName
-    ? `Hi ${candidateFirstName},`
-    : "Hi,";
+  const one = proposedStartsIso.length === 1;
   return (
     <Layout
-      previewText={`${dsoName} proposed interview times for ${jobTitle}`}
+      audience="candidate"
+      previewText={`${dsoName} wants to interview you for ${jobTitle}`}
+      reason={`You're getting this because you applied for ${jobTitle} on DSO Hire.`}
     >
-      <Text style={eyebrow}>Interview · {kindLabel} · {durationMinutes} min</Text>
-      <Heading style={heading}>{greeting}</Heading>
-      <Text style={paragraph}>
-        <strong style={strong}>{dsoName}</strong> proposed{" "}
-        {proposedStartsIso.length === 1 ? "an interview time" : "interview times"}{" "}
-        for the <strong style={strong}>{jobTitle}</strong>{" "}role.
-      </Text>
-
-      {message && (
-        <Section style={quoteSection}>
-          <Text style={quoteText}>“{message}”</Text>
-        </Section>
-      )}
-
-      <Section style={cardSection}>
-        <Text style={cardLabel}>Pick a time that works</Text>
-        {proposedStartsIso.map((iso) => (
-          <Text key={iso} style={slotRow}>
-            {formatSlot(iso, recipientTimezone)}
-          </Text>
-        ))}
-        {locationText && (
-          <Text style={cardMeta}>
-            <strong>Where:</strong> {locationText}
-          </Text>
-        )}
-
-        <Section style={buttonWrap}>
-          <PrimaryButton href={pickUrl}>
-            Pick a time
-          </PrimaryButton>
-        </Section>
-      </Section>
-
-      <Text style={smallParagraph}>
-        Click the button to confirm one of the times above. If none work,
-        reply to this email and {dsoName} can propose new ones.
-      </Text>
+      <StatusLabel>Interview request</StatusLabel>
+      <Headline>
+        {candidateFirstName ? `${candidateFirstName}, they'd like to meet you` : "They'd like to meet you"}
+      </Headline>
+      <Paragraph>
+        {dsoName} offered {one ? "a time" : "a few times"} to interview for {jobTitle}.
+        Pick the one that works best.
+      </Paragraph>
+      {message && <Quote from={dsoName}>{message}</Quote>}
+      <SummaryCard
+        rows={[
+          ...proposedStartsIso.map((iso, i) => ({
+            label: one ? "Time" : `Option ${i + 1}`,
+            value: formatSlot(iso, recipientTimezone),
+          })),
+          { label: "Length", value: `${durationMinutes} minutes` },
+          { label: "Type", value: kindLabel },
+          { label: "Where", value: locationText },
+        ]}
+      />
+      <Action href={pickUrl} label="Pick a time" />
+      <FinePrint>None of these work? Reply to this email and they can offer new ones.</FinePrint>
     </Layout>
   );
 }
 
+InterviewProposed.PreviewProps = {
+  candidateFirstName: "Maria",
+  dsoName: "Secure Dentures and Implants",
+  jobTitle: "Front Desk Coordinator",
+  kindLabel: "Video call",
+  durationMinutes: 30,
+  message: "Looking forward to meeting you. These are all Central time.",
+  proposedStartsIso: ["2026-12-22T16:00:00.000Z", "2026-12-22T20:00:00.000Z", "2026-12-23T15:30:00.000Z"],
+  pickUrl: "https://dsohire.com/candidate/dashboard",
+} satisfies InterviewProposedProps;
+
 export default InterviewProposed;
-
-const eyebrow = {
-  color: brand.heritageDeep,
-  fontSize: "10px",
-  fontWeight: 700,
-  letterSpacing: "2.5px",
-  textTransform: "uppercase" as const,
-  margin: "0 0 12px",
-};
-
-const heading = {
-  color: brand.ink,
-  fontSize: "22px",
-  fontWeight: 800,
-  letterSpacing: "-0.4px",
-  lineHeight: "1.25",
-  margin: "0 0 16px",
-};
-
-const paragraph = {
-  color: brand.ink,
-  fontSize: "15px",
-  lineHeight: "1.6",
-  margin: "0 0 18px",
-};
-
-const strong = {
-  fontWeight: 700,
-  color: brand.ink,
-};
-
-const quoteSection = {
-  borderLeft: `3px solid ${brand.heritage}`,
-  padding: "8px 16px",
-  margin: "0 0 18px",
-  backgroundColor: brand.cream,
-};
-
-const quoteText = {
-  color: brand.ink,
-  fontSize: "14px",
-  fontStyle: "italic" as const,
-  lineHeight: "1.55",
-  margin: "0",
-};
-
-const cardSection = {
-  backgroundColor: brand.cream,
-  borderLeft: `3px solid ${brand.heritage}`,
-  padding: "20px 24px",
-  margin: "20px 0",
-};
-
-const cardLabel = {
-  color: brand.heritageDeep,
-  fontSize: "10px",
-  fontWeight: 700,
-  letterSpacing: "2px",
-  textTransform: "uppercase" as const,
-  margin: "0 0 12px",
-};
-
-const slotRow = {
-  color: brand.ink,
-  fontSize: "15px",
-  fontWeight: 700,
-  lineHeight: "1.4",
-  margin: "0 0 6px",
-};
-
-const cardMeta = {
-  color: brand.slate,
-  fontSize: "13px",
-  lineHeight: "1.5",
-  margin: "12px 0 0",
-};
-
-const buttonWrap = {
-  margin: "16px 0 4px",
-};
-
-const smallParagraph = {
-  color: brand.slate,
-  fontSize: "13px",
-  lineHeight: "1.6",
-  margin: "20px 0 0",
-};

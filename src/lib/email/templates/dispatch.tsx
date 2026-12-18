@@ -70,10 +70,16 @@ export interface CandidateEmailDispatchInput {
   /**
    * Affiliation-MASKED DSO name for the `{{dso.name}}` mergefield. Callers
    * MUST pass this for candidate-facing sends so a masked DSO's corporate
-   * name never leaks through a custom template. Falls back to the raw
-   * dsos.name only if omitted (audit any caller that does).
+   * name never leaks through a custom template. If omitted, a neutral
+   * "the hiring team" is used, never the raw corporate name.
    */
   displayDsoName?: string;
+  /**
+   * True only when `displayDsoName` is the corporate DSO name (from
+   * getDisplayedDsoName().isCorporate). Gates {{dso.profile_url}} and
+   * {{dso.contact_cta_url}}, which both reveal the corporate DSO.
+   */
+  displayIsCorporate?: boolean;
 }
 
 /**
@@ -111,10 +117,14 @@ export async function dispatchCandidateEmail(
     .eq("id", input.dsoId)
     .maybeSingle();
 
-  // Masked name wins — never leak the corporate DSO name to a candidate.
-  const dsoName =
-    input.displayDsoName ?? (dsoRow?.name as string | undefined) ?? "the hiring team";
-  const dsoSlug = (dsoRow?.slug as string | undefined) ?? "";
+  // Masked name wins, and the raw corporate name is never a fallback: a
+  // caller that forgot to resolve the display name gets a neutral label.
+  const dsoName = input.displayDsoName ?? "the hiring team";
+  // The company profile page and the DSO-wide careers link both name the
+  // corporate DSO, so they only go out when the shown name IS the corporate
+  // one. Otherwise {{dso.profile_url}} points at the job itself.
+  const showCorporate = input.displayIsCorporate === true;
+  const dsoSlug = showCorporate ? ((dsoRow?.slug as string | undefined) ?? "") : "";
 
   const mergeContext: Record<string, Record<string, string>> = {
     candidate: {
@@ -129,9 +139,10 @@ export async function dispatchCandidateEmail(
     },
     dso: {
       name: dsoName,
-      profile_url: dsoSlug ? `${SITE_URL}/companies/${dsoSlug}` : SITE_URL,
-      contact_cta_url:
-        (dsoRow?.contact_cta_url as string | null | undefined) ?? "",
+      profile_url: dsoSlug ? `${SITE_URL}/companies/${dsoSlug}` : input.job.url || SITE_URL,
+      contact_cta_url: showCorporate
+        ? ((dsoRow?.contact_cta_url as string | null | undefined) ?? "")
+        : "",
     },
     ...(input.extraContext ?? {}),
   };

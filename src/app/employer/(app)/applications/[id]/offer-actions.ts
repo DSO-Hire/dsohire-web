@@ -449,14 +449,19 @@ export async function sendOffer(
   // The letter says "reply and {sender} will follow up," so replies must
   // reach the sender — not the platform. Sender's own email first, then the
   // DSO's candidate reply-to (careers@ / owner), then no header.
-  const replyToAddress =
-    (user.email ?? undefined) ?? (await resolveCandidateReplyTo(jobDsoId));
+  // Masked DSO (the candidate sees a practice name): the sender's login is
+  // usually at the corporate domain, so only the DSO's configured careers
+  // inbox may be used, or no Reply-To at all.
+  const replyToAddress = displayedDso.isCorporate
+    ? ((user.email ?? undefined) ?? (await resolveCandidateReplyTo(jobDsoId)))
+    : await resolveCandidateReplyTo(jobDsoId, { masked: true });
   const sendResult = await sendEmail({
     to: candidateEmail,
     subject: subject.trim(),
     template: "employer.offer_letter",
     replyTo: replyToAddress,
     react: OfferLetterEmail({
+      replyable: Boolean(replyToAddress),
       candidateFirstName: firstName(candidateFullName),
       dsoName,
       jobTitle: jobTitle ?? undefined,
@@ -625,7 +630,7 @@ async function notifyApprovers(args: {
       relatedDsoId: args.dsoId,
       email: {
         to: email,
-        subject: `Offer approval needed — ${args.candidateName}`,
+        subject: `Offer approval needed: ${args.candidateName}`,
         react: OfferApprovalRequest({
           recipientName: row.first_name ?? "there",
           requesterName: args.requesterName,

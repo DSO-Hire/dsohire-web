@@ -99,6 +99,7 @@ interface JobRpcRow {
   compensation_min: number | null;
   compensation_max: number | null;
   compensation_period: string | null;
+  dso_id: string;
 }
 
 export async function GET(request: Request) {
@@ -170,6 +171,25 @@ export async function GET(request: Request) {
     }>).map((c) => [c.id, c])
   );
 
+  // Employers each candidate has blocked: their jobs never appear in an alert.
+  const blockedByCandidate = new Map<string, Set<string>>();
+  {
+    const { data: blockRows, error: blockErr } = await admin
+      .from("candidate_blocked_employers")
+      .select("candidate_id, dso_id")
+      .in("candidate_id", candidateIds);
+    if (blockErr) {
+      // Can't confirm who is blocked: send nothing this run.
+      report.errors.push(`blocklist: ${blockErr.message}`);
+      return NextResponse.json(report);
+    }
+    for (const b of (blockRows ?? []) as Array<{ candidate_id: string; dso_id: string }>) {
+      const set = blockedByCandidate.get(b.candidate_id) ?? new Set<string>();
+      set.add(b.dso_id);
+      blockedByCandidate.set(b.candidate_id, set);
+    }
+  }
+
   let processed = 0;
   for (const search of searches) {
     if (processed >= searchCap) break;
@@ -177,7 +197,16 @@ export async function GET(request: Request) {
     const candidate = candidateById.get(search.candidate_id);
     if (!candidate) continue; // deleted / auth-less — dispatcher never alerts them
 
-    const email = candidate.email?.trim() || null;
+    // Their CURRENT login email: candidates.email isn't updated when someone
+    // changes their address, so it can point at an inbox they left (say, a
+    // current employer's).
+    let email: string | null = null;
+    try {
+      const { data: au } = await admin.auth.admin.getUserById(candidate.auth_user_id);
+      email = au?.user?.email?.trim() || null;
+    } catch {
+      email = null;
+    }
     if (onlyEmail && email !== onlyEmail) continue;
 
     processed += 1;
@@ -208,6 +237,7 @@ export async function GET(request: Request) {
       ).getTime();
       const fresh = ((rpcRows ?? []) as JobRpcRow[])
         .filter((j) => jobMatchesSurfaceFilters(j, filters))
+        .filter((j) => !blockedByCandidate.get(search.candidate_id)?.has(j.dso_id))
         .filter(
           (j) => j.posted_at && new Date(j.posted_at).getTime() > lowerBound
         )
