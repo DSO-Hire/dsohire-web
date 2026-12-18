@@ -14,6 +14,7 @@ import {
   createSupabaseServerClient,
   createSupabaseServiceRoleClient,
 } from "@/lib/supabase/server";
+import { guestClaimState } from "@/lib/candidate/claim-guest";
 
 export interface ClaimState {
   ok: boolean;
@@ -37,8 +38,12 @@ export async function sendClaimCode(_prev: ClaimState, formData: FormData): Prom
     .eq("is_guest", true)
     .is("auth_user_id", null)
     .maybeSingle();
-  const expires = guest?.claim_expires_at as string | null | undefined;
-  if (guest && (!expires || new Date(expires) > new Date())) {
+  // Same rule as the final attach step (claimGuestCandidateRow), so nobody
+  // gets a code that then fails: open while they have an application.
+  const claimable = guest
+    ? await guestClaimState(admin, guest.id as string, (guest.claim_expires_at as string | null) ?? null)
+    : false;
+  if (guest && claimable) {
     const { error } = await admin.auth.admin.createUser({ email, email_confirm: true });
     if (error && !/already|registered|exists/i.test(error.message)) {
       console.error("[claim] could not prepare login", error.message);
