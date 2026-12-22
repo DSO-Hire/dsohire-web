@@ -5116,6 +5116,7 @@ export type Database = {
           role_category: string
         }[]
       }
+      candidate_login_exists: { Args: { p_email: string }; Returns: boolean }
       claim_founder_alerts: {
         Args: { p_limit?: number }
         Returns: {
