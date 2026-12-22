@@ -21,7 +21,7 @@ import {
   isOpenKind,
 } from "@/lib/jobs/fill-notice";
 import { sendFillNotices } from "@/lib/jobs/send-fill-notices";
-import { capabilityBlockError } from "@/lib/permissions/guard";
+import { getActingMember, isDemoViewerMember, memberBlockError } from "@/lib/permissions/guard";
 import { scheduleJobIndexingSync } from "@/lib/seo/job-indexing";
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
@@ -68,7 +68,9 @@ async function loadJob(
     .maybeSingle();
   if (!data) return { ok: false, error: "We couldn't find that job. Refresh and try again." };
   const job = data as unknown as JobRow;
-  const block = await capabilityBlockError(supabase, "jobs.publish", { dsoId: job.dso_id });
+  // Demo visitors may open the dialog; fillJob refuses their save up front.
+  const member = await getActingMember(supabase, { dsoId: job.dso_id });
+  const block = isDemoViewerMember(member) ? null : memberBlockError(member, "jobs.publish");
   return block ? { ok: false, error: block } : { ok: true, job };
 }
 
