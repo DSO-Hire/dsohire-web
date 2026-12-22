@@ -62,7 +62,7 @@ export default async function GuestApplyPage({ params, searchParams }: PageProps
     .eq("id", jobId)
     .maybeSingle();
   if (!job || (job.status as string) !== "active" || job.deleted_at) {
-    // The listing page says "filled" when that is why, and 404s otherwise.
+    // The listing page says filled or paused when that is why, and 404s otherwise.
     redirect(`/jobs/${jobId}`);
   }
 
