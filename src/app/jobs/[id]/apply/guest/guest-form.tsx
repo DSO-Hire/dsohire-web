@@ -11,7 +11,7 @@
 
 import { ResumeNotice } from "@/components/practice-fit/resume-notice";
 import Link from "next/link";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { ArrowRight, CheckCircle2, Mail } from "lucide-react";
 import {
   submitGuestApplication,
@@ -24,6 +24,7 @@ import type {
 } from "../types";
 import { getVerificationType } from "@/lib/verifications/types";
 import { Eyebrow } from "@/components/brand/eyebrow";
+import { prepareResume, SUBMIT_FAILED } from "@/lib/resume/prepare-resume";
 
 const initial: GuestApplyState = { ok: false };
 
@@ -46,10 +47,34 @@ export function GuestApplyForm({
   verificationRequirements,
   sourceTag,
 }: GuestApplyFormProps) {
-  const [state, submit, submitting] = useActionState(
+  // `action` only covers a tap before the page has finished loading. After
+  // that, handleSubmit takes over: React empties a form once its action
+  // returns, and an error must never cost someone what they typed.
+  const [fallbackState, fallbackAction] = useActionState(
     submitGuestApplication,
     initial
   );
+  const [result, setResult] = useState<GuestApplyState | null>(null);
+  const [submitting, startSubmit] = useTransition();
+  const state = result ?? fallbackState;
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (submitting) return;
+    const formData = new FormData(e.currentTarget);
+    startSubmit(async () => {
+      try {
+        const problem = await prepareResume(formData, { jobId, guest: true });
+        setResult(
+          problem
+            ? { ok: false, error: problem }
+            : await submitGuestApplication(initial, formData)
+        );
+      } catch {
+        setResult({ ok: false, error: SUBMIT_FAILED });
+      }
+    });
+  };
 
   // The confirmation replaces a long form, so a phone that was at the Submit
   // button ends up in the footer. Bring the panel into view and focus it so
@@ -93,7 +118,7 @@ export function GuestApplyForm({
   }
 
   return (
-    <form action={submit} className="space-y-8" encType="multipart/form-data">
+    <form action={fallbackAction} onSubmit={handleSubmit} className="space-y-8">
       <input type="hidden" name="job_id" value={jobId} />
       {sourceTag && <input type="hidden" name="source" value={sourceTag} />}
       <div className="hidden" aria-hidden>
@@ -269,8 +294,8 @@ export function GuestApplyForm({
         </fieldset>
       )}
 
-      {state.error && (
-        <div className="bg-danger-bg border-l-4 border-danger p-4">
+      {state.error && !submitting && (
+        <div role="alert" className="bg-danger-bg border-l-4 border-danger p-4">
           <p className="text-sm text-danger">{state.error}</p>
         </div>
       )}

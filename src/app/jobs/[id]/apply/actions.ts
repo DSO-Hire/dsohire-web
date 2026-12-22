@@ -44,6 +44,7 @@ import { isKnockoutFailure } from "@/lib/screening/evaluate-knockout";
 import { recordGoal } from "@/lib/analytics/record-goal";
 import { scheduleFounderAlertFlush } from "@/lib/founder-alerts/flush";
 import { parseResumeForApplication } from "@/lib/resume/parse-on-apply";
+import { directUploadName, resumeProblem, safeResumeName } from "@/lib/resume/upload-rules";
 import {
   isVerificationType,
   getVerificationType,
@@ -58,13 +59,6 @@ export interface ApplyState {
   applicationId?: string;
 }
 
-const RESUME_MIME = new Set([
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-]);
-const RESUME_MAX_BYTES = 10 * 1024 * 1024; // 10 MB — must match storage.buckets
-
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dsohire.com";
 
 export async function applyToJob(
@@ -78,6 +72,8 @@ export async function applyToJob(
   const sourceTag =
     String(formData.get("source") ?? "").trim().slice(0, 64) || null;
   const resumeFile = formData.get("resume") as File | null;
+  // Set instead of `resume` when the file was too big to travel with the form.
+  const directPath = String(formData.get("resume_path") ?? "").trim();
 
   if (!jobId) {
     return { ok: false, error: "Missing job reference. Please try again." };
@@ -239,34 +235,33 @@ export async function applyToJob(
   // candidate.resume_url (their saved profile resume).
   let resumeUrl: string | null = (candidate.resume_url as string | null) ?? null;
 
-  if (resumeFile && resumeFile.size > 0) {
-    if (!RESUME_MIME.has(resumeFile.type)) {
-      return {
-        ok: false,
-        error: "Resume must be a PDF or Word document (.pdf, .doc, .docx).",
-      };
-    }
-    if (resumeFile.size > RESUME_MAX_BYTES) {
-      return {
-        ok: false,
-        error: "Resume file is too large. Maximum size is 10 MB.",
-      };
-    }
-
-    const safeName = resumeFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const path = `${user.id}/${Date.now()}-${safeName}`;
-    const { error: uploadError } = await supabase.storage
-      .from("resumes")
-      .upload(path, resumeFile, {
-        contentType: resumeFile.type,
-        upsert: false,
-      });
-
-    if (uploadError) {
-      return {
-        ok: false,
-        error: `We couldn't upload your resume: ${uploadError.message}`,
-      };
+  const hasFile = Boolean(resumeFile && resumeFile.size > 0);
+  if (hasFile || directPath) {
+    let path = directPath;
+    if (resumeFile && hasFile) {
+      const problem = resumeProblem(resumeFile);
+      if (problem) return { ok: false, error: problem };
+      path = `${user.id}/${Date.now()}-${safeResumeName(resumeFile.name)}`;
+      const { error: uploadError } = await supabase.storage
+        .from("resumes")
+        .upload(path, resumeFile, {
+          contentType: resumeFile.type,
+          upsert: false,
+        });
+      if (uploadError) {
+        return {
+          ok: false,
+          error: `We couldn't upload your resume: ${uploadError.message}`,
+        };
+      }
+    } else {
+      // Already in their own folder. Confirm it is theirs and really there.
+      const { data: found } = directUploadName(directPath, user.id)
+        ? await supabase.storage.from("resumes").exists(directPath)
+        : { data: false };
+      if (!found) {
+        return { ok: false, error: "We couldn't save your resume. Please try again." };
+      }
     }
 
     resumeUrl = path;

@@ -26,6 +26,8 @@ import {
   X,
 } from "lucide-react";
 import { applyToJob } from "./actions";
+import { prepareResume, SUBMIT_FAILED } from "@/lib/resume/prepare-resume";
+import { RESUME_INLINE_MAX_BYTES, resumeProblem } from "@/lib/resume/upload-rules";
 import {
   addInlineCredential,
   refreshCandidateCredentials,
@@ -247,6 +249,12 @@ export function ApplyWizard(props: ApplyWizardProps) {
 
   const autofillFromResume = () => {
     if (!resumeFile || autofilling) return;
+    if (resumeFile.size > RESUME_INLINE_MAX_BYTES) {
+      setAutofillNote(
+        "This file is too large to autofill from. It will still be sent with your application."
+      );
+      return;
+    }
     setAutofillNote(null);
     setAutofilling(true);
     const fd = new FormData();
@@ -498,7 +506,15 @@ export function ApplyWizard(props: ApplyWizardProps) {
     }
 
     startTransition(async () => {
-      const result = await applyToJob({ ok: false }, formData);
+      let result: Awaited<ReturnType<typeof applyToJob>>;
+      try {
+        const problem = await prepareResume(formData, { jobId, guest: false });
+        result = problem
+          ? { ok: false, error: problem }
+          : await applyToJob({ ok: false }, formData);
+      } catch {
+        result = { ok: false, error: SUBMIT_FAILED };
+      }
       if (!result.ok) {
         setSubmitError(result.error ?? "Something went wrong.");
         return;
@@ -1552,13 +1568,6 @@ function ResumeStep({
   onAddCredentials: () => void;
   addingCreds: boolean;
 }) {
-  const RESUME_MIME = new Set([
-    "application/pdf",
-    "application/msword",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  ]);
-  const RESUME_MAX = 10 * 1024 * 1024;
-
   return (
     <div className="space-y-6">
       <div>
@@ -1625,18 +1634,8 @@ function ResumeStep({
                 onResumeFile(null, null);
                 return;
               }
-              if (!RESUME_MIME.has(f.type)) {
-                onResumeFile(
-                  null,
-                  "Resume must be a PDF or Word document (.pdf, .doc, .docx)."
-                );
-                return;
-              }
-              if (f.size > RESUME_MAX) {
-                onResumeFile(null, "File too large. Max 10 MB.");
-                return;
-              }
-              onResumeFile(f, null);
+              const problem = resumeProblem(f);
+              onResumeFile(problem ? null : f, problem);
             }}
           />
         </FieldShell>

@@ -32,6 +32,12 @@ import { dispatchNotification } from "@/lib/notifications/dispatcher";
 import { ApplicationReceived } from "@/emails/candidate/ApplicationReceived";
 import { NewApplication } from "@/emails/employer/NewApplication";
 import type { ScreeningQuestion } from "../types";
+import {
+  directUploadName,
+  GUEST_PENDING_FOLDER,
+  resumeProblem,
+  safeResumeName,
+} from "@/lib/resume/upload-rules";
 import { isKnockoutFailure } from "@/lib/screening/evaluate-knockout";
 import { composeName } from "@/lib/candidate/name";
 import { recordGoal } from "@/lib/analytics/record-goal";
@@ -49,12 +55,6 @@ export interface GuestApplyState {
   email?: string;
 }
 
-const RESUME_MIME = new Set([
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-]);
-const RESUME_MAX_BYTES = 10 * 1024 * 1024;
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dsohire.com";
 const CLAIM_TTL_DAYS = 90;
 
@@ -118,6 +118,8 @@ export async function submitGuestApplication(
     String(formData.get("source") ?? "").trim().slice(0, 64) || null;
   const honeypot = String(formData.get("website") ?? "").trim();
   const resumeFile = formData.get("resume") as File | null;
+  // Set instead of `resume` when the file was too big to travel with the form.
+  const directPath = String(formData.get("resume_path") ?? "").trim();
 
   if (honeypot) {
     return { ok: true, email, message: "Application submitted." };
@@ -236,35 +238,38 @@ export async function submitGuestApplication(
   // (no auth.uid() available). The `resumes` bucket policy is service-
   // role-friendly since we use the admin client.
   let resumeUrl: string | null = (existingGuest?.resume_url as string | null) ?? null;
-  if (resumeFile && resumeFile.size > 0) {
-    if (!RESUME_MIME.has(resumeFile.type)) {
-      return {
-        ok: false,
-        error: "Resume must be a PDF or Word document (.pdf, .doc, .docx).",
-      };
-    }
-    if (resumeFile.size > RESUME_MAX_BYTES) {
-      return { ok: false, error: "Resume too large (max 10 MB)." };
-    }
-    const safeName = resumeFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const path = `guest/${candidateId}/${Date.now()}-${safeName}`;
-    const arrayBuffer = await resumeFile.arrayBuffer();
-    const { error: uploadErr } = await admin.storage
-      .from("resumes")
-      .upload(path, arrayBuffer, {
-        contentType: resumeFile.type,
-        upsert: false,
-      });
-    if (uploadErr) {
-      console.warn("[guest-apply] resume upload failed", uploadErr);
+  const hasFile = Boolean(resumeFile && resumeFile.size > 0);
+  if (hasFile || directPath) {
+    const directName = directUploadName(directPath, GUEST_PENDING_FOLDER);
+    let path: string;
+    let uploadErr: { message: string } | null;
+    if (resumeFile && hasFile) {
+      const problem = resumeProblem(resumeFile);
+      if (problem) return { ok: false, error: problem };
+      path = `guest/${candidateId}/${Date.now()}-${safeResumeName(resumeFile.name)}`;
+      ({ error: uploadErr } = await admin.storage
+        .from("resumes")
+        .upload(path, await resumeFile.arrayBuffer(), {
+          contentType: resumeFile.type,
+          upsert: false,
+        }));
     } else {
-      resumeUrl = path;
-      if (!existingGuest?.resume_url) {
-        await admin
-          .from("candidates")
-          .update({ resume_url: path })
-          .eq("id", candidateId);
-      }
+      path = `guest/${candidateId}/${Date.now()}-${directName}`;
+      uploadErr = directName
+        ? (await admin.storage.from("resumes").move(directPath, path)).error
+        : { message: "unexpected resume_path" };
+    }
+    // Stop here rather than send an application missing the resume they chose.
+    if (uploadErr) {
+      console.warn("[guest-apply] resume upload failed", uploadErr.message);
+      return { ok: false, error: "We couldn't save your resume. Please try again." };
+    }
+    resumeUrl = path;
+    if (!existingGuest?.resume_url) {
+      await admin
+        .from("candidates")
+        .update({ resume_url: path })
+        .eq("id", candidateId);
     }
   }
 

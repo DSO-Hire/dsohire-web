@@ -19,6 +19,9 @@
  *      candidates row AND no remaining dso_users row, delete the auth
  *      account via admin.
  *
+ * Also clears guest resumes that were uploaded but whose application never
+ * went through (guest/pending/*, over a day old).
+ *
  * Idempotent: if a sweep is interrupted mid-DSO, the next run re-finds
  * the same row (deleted_at still set) and retries. The Stripe call is
  * the one non-idempotent step; subscription.cancel() on an already-
@@ -32,6 +35,7 @@ import { NextResponse } from "next/server";
 import { beat } from "@/lib/admin/heartbeat";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { getStripe } from "@/lib/stripe/server";
+import { GUEST_PENDING_FOLDER } from "@/lib/resume/upload-rules";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -63,6 +67,22 @@ export async function GET(request: Request) {
     dsos_failed: 0,
     errors: [],
   };
+
+  // ── Abandoned guest resumes ── oldest first, 100 a day is plenty.
+  {
+    const bucket = admin.storage.from("resumes");
+    const { data: files, error } = await bucket.list(GUEST_PENDING_FOLDER, {
+      limit: 100,
+      sortBy: { column: "created_at", order: "asc" },
+    });
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    const stale = (files ?? [])
+      .filter((f) => f.created_at && new Date(f.created_at).getTime() < dayAgo)
+      .map((f) => `${GUEST_PENDING_FOLDER}/${f.name}`);
+    const removed = stale.length > 0 ? await bucket.remove(stale) : null;
+    const failure = error ?? removed?.error;
+    if (failure) report.errors.push(`abandoned resumes: ${failure.message}`);
+  }
 
   // ── Candidates ──
   const { data: candidatesToDelete, error: candidatesQueryError } = await admin
