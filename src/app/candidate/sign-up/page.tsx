@@ -12,6 +12,7 @@
 import Link from "next/link";
 import { SiteShell } from "@/components/marketing/site-shell";
 import { CandidateSignUpForm } from "./sign-up-form";
+import { guestApplyPath } from "@/lib/jobs/guest-apply-path";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -27,6 +28,7 @@ interface PageProps {
 
 export default async function CandidateSignUpPage({ searchParams }: PageProps) {
   const { next } = await searchParams;
+  const guestHref = guestApplyPath(next);
 
   return (
     <SiteShell>
@@ -37,12 +39,24 @@ export default async function CandidateSignUpPage({ searchParams }: PageProps) {
         <h1 className="text-4xl sm:text-6xl font-extrabold tracking-[-1.8px] leading-[1.05] text-ink mb-6 max-w-[820px]">
           Apply to dental jobs in one click.
         </h1>
-        <p className="text-base sm:text-lg text-slate-body leading-relaxed max-w-[640px] mb-12">
+        <p className="text-base sm:text-lg text-slate-body leading-relaxed max-w-[640px]">
           Free for life. Your profile carries from job to job — no re-typing,
           no resume uploads on every application.
         </p>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-px bg-[var(--rule)] border border-[var(--rule)]">
+        {guestHref && (
+          <p className="mt-4 text-sm text-slate-body leading-relaxed">
+            Rather not create an account?{" "}
+            <Link
+              href={guestHref}
+              className="text-heritage font-semibold underline underline-offset-2 hover:text-heritage-deep"
+            >
+              Apply as a guest
+            </Link>
+          </p>
+        )}
+
+        <div className="mt-12 grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-px bg-[var(--rule)] border border-[var(--rule)]">
           <div className="bg-card p-8 sm:p-10">
             <CandidateSignUpForm next={next} />
           </div>
@@ -83,7 +97,11 @@ export default async function CandidateSignUpPage({ searchParams }: PageProps) {
         <p className="mt-10 text-sm text-slate-body leading-relaxed">
           Already have a candidate account?{" "}
           <Link
-            href="/candidate/sign-in"
+            href={
+              next
+                ? `/candidate/sign-in?next=${encodeURIComponent(next)}`
+                : "/candidate/sign-in"
+            }
             className="text-heritage font-semibold underline underline-offset-2 hover:text-heritage-deep"
           >
             Sign in

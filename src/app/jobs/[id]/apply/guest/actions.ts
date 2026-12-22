@@ -53,6 +53,8 @@ export interface GuestApplyState {
   error?: string;
   message?: string;
   email?: string;
+  /** The email belongs to an account, so the form offers a sign-in link. */
+  hasAccount?: boolean;
 }
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dsohire.com";
@@ -160,8 +162,9 @@ export async function submitGuestApplication(
   if (matchingAuthCandidate) {
     return {
       ok: false,
+      hasAccount: true,
       error:
-        "You already have an account with this email. Sign in to apply (we'll bring you back to this job).",
+        "You already have an account with this email. Sign in and we'll bring you back to this job.",
     };
   }
 
