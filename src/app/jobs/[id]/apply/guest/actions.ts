@@ -23,6 +23,7 @@
  * return a fake success.
  */
 
+import { candidateAccountExists } from "@/lib/candidate/account-exists";
 import { readResumeFitChoice } from "@/lib/practice-fit/from-resume";
 import { candidateLink } from "@/lib/candidate/contact";
 import { revalidatePath } from "next/cache";
@@ -147,19 +148,9 @@ export async function submitGuestApplication(
     return { ok: false, error: "This job is no longer accepting applications." };
   }
 
-  // 2. Block guest apply if an AUTH candidate already exists with this email.
-  // (Their account exists; they should sign in to apply, not create a
-  // duplicate guest row.)
-  const { data: { users: existingUsers } = { users: [] } } =
-    await admin.auth.admin.listUsers({ page: 1, perPage: 1 });
-  void existingUsers;
-  const { data: matchingAuthCandidate } = await admin
-    .from("candidates")
-    .select("id, auth_user_id")
-    .eq("email", email)
-    .eq("is_guest", false)
-    .maybeSingle();
-  if (matchingAuthCandidate) {
+  // 2. Someone with an account signs in to apply, so everything stays on one
+  // profile.
+  if (await candidateAccountExists(admin, email)) {
     return {
       ok: false,
       hasAccount: true,
