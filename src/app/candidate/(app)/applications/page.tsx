@@ -20,6 +20,8 @@
  * a hide action; ships with the withdraw + self-update build.
  */
 
+import { loadOwnApplicationJobs } from "@/lib/candidate/own-jobs";
+import { showsFilledTag } from "@/lib/jobs/fill-notice";
 import Link from "next/link";
 import {
   ChevronRight,
@@ -224,23 +226,7 @@ export default async function CandidateApplicationsPage({
   // Job + DSO + location lookups (used by every tab except Saved which
   // has its own join).
   const jobIds = apps.map((a) => a.job_id);
-  const { data: rawJobs } = jobIds.length
-    ? await supabase
-        .from("jobs")
-        .select(
-          "id, title, dso_id, role_category, employment_type, hide_stages_from_candidate"
-        )
-        .in("id", jobIds)
-    : { data: [] };
-  type JobRow = {
-    id: string;
-    title: string;
-    dso_id: string;
-    role_category: string;
-    employment_type: string;
-    hide_stages_from_candidate?: boolean | null;
-  };
-  const jobs = (rawJobs ?? []) as JobRow[];
+  const jobs = await loadOwnApplicationJobs(jobIds);
   const jobMap = new Map(jobs.map((j) => [j.id, j]));
 
   const dsoIds = Array.from(new Set(jobs.map((j) => j.dso_id)));
@@ -629,6 +615,7 @@ function ApplicationsList({
       id: string;
       title: string;
       dso_id: string;
+      status: string;
       hide_stages_from_candidate?: boolean | null;
     }
   >;
@@ -666,6 +653,7 @@ function ApplicationsList({
         const dso = job ? dsoMap.get(job.dso_id) : null;
         const unreadCount = unreadByAppId.get(app.id) ?? 0;
         const locs = job ? locsByJob.get(job.id) ?? [] : [];
+        const filled = showsFilledTag(job?.status, app.kind);
         return (
           <li key={app.id} className="relative">
             <Link
@@ -676,11 +664,17 @@ function ApplicationsList({
                 <div className="min-w-0 flex-1">
                   {/* Top line — status pill + self-reported chip + PracticeFit + unread */}
                   <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <StatusPill
-                      kind={app.kind}
-                      label={app.stageLabel}
-                      hideStages={job?.hide_stages_from_candidate ?? false}
-                    />
+                    {filled ? (
+                      <Tag tone="navy" accent>
+                        Position filled
+                      </Tag>
+                    ) : (
+                      <StatusPill
+                        kind={app.kind}
+                        label={app.stageLabel}
+                        hideStages={job?.hide_stages_from_candidate ?? false}
+                      />
+                    )}
                     {app.self_reported_status && (
                       <SelfReportedChip status={app.self_reported_status} />
                     )}
@@ -719,8 +713,13 @@ function ApplicationsList({
 
                   {/* Meta line — scope chip + dates */}
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-meta">
-                    <ScopeChip locs={locs} />
-                    <span>·</span>
+                    {/* Only live jobs' locations are readable here. */}
+                    {(job?.status === "active" || locs.length > 0) && (
+                      <>
+                        <ScopeChip locs={locs} />
+                        <span>·</span>
+                      </>
+                    )}
                     <span>Applied {formatDate(app.created_at)}</span>
                     {app.updated_at !== app.created_at && (
                       <>
@@ -731,12 +730,14 @@ function ApplicationsList({
                   </div>
 
                   {/* Status progress strip — preserved from v1 */}
-                  <div className="mt-3 pr-10">
-                    <StatusProgress
-                      status={app.kind}
-                      hideStages={job?.hide_stages_from_candidate ?? false}
-                    />
-                  </div>
+                  {!filled && (
+                    <div className="mt-3 pr-10">
+                      <StatusProgress
+                        status={app.kind}
+                        hideStages={job?.hide_stages_from_candidate ?? false}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             </Link>

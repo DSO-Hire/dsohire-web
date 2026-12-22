@@ -23,7 +23,6 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { dispatchInboxSystemMessage } from "@/lib/inbox/dispatch-system";
 import { requireActiveSubscriptionError } from "@/lib/billing/subscription";
 import { jobCapBlockError } from "@/lib/billing/caps";
 import {
@@ -365,6 +364,14 @@ export async function updateJob(
     dsoId,
   });
   if (editBlock) return { ok: false, error: editBlock };
+
+  // Filling asks about the other applicants first: see fill-actions.ts.
+  if (parsed.status === "filled") {
+    const { data: cur } = await supabase.from("jobs").select("status").eq("id", jobId).maybeSingle();
+    if (cur?.status !== "filled") {
+      return { ok: false, error: "Use Mark filled on the job page to close this job." };
+    }
+  }
 
   // Pay-transparency — re-validate when the edit keeps/sets the job live.
   if (parsed.status === "active") {
@@ -1231,6 +1238,10 @@ export async function setJobStatus(
   if (!jobId || !newStatus) {
     return { ok: false, error: "Missing job or status." };
   }
+  // Filling asks about the other applicants first: see fill-actions.ts.
+  if (newStatus === "filled") {
+    return { ok: false, error: "Use Mark filled on the job page to close this job." };
+  }
 
   const supabase = await createSupabaseServerClient();
 
@@ -1238,12 +1249,9 @@ export async function setJobStatus(
   const demoBlock = await demoWriteBlockError(supabase);
   if (demoBlock) return { ok: false, error: demoBlock };
 
-  // Snapshot the prior status + the title (for system-message body) so
-  // we know whether this transition is the "filled" event we want to
-  // broadcast to applicants.
   const { data: priorJob } = await supabase
     .from("jobs")
-    .select("status, title, dso_id, openings")
+    .select("status, title, dso_id, openings, expires_at")
     .eq("id", jobId)
     .maybeSingle();
   const priorStatus = (priorJob as Record<string, unknown> | null)?.status as
@@ -1303,6 +1311,12 @@ export async function setJobStatus(
     // supersedes any pending scheduled publish. Clear it so the job
     // doesn't carry a stale schedule + so the "Scheduled" badge clears.
     update.scheduled_publish_at = null;
+    // Reopening: the fill no longer stands.
+    update.filled_at = null;
+    update.filled_source = null;
+    // An end date already behind us would close the job again within the hour.
+    const expiresAt = (priorJob as Record<string, unknown> | null)?.expires_at as string | null;
+    if (expiresAt && new Date(expiresAt) <= new Date()) update.expires_at = null;
   }
 
   const { error } = await supabase.from("jobs").update(update).eq("id", jobId);
@@ -1312,54 +1326,7 @@ export async function setJobStatus(
   // archive / back to draft -> URL_DELETED (wasLive skips the metadata probe).
   if (priorStatus !== newStatus) {
     scheduleJobIndexingSync(jobId, { wasLive: priorStatus === "active" });
-    if (newStatus === "active") scheduleFounderAlertFlush();
-  }
-
-  // Phase 4.8 follow-up — broadcast a job_filled inbox message to every
-  // active applicant when the status transitions to 'filled'. Skip when
-  // the prior status was already 'filled' (idempotent against double-clicks).
-  //
-  // Post-Path-B (Track B pipeline-stages): applications.status is gone.
-  // Resolve the DSO's terminal stage IDs (hired/rejected/withdrawn) so
-  // we can NOT-IN filter on stage_id, then dispatch to everyone else.
-  if (newStatus === "filled" && priorStatus !== "filled") {
-    const { data: jobScope } = await supabase
-      .from("jobs")
-      .select("dso_id")
-      .eq("id", jobId)
-      .maybeSingle();
-    const jobDsoId =
-      (jobScope as Record<string, unknown> | null)?.dso_id as string | null;
-    if (jobDsoId) {
-      const { data: terminalStageRows } = await supabase
-        .from("dso_pipeline_stages")
-        .select("id")
-        .eq("dso_id", jobDsoId)
-        .in("kind", ["hired", "rejected", "withdrawn"]);
-      const terminalStageIds = (
-        (terminalStageRows ?? []) as Array<{ id: string }>
-      ).map((r) => r.id);
-      let appsQuery = supabase
-        .from("applications")
-        .select("id")
-        .eq("job_id", jobId);
-      if (terminalStageIds.length > 0) {
-        appsQuery = appsQuery.not(
-          "stage_id",
-          "in",
-          `(${terminalStageIds.map((id) => `"${id}"`).join(",")})`
-        );
-      }
-      const { data: activeApps } = await appsQuery;
-      for (const app of (activeApps ?? []) as Array<Record<string, unknown>>) {
-        after(() => dispatchInboxSystemMessage({
-          applicationId: app.id as string,
-          eventKind: "job_filled",
-          senderRole: "employer",
-          body: `${jobTitle} has been filled. Thanks for your interest — we'll let you know about future openings.`,
-        }));
-      }
-    }
+    scheduleFounderAlertFlush();
   }
 
   // Audit log (Phase 4.5.e completion). Resolve dso_id off the job since
@@ -1375,7 +1342,6 @@ export async function setJobStatus(
       const verbByStatus: Record<string, string> = {
         active: "Activated",
         paused: "Paused",
-        filled: "Marked as filled",
         archived: "Archived",
         draft: "Reverted to draft",
         closed: "Closed",
@@ -1881,6 +1847,7 @@ export async function softDeleteJob(
   scheduleJobIndexingSync(jobId, {
     wasLive: (priorJob as Record<string, unknown> | null)?.status === "active",
   });
+  scheduleFounderAlertFlush();
 
   redirect("/employer/jobs");
 }

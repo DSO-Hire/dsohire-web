@@ -6,6 +6,8 @@
  * "CANCEL"), and the money events get the loudest push priority.
  */
 
+import { FILL_SOURCES } from "@/lib/jobs/fill-notice";
+
 export type FounderAlertKind =
   | "dso_signup"
   | "subscription_started"
@@ -14,6 +16,9 @@ export type FounderAlertKind =
   | "subscription_canceled"
   | "payment_failed"
   | "job_posted"
+  | "job_filled"
+  | "job_paused"
+  | "job_deleted"
   | "application"
   | "broken";
 
@@ -51,6 +56,7 @@ const BROKEN_LABELS: Record<string, string> = {
   message_to_candidate: "The office sent a message, but the applicant was never emailed about it.",
   message_to_employer: "An applicant sent a message, but the office was never emailed about it.",
   interview_offer: "The office offered interview times, but the applicant was never emailed.",
+  job_filled_notice: "The office filled a job and chose to tell an applicant, but the message never went out.",
   email_failed: "An email to one side of an application bounced or failed.",
   resume_missing: "An application lists a resume, but the file isn't there.",
 };
@@ -175,6 +181,64 @@ export function formatFounderAlert(row: FounderAlertRow, siteUrl: string): Forma
         priority: 3,
         tags: ["clipboard"],
         url: jobUrl,
+      };
+    }
+    case "job_filled": {
+      const title = str(p.title) ?? "a job";
+      const open = typeof p.open_applicants === "number" ? p.open_applicants : 0;
+      const hired = typeof p.hired_here === "number" ? p.hired_here : 0;
+      const source = FILL_SOURCES.find((s) => s.value === p.filled_source)?.label ?? "They didn't say";
+      const openLine = `${open} ${open === 1 ? "applicant was" : "applicants were"} still open.`;
+      return {
+        subject: `JOB FILLED: ${title} at ${dso}`,
+        text: lines(
+          `${dso} marked "${title}" as filled.`,
+          "",
+          `Applicants: ${openLine}`,
+          `Hire recorded on the board: ${hired > 0 ? `Yes (${hired})` : "No"}`,
+          `Where they found their hire: ${source}`,
+          `Account: ${dsoUrl}`
+        ),
+        pushTitle: "Job filled",
+        pushMessage: `${pushJobTitle(p, title)} · ${dso}. ${openLine}`,
+        priority: 4,
+        tags: ["white_check_mark"],
+        url: dsoUrl,
+      };
+    }
+    case "job_paused": {
+      const title = str(p.title) ?? "a job";
+      const auto = str(p.auto_reason) !== null;
+      return {
+        subject: `JOB PAUSED: ${title} at ${dso}`,
+        text: lines(
+          auto
+            ? `"${title}" at ${dso} was paused automatically because their plan no longer covers it.`
+            : `${dso} paused "${title}". It's off the job board until they resume it.`,
+          "",
+          `Account: ${dsoUrl}`
+        ),
+        pushTitle: auto ? "Job paused by plan limit" : "Job paused",
+        pushMessage: `${pushJobTitle(p, title)} · ${dso}`,
+        priority: 3,
+        tags: ["pause_button"],
+        url: dsoUrl,
+      };
+    }
+    case "job_deleted": {
+      const title = str(p.title) ?? "a job";
+      return {
+        subject: `JOB DELETED: ${title} at ${dso}`,
+        text: lines(
+          `${dso} deleted "${title}". It was ${str(p.from_status) ?? "open"} before that.`,
+          "",
+          `Account: ${dsoUrl}`
+        ),
+        pushTitle: "Job deleted",
+        pushMessage: `${pushJobTitle(p, title)} · ${dso}`,
+        priority: 3,
+        tags: ["wastebasket"],
+        url: dsoUrl,
       };
     }
     case "application": {

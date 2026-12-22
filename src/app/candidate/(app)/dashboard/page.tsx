@@ -27,6 +27,8 @@
  * about waiting — our job isn't to count the days for them.
  */
 
+import { loadOwnApplicationJobs } from "@/lib/candidate/own-jobs";
+import { showsFilledTag } from "@/lib/jobs/fill-notice";
 import { isRated } from "@/lib/practice-fit/buckets";
 import Link from "next/link";
 import {
@@ -447,28 +449,7 @@ export default async function CandidateDashboardPage() {
 
   // ── Job + DSO maps ──────────────────────────────────────────────────
   const jobIds = Array.from(new Set(apps.map((a) => a.job_id)));
-  const { data: rawJobs } = jobIds.length
-    ? await supabase
-        .from("jobs")
-        // hide_stages_from_candidate was READ by the mapper but missing
-        // from this select since 2026-05-05 — untyped client returned
-        // undefined and the `?? false` default silently ignored the
-        // employer's toggle (loader-select-must-match-mapper rule).
-        .select(
-          "id, title, dso_id, role_category, employment_type, hide_stages_from_candidate"
-        )
-        .in("id", jobIds)
-    : { data: [] };
-  type JobRow = {
-    id: string;
-    title: string;
-    dso_id: string;
-    role_category: string;
-    employment_type: string;
-    /** Future: per-job stage-visibility toggle. Read defensively. */
-    hide_stages_from_candidate?: boolean | null;
-  };
-  const jobs = (rawJobs ?? []) as JobRow[];
+  const jobs = await loadOwnApplicationJobs(jobIds);
   const jobMap = new Map(jobs.map((j) => [j.id, j]));
 
   // Pull the FIRST job_location per active job so the kanban cards
@@ -1080,10 +1061,11 @@ export default async function CandidateDashboardPage() {
             title=""
             events={recentForFeed.map((app): ActivityEvent => {
               const job = jobMap.get(app.job_id);
-              const stageLabel =
-                CANDIDATE_KIND_LABELS[app.kind] ??
-                KIND_DEFAULT_LABELS[app.kind] ??
-                app.kind;
+              const stageLabel = showsFilledTag(job?.status, app.kind)
+                ? "Position filled"
+                : (CANDIDATE_KIND_LABELS[app.kind] ??
+                  KIND_DEFAULT_LABELS[app.kind] ??
+                  app.kind);
               const isWinning = ["interview", "offer", "hired"].includes(
                 app.kind,
               );

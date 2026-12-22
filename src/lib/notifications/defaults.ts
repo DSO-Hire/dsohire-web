@@ -71,6 +71,13 @@ export const NOTIFICATION_DEFAULTS: DefaultsMap = {
     in_app: { enabled: true, frequency: "instant" },
     sms: { enabled: false, frequency: "off" },
   },
+  "candidate.job_filled": {
+    // About their own application, so on by default. The office decides per
+    // job whether it goes out at all; this is the candidate's own switch.
+    email: { enabled: true, frequency: "instant" },
+    in_app: { enabled: true, frequency: "instant" },
+    sms: { enabled: false, frequency: "off" },
+  },
   "candidate.nurture": {
     // Employer-initiated message about the candidate's own application —
     // relationship/transactional, default on.

@@ -91,7 +91,8 @@ export default async function ApplyPage({ params, searchParams }: PageProps) {
     )
     .eq("id", jobId)
     .maybeSingle();
-  if (!job || (job.status as string) !== "active") notFound();
+  // The listing page says "filled" when that is why, and 404s otherwise.
+  if (!job || (job.status as string) !== "active") redirect(`/jobs/${jobId}`);
 
   // Analytics Phase 1 — record an apply-form START (completion-rate
   // denominator). Fail-silent inside the helper.
