@@ -912,6 +912,14 @@ export async function updateCorporateJob(
   const editBlock = await capabilityBlockError(supabase, "jobs.edit", { dsoId });
   if (editBlock) return { ok: false, error: editBlock };
 
+  // Filling asks about the other applicants first: see fill-actions.ts.
+  if (parsed.status === "filled") {
+    const { data: cur } = await supabase.from("jobs").select("status").eq("id", jobId).maybeSingle();
+    if (cur?.status !== "filled") {
+      return { ok: false, error: "Use Mark filled on the job page to close this job." };
+    }
+  }
+
   // Pay-transparency — re-validate when the edit keeps/sets the job live.
   if (parsed.status === "active") {
     const ptError = await guardNewJobPublish(supabase, {

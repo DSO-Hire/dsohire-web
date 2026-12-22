@@ -18,12 +18,12 @@
  * the projected columns, so anything referenced below MUST be in the SELECT.
  */
 
+import { DeleteJobButton } from "../../../delete-job-button";
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, Trash2 } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ConfidentialSearchCard } from "@/components/employer/confidential-search-card";
-import { softDeleteJob } from "../../../actions";
 import {
   CorporateEditSections,
   type CorporateEditSectionsInitial,
@@ -295,25 +295,11 @@ export default async function EditCorporateJobPage({ params }: PageProps) {
           Delete this job posting
         </h2>
         <p className="text-sm text-slate-body leading-relaxed mb-5 max-w-[560px]">
-          Soft-deletes the job. It stops showing publicly immediately, but
-          historical applications stay linked for your records.
+          The listing comes down right away. If you hired someone, mark the job
+          filled instead.
         </p>
-        <form action={softDeleteJobAction} className="inline-block">
-          <input type="hidden" name="job_id" value={initial.id} />
-          <button
-            type="submit"
-            className="inline-flex items-center gap-2 px-5 py-2.5 border border-danger text-danger text-xs font-bold tracking-[1.5px] uppercase hover:bg-danger-bg transition-colors"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Delete Job
-          </button>
-        </form>
+        <DeleteJobButton jobId={initial.id} jobTitle={initial.title} />
       </section>
     </>
   );
-}
-
-async function softDeleteJobAction(formData: FormData) {
-  "use server";
-  await softDeleteJob({ ok: false }, formData);
 }

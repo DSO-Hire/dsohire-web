@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * Status transition buttons for the job edit page (Pause / Resume / Mark Filled).
- * Submits to the setJobStatus server action.
+ * Status buttons for the job page: Publish / Resume / Reopen / Pause submit to
+ * setJobStatus. "Mark filled" opens the confirm dialog, which has its own action.
  */
 
-import { useActionState } from "react";
-import { Pause, Play, Check, Lock, Globe } from "lucide-react";
+import { useActionState, useState } from "react";
+import { Pause, Play, Check, Lock, Globe, RotateCcw } from "lucide-react";
+import { FillJobDialog } from "../fill-job-dialog";
 import {
   setJobStatus,
   setJobVisibility,
@@ -22,6 +23,7 @@ interface Props {
 
 export function JobStatusActions({ jobId, currentStatus }: Props) {
   const [state, action, pending] = useActionState(setJobStatus, initial);
+  const [filling, setFilling] = useState(false);
 
   const buttons: Array<{
     targetStatus: string;
@@ -42,12 +44,13 @@ export function JobStatusActions({ jobId, currentStatus }: Props) {
       show: currentStatus === "active",
     },
     {
-      targetStatus: "filled",
-      label: "Mark filled",
-      Icon: Check,
-      show: currentStatus === "active" || currentStatus === "paused",
+      targetStatus: "active",
+      label: "Reopen job",
+      Icon: RotateCcw,
+      show: currentStatus === "filled",
     },
   ];
+  const canFill = currentStatus === "active" || currentStatus === "paused";
 
   return (
     <div className="flex flex-col gap-2">
@@ -55,7 +58,7 @@ export function JobStatusActions({ jobId, currentStatus }: Props) {
         {buttons
           .filter((b) => b.show)
           .map((b) => (
-            <form key={b.targetStatus} action={action}>
+            <form key={b.label} action={action}>
               <input type="hidden" name="job_id" value={jobId} />
               <input type="hidden" name="new_status" value={b.targetStatus} />
               <button
@@ -68,7 +71,19 @@ export function JobStatusActions({ jobId, currentStatus }: Props) {
               </button>
             </form>
           ))}
+        {canFill && (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => setFilling(true)}
+            className="inline-flex items-center gap-2 px-5 py-2.5 border border-[var(--rule-strong)] text-ink text-xs font-semibold hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors disabled:opacity-60"
+          >
+            <Check className="h-3.5 w-3.5" />
+            Mark filled
+          </button>
+        )}
       </div>
+      <FillJobDialog jobId={jobId} open={filling} onOpenChange={setFilling} />
       {/* Surface the action's error (e.g. the demo-mode block message) —
           without this the useActionState result is discarded and a blocked
           write looks like nothing happened. */}

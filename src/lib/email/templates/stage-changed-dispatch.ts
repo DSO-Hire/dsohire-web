@@ -23,6 +23,7 @@ import { getDisplayedDsoName } from "@/lib/dso/affiliation-display";
 import { StageChanged } from "@/emails/StageChanged";
 import { ApplicationRejected } from "@/emails/ApplicationRejected";
 import { greetingFirstName } from "@/lib/candidate/name";
+import { alreadyToldJobFilled } from "@/lib/jobs/fill-notice";
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL ?? "https://dsohire.com";
@@ -55,6 +56,22 @@ export async function dispatchStageChangedEmail(
 ): Promise<void> {
   try {
     const admin = createSupabaseServiceRoleClient();
+
+    // Closing out someone we already told "this job is filled" would be a
+    // second email saying the same thing.
+    if (input.toStageKind === "rejected") {
+      const [{ data: job }, { data: notice }] = await Promise.all([
+        admin.from("jobs").select("status, filled_at").eq("id", input.jobId).maybeSingle(),
+        admin
+          .from("job_fill_notices")
+          .select("filled_at, notified_at")
+          .eq("application_id", input.applicationId)
+          .order("filled_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+      if (alreadyToldJobFilled(job, notice)) return;
+    }
 
     // Pull candidate row — name parts + auth user id.
     const { data: cand, error: candErr } = await admin

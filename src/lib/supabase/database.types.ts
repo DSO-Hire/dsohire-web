@@ -3550,6 +3550,42 @@ export type Database = {
           },
         ]
       }
+      job_fill_notices: {
+        Row: {
+          application_id: string
+          created_at: string
+          dso_id: string
+          filled_at: string
+          id: string
+          job_id: string
+          message: string
+          notified_at: string | null
+          sent_by: string | null
+        }
+        Insert: {
+          application_id: string
+          created_at?: string
+          dso_id: string
+          filled_at: string
+          id?: string
+          job_id: string
+          message: string
+          notified_at?: string | null
+          sent_by?: string | null
+        }
+        Update: {
+          application_id?: string
+          created_at?: string
+          dso_id?: string
+          filled_at?: string
+          id?: string
+          job_id?: string
+          message?: string
+          notified_at?: string | null
+          sent_by?: string | null
+        }
+        Relationships: []
+      }
       job_locations: {
         Row: {
           job_id: string
@@ -3764,6 +3800,8 @@ export type Database = {
       }
       jobs: {
         Row: {
+          filled_at: string | null
+          filled_source: string | null
           applications_count: number
           authority_level: string | null
           auto_paused_reason: string | null
@@ -3860,6 +3898,8 @@ export type Database = {
             | null
         }
         Insert: {
+          filled_at?: string | null
+          filled_source?: string | null
           applications_count?: number
           authority_level?: string | null
           auto_paused_reason?: string | null
@@ -3956,6 +3996,8 @@ export type Database = {
             | null
         }
         Update: {
+          filled_at?: string | null
+          filled_source?: string | null
           applications_count?: number
           authority_level?: string | null
           auto_paused_reason?: string | null

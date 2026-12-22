@@ -66,6 +66,15 @@ export const CANDIDATE_NOTIFICATION_EVENTS: ReadonlyArray<CandidateNotificationE
       shipped: false,
     },
     {
+      event_kind: "candidate.job_filled",
+      group: "Applications",
+      title: "Job filled",
+      description:
+        "When a job you applied to is filled and the office lets applicants know.",
+      channels: ["email"],
+      shipped: true,
+    },
+    {
       event_kind: "application.message_received",
       group: "Applications",
       title: "Messages from employers",
@@ -129,6 +138,7 @@ export const CANDIDATE_NOTIFICATION_DEFAULTS: Record<
   "candidate.application_received": { email: true, in_app: true },
   "candidate.stage_changed": { email: true, in_app: true },
   "candidate.application_rejected": { email: true, in_app: true },
+  "candidate.job_filled": { email: true },
   "application.message_received": { email: true, in_app: true },
   "job_alert.match": { email: true },
   "job_alert.recommended": { email: true },

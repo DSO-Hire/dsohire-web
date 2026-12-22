@@ -22,6 +22,7 @@
  * already learned on the pipeline page header.
  */
 
+import { FillJobDialog } from "../../fill-job-dialog";
 import { useMemo, useRef, useState, useTransition } from "react";
 import {
   Plus,
@@ -130,7 +131,7 @@ const STATUS_OPTIONS: Array<{ value: string; label: string; helper: string }> = 
   { value: "draft", label: "Draft", helper: "Only your team can see it." },
   { value: "active", label: "Active", helper: "Live on the public job board." },
   { value: "paused", label: "Paused", helper: "Hidden from candidates, kept in your dashboard." },
-  { value: "filled", label: "Filled", helper: "Closed because you hired someone." },
+  { value: "filled", label: "Filled", helper: "You found your hire, here or anywhere else. Takes the listing down." },
 ];
 
 // v1.1 — mirrors src/lib/candidate/canonical-lists.ts SPECIALTIES.
@@ -2355,12 +2356,18 @@ function StatusSection({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [filling, setFilling] = useState(false);
 
   const dirty = status !== snapshot;
 
   const onSave = () => {
     setError(null);
     setSaved(false);
+    // Filling has its own confirm step and its own action.
+    if (status === "filled") {
+      setFilling(true);
+      return;
+    }
     const fd = new FormData();
     fd.set("job_id", jobId);
     fd.set("new_status", status);
@@ -2422,6 +2429,15 @@ function StatusSection({
         error={error}
         onSave={onSave}
         saveLabel="Save status"
+      />
+      <FillJobDialog
+        jobId={jobId}
+        open={filling}
+        onOpenChange={setFilling}
+        onFilled={() => {
+          setSnapshot("filled");
+          setSaved(true);
+        }}
       />
     </SectionShell>
   );

@@ -14,7 +14,7 @@
  */
 
 import Link from "next/link";
-import { redirect, notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { ArrowLeft, Briefcase, MapPin } from "lucide-react";
 import { SiteShell } from "@/components/marketing/site-shell";
 import { Eyebrow } from "@/components/brand/eyebrow";
@@ -62,7 +62,8 @@ export default async function GuestApplyPage({ params, searchParams }: PageProps
     .eq("id", jobId)
     .maybeSingle();
   if (!job || (job.status as string) !== "active" || job.deleted_at) {
-    notFound();
+    // The listing page says "filled" when that is why, and 404s otherwise.
+    redirect(`/jobs/${jobId}`);
   }
 
   // Analytics Phase 1 — record an apply-form START (completion-rate

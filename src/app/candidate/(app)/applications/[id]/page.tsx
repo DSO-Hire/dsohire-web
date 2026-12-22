@@ -10,6 +10,8 @@
  * STAGE_LABELS, by design.
  */
 
+import { loadOwnApplicationJobs } from "@/lib/candidate/own-jobs";
+import { showsFilledTag } from "@/lib/jobs/fill-notice";
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import {
@@ -147,19 +149,11 @@ export default async function CandidateApplicationDetailPage({
   };
   if (app.candidate_id !== (candidate.id as string)) notFound();
 
-  const { data: rawJob } = await supabase
-    .from("jobs")
-    .select("id, title, dso_id, role_category, employment_type")
-    .eq("id", app.job_id)
-    .maybeSingle();
-  type JobRow = {
-    id: string;
-    title: string;
-    dso_id: string;
-    role_category: string;
-    employment_type: string;
-  };
-  const job = (rawJob ?? null) as JobRow | null;
+  const job = (await loadOwnApplicationJobs([app.job_id]))[0] ?? null;
+  const filled = showsFilledTag(job?.status, app.status);
+  const statusLabel = filled
+    ? "Position filled"
+    : (STATUS_LABELS[app.status as StageKind] ?? app.status);
 
   const { data: rawDso } = job
     ? await supabase
@@ -324,14 +318,13 @@ export default async function CandidateApplicationDetailPage({
         </Link>
       </div>
 
-      {activeProposal && (
+      {activeProposal && !(filled && !activeProposal.booked_option_id) && (
         <CandidateInterviewPicker proposal={activeProposal} />
       )}
 
       <header className="mb-8">
         <Eyebrow className="mb-2">
-          Application ·{" "}
-          {STATUS_LABELS[app.status as StageKind] ?? app.status}
+          Application · {statusLabel}
         </Eyebrow>
         <h1 className="text-3xl sm:text-5xl font-extrabold tracking-[-1.5px] leading-[1.05] text-ink mb-2">
           {job?.title ?? "This job has closed"}
@@ -355,8 +348,20 @@ export default async function CandidateApplicationDetailPage({
           <section className="border border-[var(--rule)] bg-cream p-6">
             <Eyebrow className="mb-2">Status</Eyebrow>
             <div className="text-xl font-bold text-ink mb-2">
-              {STATUS_LABELS[app.status as StageKind] ?? app.status}
+              {statusLabel}
             </div>
+            {filled && (
+              <p className="mb-3 max-w-prose text-sm leading-relaxed text-slate-body">
+                This job has been filled. Your profile and this application stay here, and{" "}
+                <Link
+                  href="/candidate/jobs"
+                  className="font-semibold text-heritage-deep underline-offset-2 hover:underline"
+                >
+                  other open jobs
+                </Link>{" "}
+                are ready whenever you want to look.
+              </p>
+            )}
             <div className="text-xs text-slate-body inline-flex items-center gap-2">
               <Calendar className="h-3 w-3" />
               Submitted {submitted.toLocaleDateString()} at{" "}
@@ -445,12 +450,16 @@ export default async function CandidateApplicationDetailPage({
           {job && (
             <section className="border border-[var(--rule)] bg-card p-5">
               <Eyebrow className="mb-3">The Role</Eyebrow>
-              <Link
-                href={`/jobs/${job.id}`}
-                className="text-sm font-bold text-ink hover:text-heritage-deep transition-colors block mb-1.5"
-              >
-                {job.title}
-              </Link>
+              {job.status === "active" || job.status === "filled" ? (
+                <Link
+                  href={`/jobs/${job.id}`}
+                  className="text-sm font-bold text-ink hover:text-heritage-deep transition-colors block mb-1.5"
+                >
+                  {job.title}
+                </Link>
+              ) : (
+                <span className="text-sm font-bold text-ink block mb-1.5">{job.title}</span>
+              )}
               <div className="text-xs text-slate-body inline-flex items-center gap-1.5">
                 <Briefcase className="h-3 w-3" />
                 {job.role_category} · {job.employment_type}

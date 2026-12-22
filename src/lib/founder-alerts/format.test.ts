@@ -36,7 +36,7 @@ test("application alerts carry no candidate details", () => {
 });
 
 test("copy has no em dashes in the alert bodies", () => {
-  for (const kind of ["subscription_started", "subscription_cancel_scheduled", "payment_failed", "dso_signup", "job_posted", "application"]) {
+  for (const kind of ["subscription_started", "subscription_cancel_scheduled", "payment_failed", "dso_signup", "job_posted", "job_filled", "job_paused", "job_deleted", "application"]) {
     const a = formatFounderAlert(row(kind, { dso_name: "X", tier: "growth", title: "T", job_id: "j" }), SITE);
     assert.doesNotMatch(a.subject + a.pushMessage, /—/);
   }
@@ -61,4 +61,32 @@ test("a broken alert says what failed and carries no applicant details", () => {
   assert.equal(a.subject, "BROKEN: Hygienist at Elm Dental");
   assert.match(a.text, /applicant was never emailed/);
   assert.equal(a.priority, 5);
+});
+
+test("a filled job says who was waiting, whether a hire was recorded, and the source", () => {
+  const a = formatFounderAlert(
+    row("job_filled", {
+      dso_name: "Elm Dental", title: "Dental Assistant", job_id: "j1",
+      open_applicants: 1, hired_here: 0, filled_source: "other_site",
+    }),
+    SITE,
+  );
+  assert.equal(a.subject, "JOB FILLED: Dental Assistant at Elm Dental");
+  assert.match(a.text, /1 applicant was still open/);
+  assert.match(a.text, /recorded on the board: No/);
+  assert.match(a.text, /Another job site/);
+});
+
+test("a pause caused by the plan limit doesn't read as the customer's choice", () => {
+  const byPlan = formatFounderAlert(row("job_paused", { dso_name: "X", title: "T", auto_reason: "plan_downgrade" }), SITE);
+  const byThem = formatFounderAlert(row("job_paused", { dso_name: "X", title: "T", auto_reason: null }), SITE);
+  assert.match(byPlan.text, /automatically/);
+  assert.match(byThem.text, /X paused/);
+});
+
+test("confidential jobs are never named in a filled, paused or deleted push", () => {
+  for (const kind of ["job_filled", "job_paused", "job_deleted"]) {
+    const a = formatFounderAlert(row(kind, { dso_name: "X", title: "Secret CFO", confidential: true }), SITE);
+    assert.doesNotMatch(a.pushTitle + a.pushMessage, /Secret CFO/);
+  }
 });
