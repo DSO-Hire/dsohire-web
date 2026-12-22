@@ -139,7 +139,8 @@ export async function renderOgCard(input: OgCardInput): Promise<ImageResponse> {
           justifyContent: "space-between",
           padding: "64px 80px 56px",
           background: IVORY,
-          fontFamily: fonts ? "Manrope" : undefined,
+          // An explicit `fontFamily: undefined` crashes the renderer, so leave it out.
+          ...(fonts ? { fontFamily: "Manrope" } : {}),
           position: "relative",
         }}
       >
