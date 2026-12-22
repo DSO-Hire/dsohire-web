@@ -25,6 +25,7 @@ import type {
 import { getVerificationType } from "@/lib/verifications/types";
 import { Eyebrow } from "@/components/brand/eyebrow";
 import { prepareResume, SUBMIT_FAILED } from "@/lib/resume/prepare-resume";
+import { withSourceParam } from "@/lib/analytics/source-param";
 
 const initial: GuestApplyState = { ok: false };
 
@@ -185,7 +186,7 @@ export function GuestApplyForm({
             className="w-full px-4 py-3.5 bg-cream border border-[var(--rule-strong)] text-ink text-sm placeholder:text-slate-meta focus:outline-none focus:border-heritage focus:ring-1 focus:ring-heritage transition-colors"
           />
           <p className="mt-1.5 text-xs text-slate-meta">
-            Used to send your confirmation + the link to claim your account.
+            We&apos;ll send your confirmation and any updates here.
           </p>
         </div>
 
@@ -216,7 +217,7 @@ export function GuestApplyForm({
           htmlFor="guest-resume"
           className="block text-slate-body mb-2"
         >
-          Resume <span className="text-slate-meta font-medium normal-case tracking-normal text-2xs">(PDF or Word, up to 10&nbsp;MB)</span>
+          Resume <span className="text-slate-meta font-medium normal-case tracking-normal text-2xs">(optional, PDF or Word, up to 10&nbsp;MB)</span>
         </Eyebrow>
         <input
           id="guest-resume"
@@ -251,16 +252,16 @@ export function GuestApplyForm({
 
       {/* Verification requirements — FYI only for guests (5G.e Tier 2).
           Guests have no profile credentials, so v1 just states what the
-          role expects; the candidate confirms these after creating an
-          account. No fields submitted, nothing persisted here. */}
+          role expects. There is nowhere to confirm them after applying, so
+          don't promise it, and no asterisk: it would read as a field to
+          fill in. No fields submitted, nothing persisted here. */}
       {verificationRequirements.length > 0 && (
         <fieldset className="space-y-3 pt-2 border-t border-[var(--rule)]">
           <Eyebrow as="legend" className="mt-4 mb-3">What this role requires</Eyebrow>
           <p className="text-xs text-slate-body leading-relaxed">
-            The hiring team asks applicants to confirm the items below.
-            You&apos;ll confirm these &mdash; and can link supporting
-            credentials &mdash; after you create an account from the link
-            we email you.
+            For your information: there&apos;s nothing to fill in here, and
+            you don&apos;t need an account to apply. The hiring team may ask
+            you about these later.
           </p>
           <ul className="space-y-2">
             {verificationRequirements.map((req) => {
@@ -278,9 +279,6 @@ export function GuestApplyForm({
                     <span className="font-semibold">
                       {vt?.label ?? req.verification_type}
                     </span>
-                    {req.required && (
-                      <span className="text-heritage ml-1">*</span>
-                    )}
                     {vt?.candidateHint && (
                       <span className="block text-xs text-slate-body leading-relaxed">
                         {vt.candidateHint}
@@ -297,6 +295,14 @@ export function GuestApplyForm({
       {state.error && !submitting && (
         <div role="alert" className="bg-danger-bg border-l-4 border-danger p-4">
           <p className="text-sm text-danger">{state.error}</p>
+          {state.hasAccount && (
+            <Link
+              href={`/candidate/sign-in?next=${encodeURIComponent(withSourceParam(`/jobs/${jobId}/apply`, sourceTag))}`}
+              className="mt-2 inline-block text-sm font-semibold text-ink underline underline-offset-2 hover:text-heritage-deep"
+            >
+              Sign in to apply
+            </Link>
+          )}
         </div>
       )}
 
@@ -338,7 +344,11 @@ function ScreeningField({ question }: { question: ScreeningQuestion }) {
         className="block text-xs font-bold text-ink mb-1.5"
       >
         {question.prompt}
-        {question.required && <span className="text-heritage ml-1">*</span>}
+        {question.required ? (
+          <span className="text-heritage ml-1">*</span>
+        ) : (
+          <span className="ml-1 text-2xs font-medium text-slate-meta">(optional)</span>
+        )}
       </label>
       {question.helper_text && (
         <p className="text-xs text-slate-meta mb-2 leading-relaxed">

@@ -941,7 +941,11 @@ function ScreeningStep({
           <label className="block text-sm font-semibold text-ink leading-snug">
             <span className="text-slate-meta font-bold mr-2 tabular">{idx + 1}.</span>
             {q.prompt}
-            {q.required && <span className="text-heritage ml-1">*</span>}
+            {q.required ? (
+              <span className="text-heritage ml-1">*</span>
+            ) : (
+              <span className="ml-1 text-2xs font-medium text-slate-meta">(optional)</span>
+            )}
           </label>
           {q.helper_text && (
             <p className="text-xs text-slate-meta leading-relaxed">
