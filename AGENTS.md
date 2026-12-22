@@ -32,3 +32,19 @@ Project skills live in `.claude/skills/`: `charles-unslop` (audit and fix order)
 - Motion: everyday UI settles with `--ease-settle`, no overshoot. Hover/press 100 to 150ms, reveals at most 300ms, press scale 0.97 (built into `<Button>`). Choreographed marketing showcases may run longer.
 - Copy: no em dashes in user-facing text (rare, deliberate exceptions only), no "not just X" contrasts, no highlighted keyword in headlines, no filler eyebrow chips. Specific headlines, one primary CTA per surface.
 - The homepage's two equal doors (employer and candidate) are intentional. Do not collapse them to one primary CTA.
+
+### Interface rules for new and changed screens (2026-12-22)
+
+These fill gaps the skills and the list above leave. Apply them to whatever you build or touch; they are not a reason to restyle finished screens in passing.
+
+- Uppercase only on very short labels, if at all. Never on sentences, buttons or headings.
+- Curly quotes and apostrophes in user-facing copy. Shorten long file names in the middle so the ending still shows. Never alter text a customer wrote.
+- A button says what happens: "Send application", not "Submit".
+- Errors are written in words next to the field, never shown by color alone.
+- Links inside body text are underlined at rest, not only on hover.
+- Tap targets on phones are at least 44 by 44. The `sm`, `icon` and `icon-sm` button sizes are smaller, so give them a larger hit area there.
+- On phones, the main button sits within thumb reach.
+- In a sideways-scrolling row, let the next card peek so people know to swipe.
+- Show a change before the server confirms it only when it can be undone (saving a job, moving a card). Never for sending an application or a payment.
+- Progress bars and counts show real progress only.
+- Bar charts start at zero and are sorted by value unless the order carries meaning (time, stages). Prefer bars to pies.
