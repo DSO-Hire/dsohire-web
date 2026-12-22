@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * Status buttons for the job page: Publish / Resume / Reopen / Pause submit to
- * setJobStatus. "Mark filled" opens the confirm dialog, which has its own action.
+ * Status buttons for the job page. Publish, Reopen, and stopping or restarting
+ * applications (the "paused" status) submit to setJobStatus. "Mark filled" opens
+ * the confirm dialog, which has its own action.
  */
 
 import { useActionState, useState } from "react";
@@ -33,13 +34,13 @@ export function JobStatusActions({ jobId, currentStatus }: Props) {
   }> = [
     {
       targetStatus: "active",
-      label: currentStatus === "draft" ? "Publish" : "Resume",
+      label: currentStatus === "draft" ? "Publish" : "Accept applications again",
       Icon: Play,
       show: currentStatus === "draft" || currentStatus === "paused",
     },
     {
       targetStatus: "paused",
-      label: "Pause",
+      label: "Stop new applications",
       Icon: Pause,
       show: currentStatus === "active",
     },
@@ -50,6 +51,12 @@ export function JobStatusActions({ jobId, currentStatus }: Props) {
       show: currentStatus === "filled",
     },
   ];
+  const hint =
+    currentStatus === "active"
+      ? "Stopping new applications takes the listing down. Current applicants stay."
+      : currentStatus === "paused"
+        ? "Not accepting new applications. Current applicants are still here."
+        : null;
   const canFill = currentStatus === "active" || currentStatus === "paused";
 
   return (
@@ -83,6 +90,7 @@ export function JobStatusActions({ jobId, currentStatus }: Props) {
           </button>
         )}
       </div>
+      {hint && <p className="text-xs text-slate-body">{hint}</p>}
       <FillJobDialog jobId={jobId} open={filling} onOpenChange={setFilling} />
       {/* Surface the action's error (e.g. the demo-mode block message) —
           without this the useActionState result is discarded and a blocked

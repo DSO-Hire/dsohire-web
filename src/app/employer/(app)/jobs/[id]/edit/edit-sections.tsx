@@ -130,7 +130,7 @@ const KIND_LABELS: Record<ScreeningQuestionKind, string> = {
 const STATUS_OPTIONS: Array<{ value: string; label: string; helper: string }> = [
   { value: "draft", label: "Draft", helper: "Only your team can see it." },
   { value: "active", label: "Active", helper: "Live on the public job board." },
-  { value: "paused", label: "Paused", helper: "Hidden from candidates, kept in your dashboard." },
+  { value: "paused", label: "Paused", helper: "Stops new applications and takes the listing down. Current applicants stay." },
   { value: "filled", label: "Filled", helper: "You found your hire, here or anywhere else. Takes the listing down." },
 ];
 

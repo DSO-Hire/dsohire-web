@@ -25,7 +25,7 @@ import {
 import { Eyebrow } from "@/components/brand/eyebrow";
 import { SiteShell } from "@/components/marketing/site-shell";
 import { Button } from "@/components/ui/button";
-import { FilledJobPage, loadFilledJob } from "./filled-job";
+import { CLOSED_COPY, ClosedJobPage, loadClosedJob } from "./closed-job";
 import { MobileApplyBar } from "./mobile-apply-bar";
 import {
   RenderedJobDescription,
@@ -137,9 +137,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   ]);
 
   if (!job || (job.status as string) !== "active" || job.deleted_at) {
-    // Read as the public, so a filled job lands here too.
-    return (await loadFilledJob(id))
-      ? { title: "This job has been filled", robots: { index: false, follow: true } }
+    // Read as the public, so a filled or paused job lands here too.
+    const closed = await loadClosedJob(id);
+    return closed
+      ? { title: CLOSED_COPY[closed.status].heading, robots: { index: false, follow: true } }
       : { title: "Job not found" };
   }
 
@@ -187,10 +188,10 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
 
   if (!job || (job.status as string) !== "active") {
     // A signed-in teammate can read their own closed jobs here; everyone
-    // sees the same filled page, or a 404 for any other closed state.
-    const filled = await loadFilledJob(id);
-    if (!filled) notFound();
-    return <FilledJobPage job={filled} />;
+    // sees the same closed page, or a 404 for any other closed state.
+    const closed = await loadClosedJob(id);
+    if (!closed) notFound();
+    return <ClosedJobPage job={closed} />;
   }
 
   const [
