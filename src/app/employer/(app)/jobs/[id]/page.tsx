@@ -114,26 +114,31 @@ export default async function PerJobPipelinePage({
   // Pull the DSO's pipeline stages once — drives both the kanban columns
   // and the per-application kind lookup. visibleStages() ordering happens
   // in the board.
-  const { data: rawStages, error: stagesErr } = await supabase
-    .from("dso_pipeline_stages")
-    .select(
-      "id, dso_id, kind, label, slug, sort_order, is_hidden, is_default, color_class"
-    )
-    .eq("dso_id", dsoUser.dso_id as string)
-    .order("sort_order", { ascending: true });
+  const [
+    { data: rawStages, error: stagesErr },
+    { data: rawApps, error: appsErr },
+  ] = await Promise.all([
+    supabase
+      .from("dso_pipeline_stages")
+      .select(
+        "id, dso_id, kind, label, slug, sort_order, is_hidden, is_default, color_class"
+      )
+      .eq("dso_id", dsoUser.dso_id as string)
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("applications")
+      .select(
+        "id, job_id, candidate_id, stage_id, created_at, stage_entered_at, pipeline_position, knockout_failed_questions"
+      )
+      .eq("job_id", jobId)
+      .order("created_at", { ascending: false }),
+  ]);
   if (stagesErr) {
     console.warn("[per-job page] dso_pipeline_stages fetch failed", stagesErr);
   }
   const stages = (rawStages ?? []) as PipelineStage[];
   const stageById = new Map(stages.map((s) => [s.id, s]));
 
-  const { data: rawApps, error: appsErr } = await supabase
-    .from("applications")
-    .select(
-      "id, job_id, candidate_id, stage_id, created_at, stage_entered_at, pipeline_position, knockout_failed_questions"
-    )
-    .eq("job_id", jobId)
-    .order("created_at", { ascending: false });
   if (appsErr) {
     console.warn("[per-job page] applications fetch failed", appsErr);
   }
@@ -151,14 +156,93 @@ export default async function PerJobPipelinePage({
   const apps = (rawApps ?? []) as AppRow[];
 
   const candidateIds = Array.from(new Set(apps.map((a) => a.candidate_id)));
-  const { data: rawCands } = candidateIds.length
-    ? await supabase
-        .from("candidates")
-        .select(
-          "id, full_name, current_title, headline, years_experience, license_states"
-        )
-        .in("id", candidateIds)
-    : { data: [] };
+  const appIds = apps.map((a) => a.id);
+
+  // None of these depend on each other, so they load together. One at a time
+  // they added over a second before anything showed.
+  const [
+    { data: rawCands },
+    { data: rawCounts },
+    { data: rawTagRows },
+    { data: rawScorecardSummaries },
+    { data: rawAnsRows },
+    { data: rawScRows },
+    { data: subTierRow },
+    { data: jobLocRows },
+    // PracticeFit (Phase 5D): bulk scores for every applicant on this job.
+    // RLS gates which we can see (consent != 'off'); missing entries → null.
+    fitMap,
+    // Phase 5C analytics + funnel + stage dwell + Phase 5D Smart Picks
+    // + Lane 5 DSO-wide trailing-90 dwell norms (column health baseline).
+    analytics,
+    funnel,
+    stageDwell,
+    smartPicks,
+    dwellNorms,
+  ] = await Promise.all([
+    candidateIds.length
+      ? supabase
+          .from("candidates")
+          .select(
+            "id, full_name, current_title, headline, years_experience, license_states"
+          )
+          .in("id", candidateIds)
+      : { data: [] },
+    appIds.length
+      ? supabase
+          .from("application_comment_counts")
+          .select("application_id, comment_count")
+          .in("application_id", appIds)
+      : { data: [] },
+    // E3.22 — candidate tags for the kanban card chips.
+    appIds.length
+      ? supabase
+          .from("application_tags")
+          .select("id, application_id, label, color")
+          .in("application_id", appIds)
+          .order("created_at", { ascending: true })
+      : { data: [] },
+    appIds.length
+      ? supabase
+          .from("application_scorecard_summaries")
+          .select("application_id, avg_score, reviewer_count")
+          .in("application_id", appIds)
+      : { data: [] },
+    appIds.length
+      ? supabase
+          .from("application_question_answers")
+          .select("application_id")
+          .in("application_id", appIds)
+      : { data: [] },
+    appIds.length
+      ? supabase
+          .from("application_scorecards")
+          .select("application_id")
+          .in("application_id", appIds)
+          .eq("status", "submitted")
+      : { data: [] },
+    supabase
+      .from("subscriptions")
+      .select("tier, status")
+      .eq("dso_id", dsoUser.dso_id as string)
+      .maybeSingle(),
+    // Job locations — drives the location pill row in the header.
+    // Multi-location DSOs need to see which practice a job belongs to
+    // without having to click through to edit. Same shape as the chips
+    // on /employer/jobs row list.
+    supabase
+      .from("job_locations")
+      .select("dso_locations:dso_locations(id, name, city, state)")
+      .eq("job_id", jobId),
+    candidateIds.length > 0
+      ? getPracticeFitForJob(jobId, candidateIds)
+      : new Map<string, FitResult>(),
+    getPerJobAnalytics(supabase, jobId),
+    getJobFunnel(supabase, jobId),
+    getJobStageDwell(supabase, jobId),
+    getSmartPicks(supabase, jobId, job.dso_id as string, 5),
+    getStageDwellNorms(supabase),
+  ]);
 
   type CandRow = {
     id: string;
@@ -171,13 +255,6 @@ export default async function PerJobPipelinePage({
   const cands = (rawCands ?? []) as CandRow[];
   const candMap = new Map(cands.map((c) => [c.id, c]));
 
-  const appIds = apps.map((a) => a.id);
-  const { data: rawCounts } = appIds.length
-    ? await supabase
-        .from("application_comment_counts")
-        .select("application_id, comment_count")
-        .in("application_id", appIds)
-    : { data: [] };
   type CountRow = {
     application_id: string | null;
     comment_count: number | null;
@@ -189,14 +266,6 @@ export default async function PerJobPipelinePage({
     }
   }
 
-  // E3.22 — candidate tags for the kanban card chips.
-  const { data: rawTagRows } = appIds.length
-    ? await supabase
-        .from("application_tags")
-        .select("id, application_id, label, color")
-        .in("application_id", appIds)
-        .order("created_at", { ascending: true })
-    : { data: [] };
   const tagsByApp = new Map<string, ApplicationTag[]>();
   for (const row of (rawTagRows ?? []) as Array<{
     id: string;
@@ -213,41 +282,13 @@ export default async function PerJobPipelinePage({
     tagsByApp.set(row.application_id, list);
   }
 
-  const { data: rawScorecardSummaries } = appIds.length
-    ? await supabase
-        .from("application_scorecard_summaries")
-        .select("application_id, avg_score, reviewer_count")
-        .in("application_id", appIds)
-    : { data: [] };
-
   const aiContextByAppId = new Map<string, boolean>();
-  if (appIds.length > 0) {
-    const { data: rawAnsRows } = await supabase
-      .from("application_question_answers")
-      .select("application_id")
-      .in("application_id", appIds);
-    for (const r of (rawAnsRows ?? []) as Array<{
-      application_id: string | null;
-    }>) {
-      if (r.application_id) aiContextByAppId.set(r.application_id, true);
-    }
-    const { data: rawScRows } = await supabase
-      .from("application_scorecards")
-      .select("application_id")
-      .in("application_id", appIds)
-      .eq("status", "submitted");
-    for (const r of (rawScRows ?? []) as Array<{
-      application_id: string | null;
-    }>) {
-      if (r.application_id) aiContextByAppId.set(r.application_id, true);
-    }
+  for (const r of [...(rawAnsRows ?? []), ...(rawScRows ?? [])] as Array<{
+    application_id: string | null;
+  }>) {
+    if (r.application_id) aiContextByAppId.set(r.application_id, true);
   }
 
-  const { data: subTierRow } = await supabase
-    .from("subscriptions")
-    .select("tier, status")
-    .eq("dso_id", dsoUser.dso_id as string)
-    .maybeSingle();
   const _subStatus = (subTierRow?.status as string | undefined) ?? null;
   const _subTier = (subTierRow?.tier as string | undefined) ?? null;
   const aiSuggesterAvailable =
@@ -273,13 +314,6 @@ export default async function PerJobPipelinePage({
   }
 
   const jobTitle = job.title as string;
-
-  // PracticeFit (Phase 5D) — bulk-compute per-candidate scores for
-  // every application on this job in one call. RLS gates which scores
-  // we can see (consent != 'off'); missing entries → null.
-  const fitMap = candidateIds.length > 0
-    ? await getPracticeFitForJob(jobId, candidateIds)
-    : new Map<string, FitResult>();
 
   const initialApplications: KanbanApplication[] = apps.map((a) => {
     const summary = scorecardSummaryMap.get(a.id);
@@ -312,25 +346,6 @@ export default async function PerJobPipelinePage({
   const visibility = (job.visibility as string) ?? "public";
   const isInternalOnly = visibility === "internal_only";
 
-  // Phase 5C analytics + funnel + stage dwell + Phase 5D Smart Picks
-  // + Lane 5 DSO-wide trailing-90 dwell norms (column health baseline).
-  const [analytics, funnel, stageDwell, smartPicks, dwellNorms] =
-    await Promise.all([
-      getPerJobAnalytics(supabase, jobId),
-      getJobFunnel(supabase, jobId),
-      getJobStageDwell(supabase, jobId),
-      getSmartPicks(supabase, jobId, job.dso_id as string, 5),
-      getStageDwellNorms(supabase),
-    ]);
-
-  // Job locations — drives the location pill row in the header.
-  // Multi-location DSOs need to see which practice a job belongs to
-  // without having to click through to edit. Same shape as the chips
-  // on /employer/jobs row list.
-  const { data: jobLocRows } = await supabase
-    .from("job_locations")
-    .select("dso_locations:dso_locations(id, name, city, state)")
-    .eq("job_id", jobId);
   const jobLocations = (
     ((jobLocRows ?? []) as Array<{
       dso_locations:

@@ -42,6 +42,16 @@ import { detectJobPms, detectJobCerts } from "./job-text-signals";
 import { isPercentModel, type CompModel } from "@/lib/comp/model";
 
 const STALE_AFTER_DAYS = 7;
+/** Ids per request: keeps the query string well under URL limits. */
+const READ_CHUNK = 100;
+/** Candidates prepared at once. Only a market we've never mapped costs a call. */
+const BUILD_CONCURRENCY = 10;
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
@@ -189,13 +199,28 @@ export async function getPracticeFitForJob(
     ])
   );
 
+  // Everything below is batched: this runs over a job's applicants AND the
+  // talent pool (Smart Picks), so one request per person made the page crawl.
+  const candidateRows = await loadCandidateRows(supabase, candidateIds);
+  const loadedByCandidate = new Map<string, LoadedCandidate>();
+  for (const ids of chunk(candidateIds, BUILD_CONCURRENCY)) {
+    await Promise.all(
+      ids.map(async (id) => {
+        const row = candidateRows.get(id);
+        if (!row) return;
+        loadedByCandidate.set(
+          id,
+          await buildCandidateInputs(id, row, appByCandidate.get(id) ?? null)
+        );
+      })
+    );
+  }
+
+  const toStore: Array<{ candidateId: string; result: FitResult }> = [];
+  const toDelete: string[] = [];
   for (const candidateId of candidateIds) {
     const cached = byCandidate.get(candidateId);
-    const loaded = await loadCandidateInputs(
-      supabase,
-      candidateId,
-      appByCandidate.get(candidateId) ?? null
-    );
+    const loaded = loadedByCandidate.get(candidateId);
     // Only employer surfaces use the bulk getter, so a private score stays private.
     if (!loaded || loaded.consentOff) continue;
 
@@ -204,10 +229,9 @@ export async function getPracticeFitForJob(
       job: jobAndDso.job,
       dso: jobAndDso.dso,
     };
-    const currentHash = hashInputs(inputs);
 
     if (cached && isFresh(cached.computed_at as string)) {
-      if ((cached.input_hash as string) === currentHash) {
+      if ((cached.input_hash as string) === hashInputs(inputs)) {
         out.set(candidateId, rowToResult(cached));
         continue;
       }
@@ -217,12 +241,14 @@ export async function getPracticeFitForJob(
     if (result === null) {
       // Role-filtered — make sure no stale row hangs around; skip
       // adding to the result map (caller treats as "no fit").
-      await deleteScore(candidateId, jobId);
+      toDelete.push(candidateId);
       continue;
     }
-    await upsertScore(candidateId, jobId, result);
+    toStore.push({ candidateId, result });
     out.set(candidateId, result);
   }
+
+  await Promise.all([deleteScores(toDelete, jobId), upsertScores(toStore, jobId)]);
 
   return out;
 }
@@ -306,21 +332,54 @@ interface ApplicationResume {
   resume_fit: boolean | null;
 }
 
+interface LoadedCandidate {
+  candidate: FitInputs["candidate"];
+  consentOff: boolean;
+  ownerId: string | null;
+}
+
+const CANDIDATE_INPUT_COLUMNS =
+  "id, desired_roles, current_title, desired_specialty, license_states, desired_locations, desired_location_points, pms_systems, skills, schedule_preferences, min_salary, salary_unit, temp_or_perm, dso_size_preference, years_experience, years_experience_dental, work_pace, autonomy_pref, mentorship_pref, patient_facing_energy, practice_feel, ce_growth_importance, work_life_priority, comp_priority, comp_priorities, benefit_priorities, patient_population_pref, seniority_level, org_scale_experience, domain_background, domain_years, mgmt_span, pl_scope, work_mode_pref, travel_tolerance, assessment_completed_at, dsofit_assessment_completed_at, practice_fit_consent, auth_user_id, candidate_certifications(kind)" as const;
+
 async function loadCandidateInputs(
   supabase: SupabaseServerClient,
   candidateId: string,
   application: ApplicationResume | null
-): Promise<{ candidate: FitInputs["candidate"]; consentOff: boolean; ownerId: string | null } | null> {
+): Promise<LoadedCandidate | null> {
   const { data: c } = await supabase
     .from("candidates")
-    .select(
-      "desired_roles, current_title, desired_specialty, license_states, desired_locations, desired_location_points, pms_systems, skills, schedule_preferences, min_salary, salary_unit, temp_or_perm, dso_size_preference, years_experience, years_experience_dental, work_pace, autonomy_pref, mentorship_pref, patient_facing_energy, practice_feel, ce_growth_importance, work_life_priority, comp_priority, comp_priorities, benefit_priorities, patient_population_pref, seniority_level, org_scale_experience, domain_background, domain_years, mgmt_span, pl_scope, work_mode_pref, travel_tolerance, assessment_completed_at, dsofit_assessment_completed_at, practice_fit_consent, auth_user_id, candidate_certifications(kind)"
-    )
+    .select(CANDIDATE_INPUT_COLUMNS)
     .eq("id", candidateId)
     .maybeSingle();
   if (!c) return null;
-  const r = c as Record<string, unknown>;
+  return buildCandidateInputs(candidateId, c as unknown as Record<string, unknown>, application);
+}
 
+/** Many candidate rows in one request per READ_CHUNK, keyed by id. */
+async function loadCandidateRows(
+  supabase: SupabaseServerClient,
+  candidateIds: string[]
+): Promise<Map<string, Record<string, unknown>>> {
+  const chunks = await Promise.all(
+    chunk(candidateIds, READ_CHUNK).map((ids) =>
+      supabase.from("candidates").select(CANDIDATE_INPUT_COLUMNS).in("id", ids)
+    )
+  );
+  const out = new Map<string, Record<string, unknown>>();
+  for (const { data, error } of chunks) {
+    if (error) console.error("[practice-fit] candidate batch load failed:", error);
+    for (const row of (data ?? []) as unknown as Array<Record<string, unknown>>) {
+      out.set(row.id as string, row);
+    }
+  }
+  return out;
+}
+
+async function buildCandidateInputs(
+  candidateId: string,
+  r: Record<string, unknown>,
+  application: ApplicationResume | null
+): Promise<LoadedCandidate> {
   // Phase A.2 — resolve the candidate's desired markets to centroids,
   // reusing stored points and geocoding only new ones. Persist back when
   // the set changed so we geocode each market at most once.
@@ -678,9 +737,18 @@ async function upsertScore(
   jobId: string,
   result: FitResult
 ): Promise<void> {
+  await upsertScores([{ candidateId, result }], jobId);
+}
+
+async function upsertScores(
+  scores: Array<{ candidateId: string; result: FitResult }>,
+  jobId: string
+): Promise<void> {
+  if (scores.length === 0) return;
   const admin = createSupabaseServiceRoleClient();
+  const computedAt = new Date().toISOString();
   const { error } = await admin.from("practice_fit_scores").upsert(
-    {
+    scores.map(({ candidateId, result }) => ({
       candidate_id: candidateId,
       job_id: jobId,
       score: result.score,
@@ -689,8 +757,8 @@ async function upsertScore(
       dimensions: result.dimensions,
       top_factors: result.top_factors,
       input_hash: result.input_hash,
-      computed_at: new Date().toISOString(),
-    },
+      computed_at: computedAt,
+    })),
     { onConflict: "candidate_id,job_id" }
   );
   if (error) {
@@ -707,14 +775,23 @@ async function deleteScore(
   candidateId: string,
   jobId: string
 ): Promise<void> {
+  await deleteScores([candidateId], jobId);
+}
+
+async function deleteScores(candidateIds: string[], jobId: string): Promise<void> {
+  if (candidateIds.length === 0) return;
   const admin = createSupabaseServiceRoleClient();
-  const { error } = await admin
-    .from("practice_fit_scores")
-    .delete()
-    .eq("candidate_id", candidateId)
-    .eq("job_id", jobId);
-  if (error) {
-    console.error("[practice-fit] delete failed:", error);
+  const results = await Promise.all(
+    chunk(candidateIds, READ_CHUNK).map((ids) =>
+      admin
+        .from("practice_fit_scores")
+        .delete()
+        .eq("job_id", jobId)
+        .in("candidate_id", ids)
+    )
+  );
+  for (const { error } of results) {
+    if (error) console.error("[practice-fit] delete failed:", error);
   }
 }
 
