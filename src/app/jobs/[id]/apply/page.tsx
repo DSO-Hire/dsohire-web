@@ -75,15 +75,7 @@ export default async function ApplyPage({ params, searchParams }: PageProps) {
   const sourceTag = (sp.source ?? "").trim().slice(0, 64) || null;
   const supabase = await createSupabaseServerClient();
 
-  // Auth wall
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    redirect(`/candidate/sign-up?next=${encodeURIComponent(withSourceParam(`/jobs/${jobId}/apply`, sourceTag))}`);
-  }
-
-  // Job exists and is active
+  // Before the auth wall, so nobody creates an account for a closed job.
   const { data: job } = await supabase
     .from("jobs")
     .select(
@@ -91,8 +83,16 @@ export default async function ApplyPage({ params, searchParams }: PageProps) {
     )
     .eq("id", jobId)
     .maybeSingle();
-  // The listing page says "filled" when that is why, and 404s otherwise.
+  // The listing page says filled or paused when that is why, and 404s otherwise.
   if (!job || (job.status as string) !== "active") redirect(`/jobs/${jobId}`);
+
+  // Auth wall
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    redirect(`/candidate/sign-up?next=${encodeURIComponent(withSourceParam(`/jobs/${jobId}/apply`, sourceTag))}`);
+  }
 
   // Analytics Phase 1 — record an apply-form START (completion-rate
   // denominator). Fail-silent inside the helper.

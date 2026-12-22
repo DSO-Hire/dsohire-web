@@ -419,7 +419,7 @@ export default async function PerJobPipelinePage({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-start gap-2">
           <Link
             href={editHref}
             className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-medium text-ink hover:bg-cream"

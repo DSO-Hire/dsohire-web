@@ -123,7 +123,7 @@ const STATUS_OPTIONS: Array<{ value: string; label: string; helper: string }> =
     {
       value: "paused",
       label: "Paused",
-      helper: "Hidden from candidates, kept in your dashboard.",
+      helper: "Stops new applications and takes the listing down. Current applicants stay.",
     },
     {
       value: "filled",
