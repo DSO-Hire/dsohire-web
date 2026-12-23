@@ -125,7 +125,7 @@ export async function exportMyData(): Promise<ExportResult> {
       .eq("candidate_id", candidateId)
       .then((r) => r.data ?? []),
     supabase
-      .from("applications")
+      .from("my_applications")
       .select("*")
       .eq("candidate_id", candidateId)
       .then((r) => r.data ?? []),

@@ -729,11 +729,14 @@ async function resolvePageContext(
 
   try {
     if (pc.kind === "application") {
-      const { data } = await supabase
-        .from("applications")
-        .select("id, job_id, candidate_id")
-        .eq("id", id)
-        .maybeSingle();
+      // Either side can ask: the office reads the table, a candidate their
+      // own view of it.
+      const columns = "id, job_id, candidate_id" as const;
+      const [office, own] = await Promise.all([
+        supabase.from("applications").select(columns).eq("id", id).maybeSingle(),
+        supabase.from("my_applications").select(columns).eq("id", id).maybeSingle(),
+      ]);
+      const data = office.data ?? own.data;
       if (!data) return null;
       return `${display} (focus: application id=${id} job_id=${data.job_id} candidate_id=${data.candidate_id})`;
     }

@@ -136,7 +136,7 @@ export default async function CandidateJobsPage() {
           : "practicefit";
 
       const { data: appliedRows } = await supabase
-        .from("applications")
+        .from("my_applications")
         .select("job_id")
         .eq("candidate_id", candidateId)
         .in("job_id", jobIds);

@@ -301,14 +301,22 @@ async function loadInputs(
   candidateId: string,
   jobId: string
 ): Promise<{ inputs: FitInputs; consentOff: boolean; ownerId: string | null } | null> {
-  const { data: application } = await supabase
-    .from("applications")
-    .select("resume_parse, resume_parse_status, resume_fit")
-    .eq("candidate_id", candidateId)
-    .eq("job_id", jobId)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  // Runs for either side: the office reads the applications table, the
+  // candidate reads their own view of it. Whichever isn't theirs is empty.
+  const readApplication = (from: "applications" | "my_applications") =>
+    supabase
+      .from(from)
+      .select("resume_parse, resume_parse_status, resume_fit")
+      .eq("candidate_id", candidateId)
+      .eq("job_id", jobId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+  const [office, own] = await Promise.all([
+    readApplication("applications"),
+    readApplication("my_applications"),
+  ]);
+  const application = office.data ?? own.data;
   const [loaded, jobAndDso] = await Promise.all([
     loadCandidateInputs(supabase, candidateId, application as ApplicationResume | null),
     loadJobAndDso(supabase, jobId),

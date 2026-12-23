@@ -372,7 +372,7 @@ export async function cancelInterviewProposal(
     .eq("id", proposalId);
   if (error) return { ok: false, error: error.message };
 
-  const dsoId = await dsoIdForAppId(supabase, prior.application_id as string);
+  const dsoId = await dsoIdForAppId(prior.application_id as string);
   if (dsoId) {
     await recordAuditEvent({
       dsoId,
@@ -457,7 +457,9 @@ export async function bookInterviewSlot(
   // Fetch context for emails + audit. Pulls candidates.preferred_timezone
   // (migration 20260518153211) so the confirmation email renders the
   // booked time in the candidate's TZ instead of falling back to UTC.
-  const { data: proposal } = await supabase
+  // Service role for the same reason as above, and because the job may no
+  // longer be public by the time they book.
+  const { data: proposal } = await admin
     .from("interview_proposals")
     .select(
       "id, application_id, interview_kind, duration_minutes, location_text, message_to_candidate, applications(candidate_id, jobs(id, title, dso_id), candidates(first_name, full_name, auth_user_id, preferred_timezone))"
@@ -774,7 +776,7 @@ export async function cancelInterviewBooking(
   const appId = Array.isArray(ip)
     ? (ip[0]?.application_id ?? null)
     : (ip?.application_id ?? null);
-  const dsoId = appId ? await dsoIdForAppId(supabase, appId) : null;
+  const dsoId = appId ? await dsoIdForAppId(appId) : null;
 
   if (dsoId && appId) {
     await recordAuditEvent({
@@ -808,11 +810,12 @@ export async function cancelInterviewBooking(
 
 type SupabaseClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
-async function dsoIdForAppId(
-  supabase: SupabaseClient,
-  applicationId: string
-): Promise<string | null> {
-  const { data } = await supabase
+/**
+ * Service role, because either side can call this. Pass only an application
+ * id that came from a row the caller was allowed to read.
+ */
+async function dsoIdForAppId(applicationId: string): Promise<string | null> {
+  const { data } = await createSupabaseServiceRoleClient()
     .from("applications")
     .select("jobs(dso_id)")
     .eq("id", applicationId)
@@ -835,7 +838,7 @@ async function dsoNameForAppId(
   supabase: SupabaseClient,
   applicationId: string
 ): Promise<string> {
-  const dsoId = await dsoIdForAppId(supabase, applicationId);
+  const dsoId = await dsoIdForAppId(applicationId);
   if (!dsoId) return "the DSO";
   return dsoNameById(supabase, dsoId);
 }

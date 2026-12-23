@@ -132,7 +132,7 @@ export async function candidateSearch(
       .order("posted_at", { ascending: false, nullsFirst: false })
       .limit(8),
     supabase
-      .from("applications")
+      .from("my_applications")
       .select("id, job_id, created_at")
       .eq("candidate_id", candidateId)
       .order("created_at", { ascending: false })

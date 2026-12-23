@@ -185,7 +185,7 @@ export async function sendApplicationMessage({
   if (candidateRow) {
     // Confirm this candidate owns the application.
     const { data: appOwn } = await supabase
-      .from("applications")
+      .from("my_applications")
       .select("id, candidate_id")
       .eq("id", applicationId)
       .eq("candidate_id", candidateRow.id as string)

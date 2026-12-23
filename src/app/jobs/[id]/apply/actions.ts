@@ -145,12 +145,10 @@ export async function applyToJob(
 
   // 30-day cooldown after withdraw (locked rule R9). If the candidate
   // previously applied to this job and withdrew within the last 30
-  // days, block the re-apply with a friendly message. Calculated from
-  // withdrawn_at; falls back to updated_at when withdrawn_at is null
-  // (legacy applications withdrawn before this column existed).
+  // days, block the re-apply with a friendly message.
   const { data: priorApp } = await supabase
-    .from("applications")
-    .select("id, withdrawn_at, updated_at")
+    .from("my_applications")
+    .select("id, withdrawn_at")
     .eq("job_id", jobId)
     .eq("candidate_id", candidate.id as string)
     .maybeSingle();
@@ -158,10 +156,7 @@ export async function applyToJob(
   // the old `status` enum column was removed when configurable pipeline
   // stages shipped (~2026-05-12). A non-null withdrawn_at == withdrawn.
   if (priorApp && priorApp.withdrawn_at) {
-    const withdrawAt = new Date(
-      ((priorApp.withdrawn_at as string | null) ??
-        (priorApp.updated_at as string)) || Date.now()
-    );
+    const withdrawAt = new Date(priorApp.withdrawn_at as string);
     const days = (Date.now() - withdrawAt.getTime()) / (1000 * 60 * 60 * 24);
     if (days < 30) {
       const remaining = Math.max(1, Math.ceil(30 - days));
@@ -278,7 +273,7 @@ export async function applyToJob(
   // Check for existing application (idempotency). Any existing row for
   // this (job, candidate) pair is a hard block — see the branch below.
   const { data: existing } = await supabase
-    .from("applications")
+    .from("my_applications")
     .select("id")
     .eq("job_id", jobId)
     .eq("candidate_id", candidate.id as string)
@@ -302,7 +297,9 @@ export async function applyToJob(
   } else {
     // stage_id is auto-filled by the applications_fill_default_stage
     // trigger to the DSO's default 'open'-kind stage. Don't pass it.
-    const { data: newApp, error: insertError } = await supabase
+    // Service role: candidates can't write to the applications table. The
+    // candidate comes from the session and the job was checked as open above.
+    const { data: newApp, error: insertError } = await createSupabaseServiceRoleClient()
       .from("applications")
       .insert({
         job_id: jobId,

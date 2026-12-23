@@ -75,7 +75,7 @@ export async function getTopFitJobsForCandidate(
   // Drop jobs the candidate already applied to — the feed is for discovery.
   const jobIds = jobs.map((j) => j.id);
   const { data: appliedRows } = await supabase
-    .from("applications")
+    .from("my_applications")
     .select("job_id")
     .eq("candidate_id", candidateId)
     .in("job_id", jobIds);

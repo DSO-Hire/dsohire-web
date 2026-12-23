@@ -320,16 +320,12 @@ export default async function CandidateDashboardPage() {
         : null;
 
   // ── All applications ────────────────────────────────────────────────
-  // RLS on dso_pipeline_stages is DSO-only, so the candidate's RLS-scoped
-  // client can't read stage kinds via embed. Two-step: pull the
-  // candidate's own application rows (RLS-scoped), then resolve each
-  // stage_id to a kind via the service-role client. RLS still gates
-  // which applications they can see — the kind lookup is just metadata
-  // on rows they're already permitted to read.
+  // my_applications holds only this candidate's rows and only the columns
+  // that are theirs to see; the status comes from candidateVisibleStatuses.
   const { data: rawApps, error: appsErr } = await supabase
-    .from("applications")
+    .from("my_applications")
     .select(
-      "id, job_id, stage_id, created_at, updated_at, affiliation_revealed"
+      "id, job_id, created_at, affiliation_revealed"
     )
     .eq("candidate_id", candidate.id)
     .order("created_at", { ascending: false });
@@ -340,10 +336,8 @@ export default async function CandidateDashboardPage() {
   type AppRow = {
     id: string;
     job_id: string;
-    stage_id: string;
     kind: StageKind;
     created_at: string;
-    updated_at: string;
     affiliation_revealed: boolean;
   };
   const rawAppsList = (rawApps ?? []) as Array<Record<string, unknown>>;
@@ -353,10 +347,8 @@ export default async function CandidateDashboardPage() {
   const apps: AppRow[] = rawAppsList.map((row) => ({
     id: row.id as string,
     job_id: row.job_id as string,
-    stage_id: row.stage_id as string,
     kind: visible.get(row.id as string)?.kind ?? "open",
     created_at: row.created_at as string,
-    updated_at: row.updated_at as string,
     affiliation_revealed: row.affiliation_revealed as boolean,
   }));
 

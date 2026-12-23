@@ -85,7 +85,7 @@ export async function submitEeoSelfId(
   }
 
   const { data: owned } = await supabase
-    .from("applications")
+    .from("my_applications")
     .select("id")
     .eq("id", applicationId)
     .eq("candidate_id", candidate.id as string)
