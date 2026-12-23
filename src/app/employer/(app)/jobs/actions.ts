@@ -40,6 +40,7 @@ import { after } from "next/server";
 import { scheduleFounderAlertFlush } from "@/lib/founder-alerts/flush";
 import { scheduleJobIndexingSync } from "@/lib/seo/job-indexing";
 import { SUPPORT_EMAIL } from "@/lib/contact";
+import { CORPORATE_FUNCTION_SLUGS } from "@/lib/corporate/functions";
 import {
   scanScreeningQuestionForBias,
   formatBiasError,
@@ -1904,7 +1905,7 @@ interface ParsedJobInput {
   // 5G.c (2026-05-13) — corporate function slug. Only meaningful when
   // scope=corporate; null otherwise (also null when scope=corporate but
   // recruiter skipped the optional field). Server-side validated against
-  // the closed set of 12 function slugs.
+  // CORPORATE_FUNCTION_SLUGS.
   corporateFunction: string | null;
   // #128 (2026-06-12) — dental-native structured comp. All nullable;
   // compModel null/"simple" = legacy compensation_* fields rule. Values
@@ -1988,22 +1989,6 @@ function textOrNull(raw: FormDataEntryValue | null, max = 300): string | null {
   const v = String(raw ?? "").trim();
   return v ? v.slice(0, max) : null;
 }
-
-/** 5G.c — closed set; mirrors CORPORATE_FUNCTION_SLUGS in src/lib/corporate/functions.ts. */
-const VALID_CORPORATE_FUNCTIONS = new Set<string>([
-  "finance-accounting",
-  "marketing",
-  "operations",
-  "hr-recruiting",
-  "it-engineering",
-  "legal-compliance",
-  "real-estate-facilities",
-  "ma-corporate-development",
-  "training-development",
-  "supply-chain-procurement",
-  "clinical-operations",
-  "business-development",
-]);
 
 // 5G.d — parseExternalLinks, VALID_SCOPES, VALID_KINDS now live in
 // ./job-shared.ts (imported at the top of this file) so the corporate
@@ -2314,7 +2299,7 @@ function parseJobFormData(
   // back and forth in the wizard doesn't strand stale values.
   const rawCorpFn = String(formData.get("corporate_function") ?? "").trim();
   const corporateFunction =
-    scope === "corporate" && rawCorpFn && VALID_CORPORATE_FUNCTIONS.has(rawCorpFn)
+    scope === "corporate" && rawCorpFn && CORPORATE_FUNCTION_SLUGS.includes(rawCorpFn)
       ? rawCorpFn
       : null;
 

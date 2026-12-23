@@ -1875,7 +1875,7 @@ function BasicsStep({
 
       {/* 5G.c — corporate function selector. Only surfaces when
           scope=corporate. Lets the recruiter slot the role into one of
-          17 functions powering the Corporate tab filter + landing pages. */}
+          The functions powering the Corporate tab filter + landing pages. */}
       {scope === "corporate" && (
         <div>
           <label

@@ -636,7 +636,7 @@ export const JOB_ARCHETYPES: JobArchetype[] = [
     role_category: "other",
     employment_type: "full_time",
     scope: "corporate",
-    // jobs.corporate_function CHECK has no RCM value; RCM sits under finance.
+    // The demo files this one under finance.
     corporate_function: "finance-accounting",
     specialty: [],
     skills: ["Dental claims", "Insurance AR", "Denial management", "Denticon", "EOB posting"],

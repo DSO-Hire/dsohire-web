@@ -1050,8 +1050,9 @@ export const CORPORATE_QUESTION_BANKS = {
 type CorporateBankId = keyof typeof CORPORATE_QUESTION_BANKS;
 
 /**
- * Maps all 12 CORPORATE_FUNCTIONS slugs (src/lib/corporate/functions.ts) onto
- * a dedicated bank. As of Day 24, each function has its OWN bank rather than
+ * Maps CORPORATE_FUNCTIONS slugs (src/lib/corporate/functions.ts) onto
+ * a dedicated bank; the four added 2026-06-09 have none yet and get the
+ * universal questions. As of Day 24, each function has its OWN bank rather than
  * borrowing a neighbor's — legal, real-estate, M&A/corp-dev, training,
  * supply-chain, and clinical-ops each got purpose-written question sets.
  * The only shared bank is corpDev, which serves both ma-corporate-development
