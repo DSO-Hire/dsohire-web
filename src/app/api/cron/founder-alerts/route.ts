@@ -7,12 +7,14 @@
  * allows daily crons.
  *
  * The same sweep guards the applicant/employer conversation: it re-sends any
- * message email that never went out, and raises a BROKEN alert when a step in
+ * message email that never went out, sends any settled candidate update the
+ * database's own timer missed, and raises a BROKEN alert when a step in
  * an application didn't reach the other side.
  */
 
 import { NextResponse } from "next/server";
 import { beat } from "@/lib/admin/heartbeat";
+import { runCandidateUpdates } from "@/lib/candidate-updates/run";
 import { flushFounderAlerts } from "@/lib/founder-alerts/flush";
 import { checkApplicationHealth } from "@/lib/founder-alerts/health";
 import { retryMissedMessageEmails } from "@/lib/messages/notify";
@@ -29,7 +31,8 @@ export async function GET(request: Request) {
   // Order matters: repair first, then look for what's still broken, then tell
   // the founder. Each step handles its own errors.
   const messages = await retryMissedMessageEmails();
+  const updates = await runCandidateUpdates();
   const health = await checkApplicationHealth();
   const alerts = await flushFounderAlerts();
-  return NextResponse.json({ ...alerts, messages, health });
+  return NextResponse.json({ ...alerts, messages, updates, health });
 }

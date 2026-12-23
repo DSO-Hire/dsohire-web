@@ -189,7 +189,7 @@ export default async function EmailTemplatesPage() {
                 <strong className="font-semibold">Growth+ feature</strong>
                 <p className="mt-1.5 leading-relaxed">
                   Custom templates unlock on the Growth, Scale, and Enterprise
-                  tiers. The 3 automatic emails above are already available on
+                  tiers. The candidate emails above are already available on
                   your current plan.
                 </p>
                 <Link

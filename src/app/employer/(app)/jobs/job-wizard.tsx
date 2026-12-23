@@ -2555,10 +2555,11 @@ function DetailsStep({
               Hide pipeline stages from candidates
             </div>
             <div className="text-xs text-slate-body leading-relaxed">
-              By default, candidates see exactly where they sit in the
-              pipeline — Submitted, Screening, Interview, Offer. Turn this on
-              for a sensitive role and candidates will see an abstracted
-              &ldquo;In review&rdquo; label until they reach Offer or Hired.
+              Candidates normally see Submitted, In review, Interview or
+                Offer, once something real has happened: you’ve invited them or
+                sent a letter, not when you move a card. Turn this on for a
+                sensitive role and they’ll see &ldquo;In review&rdquo; until
+                they reach Offer or Hired.
               Most roles should leave this off.
             </div>
           </div>

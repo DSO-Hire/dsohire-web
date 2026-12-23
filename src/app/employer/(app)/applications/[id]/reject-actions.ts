@@ -28,8 +28,15 @@ import { demoWriteBlockError } from "@/lib/demo/mode";
 import { attachStatusEventNote } from "@/lib/applications/status-event-notes";
 import type { StageKind } from "@/lib/applications/stages";
 import { validateDisposition } from "@/lib/applications/disposition-reasons";
+import { after } from "next/server";
+import { loadRejectTargets, rejectionChoiceBlock, saveRejectionChoice } from "@/lib/candidate-updates/choose";
+import type { RejectionChoice } from "@/lib/candidate-updates/rules";
+import { runCandidateUpdates } from "@/lib/candidate-updates/run";
 
-export type RejectActionResult = { ok: true } | { ok: false; error: string };
+export type RejectActionResult =
+  /** `notSaved`: they are rejected, but how to tell them didn't save. */
+  | { ok: true; notSaved?: boolean }
+  | { ok: false; error: string };
 
 const NOTE_MAX = 1000;
 
@@ -70,14 +77,32 @@ async function moveAndAttachNote(
 export async function rejectWithReason(
   applicationId: string,
   reason: string,
-  dispositionCode?: string | null
+  dispositionCode: string | null,
+  tell: RejectionChoice
 ): Promise<RejectActionResult> {
   // Demo Mode: read-only sessions cannot write.
   const supabase = await createSupabaseServerClient();
   const demoBlock = await demoWriteBlockError(supabase);
   if (demoBlock) return { ok: false, error: demoBlock };
 
-  return moveAndAttachNote(applicationId, "rejected", reason, dispositionCode ?? null);
+  // Check the email before moving anyone, so a refusal changes nothing.
+  let targets;
+  try {
+    targets = await loadRejectTargets(supabase, [applicationId]);
+  } catch {
+    return { ok: false, error: "We couldn’t load this application. Try again." };
+  }
+  if (targets.length === 0) return { ok: false, error: "Application not found." };
+  const block = await rejectionChoiceBlock(targets, tell);
+  if (block) return { ok: false, error: block };
+
+  const moved = await moveAndAttachNote(applicationId, "rejected", reason, dispositionCode);
+  if (!moved.ok) return moved;
+
+  const { data: { user } } = await supabase.auth.getUser();
+  const saved = await saveRejectionChoice(targets, tell, user?.id ?? null);
+  if (saved.ok && tell.choice === "email" && !tell.sendAt) after(runCandidateUpdates);
+  return { ok: true, notSaved: !saved.ok };
 }
 
 export async function withdrawWithReason(

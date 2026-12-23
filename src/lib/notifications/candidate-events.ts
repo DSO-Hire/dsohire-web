@@ -61,7 +61,7 @@ export const CANDIDATE_NOTIFICATION_EVENTS: ReadonlyArray<CandidateNotificationE
       group: "Applications",
       title: "Application status updates",
       description:
-        "When an employer moves your application forward (interview, offer, etc.).",
+        "When your application is being reviewed, or an employer sends you an update.",
       channels: ["email", "in_app"],
       shipped: false,
     },

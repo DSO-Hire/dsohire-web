@@ -184,16 +184,16 @@ export const TEMPLATE_META: Record<PredefinedTemplateKind, TemplateMeta> = {
     kind: "candidate.stage_changed",
     label: "Stage moved",
     description:
-      "Sent to a candidate when their application changes stage (e.g. Reviewed → Interview, or moved to Rejected).",
+      "Used by your own automation rules that email a candidate when their stage changes. It goes out once the card has stayed put for 10 minutes, and never for a rejection.",
     audience: "candidate",
     dispatchWired: true,
     groups: [CANDIDATE_GROUP, JOB_GROUP, DSO_GROUP, STAGE_GROUP],
   },
   "candidate.application_rejected": {
     kind: "candidate.application_rejected",
-    label: "Application closed",
+    label: "Not selected",
     description:
-      "Sent to a candidate when their application is moved to a Rejected stage. Replaces the generic stage-moved email for that transition. Internal disposition reasons are never included.",
+      "The starting point when you choose to email someone you’ve rejected. You see it and can change it before it goes out. The reason you record is never included.",
     audience: "candidate",
     dispatchWired: true,
     groups: [CANDIDATE_GROUP, JOB_GROUP, DSO_GROUP],

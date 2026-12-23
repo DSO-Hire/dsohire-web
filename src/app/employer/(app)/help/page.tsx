@@ -43,8 +43,8 @@ const FAQS: FaqEntry[] = [
         >
           Settings → Email templates
         </Link>
-        . The 3 <strong>automatic emails</strong> (apply confirmation,
-        message-received, stage-moved) are editable on every paid tier
+        . The <strong>candidate emails</strong> (apply confirmation, message
+        received, stage moved, not selected) are editable on every paid tier
         including Solo — change the subject and body, use mergefields
         like {"{{candidate.first_name}}"} and {"{{job.title}}"}. On
         Growth+, you also get <strong>unlimited custom templates</strong>{" "}

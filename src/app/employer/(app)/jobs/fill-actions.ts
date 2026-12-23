@@ -11,8 +11,6 @@ import { after } from "next/server";
 import { recordAuditEvent } from "@/lib/audit/record";
 import type { StageKind } from "@/lib/applications/stages";
 import { demoWriteBlockError } from "@/lib/demo/mode";
-import { textNamesParent } from "@/lib/distribution/privacy";
-import { getDisplayedDsoName } from "@/lib/dso/affiliation-display";
 import { scheduleFounderAlertFlush } from "@/lib/founder-alerts/flush";
 import {
   defaultFillMessage,
@@ -20,6 +18,7 @@ import {
   isFillSource,
   isOpenKind,
 } from "@/lib/jobs/fill-notice";
+import { loadHiddenNames } from "@/lib/jobs/hidden-names";
 import { sendFillNotices } from "@/lib/jobs/send-fill-notices";
 import { getActingMember, isDemoViewerMember, memberBlockError } from "@/lib/permissions/guard";
 import { scheduleJobIndexingSync } from "@/lib/seo/job-indexing";
@@ -104,28 +103,6 @@ async function loadPeople(supabase: ServerClient, jobId: string): Promise<FillPe
     .filter((p) => isOpenKind(p.kind))
     // Offers first: that's who the customer most needs to look at.
     .sort((a, b) => Number(b.kind === "offer") - Number(a.kind === "offer"));
-}
-
-/**
- * Group and practice names this listing keeps from candidates. A name already
- * in the job's own title is public, so it doesn't block the message.
- */
-async function loadHiddenNames(job: JobRow): Promise<string[]> {
-  const [shown, { data, error }] = await Promise.all([
-    getDisplayedDsoName({ jobId: job.id, viewer: { role: "public" } }),
-    createSupabaseServiceRoleClient()
-      .from("job_locations")
-      .select("location:dso_locations(name, anonymize_name)")
-      .eq("job_id", job.id),
-  ]);
-  if (error) throw new Error(error.message);
-  const practices = (data ?? []) as unknown as Array<{
-    location: { name: string; anonymize_name: boolean | null } | null;
-  }>;
-  return [
-    ...(shown.isCorporate ? [] : [shown.dsoName]),
-    ...practices.flatMap((p) => (p.location?.anonymize_name ? [p.location.name] : [])),
-  ].filter((name) => !textNamesParent(name, job.title));
 }
 
 export async function getFillPreview(

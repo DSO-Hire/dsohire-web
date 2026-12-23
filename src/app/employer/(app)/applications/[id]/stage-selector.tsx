@@ -40,6 +40,15 @@ import { RejectReasonAiSuggester } from "./reject-reason-ai-suggester";
 import { DispositionSelect } from "@/components/applications/disposition-select";
 import { validateDisposition } from "@/lib/applications/disposition-reasons";
 import {
+  EMPTY_TELL,
+  readTellDraft,
+  rejectButtonLabel,
+  RejectTellFields,
+  type TellDraft,
+} from "@/components/applications/reject-tell-fields";
+import { RejectionStatus, tellToast } from "@/components/applications/tell-rejected";
+import type { RejectionChoice, TellInfo } from "@/lib/candidate-updates/rules";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -67,7 +76,7 @@ const CLOSED_TRANSITIONS: ClosedTransition[] = [
     dialogTitle: "Reject this candidate?",
     dialogConfirmLabel: "Confirm Rejection",
     dialogReasonHelper:
-      "This appears in your team's audit log; the candidate doesn't see it.",
+      "Only your team sees this. The candidate never does.",
   },
   {
     toKind: "withdrawn",
@@ -76,7 +85,7 @@ const CLOSED_TRANSITIONS: ClosedTransition[] = [
     dialogTitle: "Mark this candidate as withdrawn?",
     dialogConfirmLabel: "Confirm Withdrawal",
     dialogReasonHelper:
-      "This appears in your team's audit log; the candidate doesn't see it.",
+      "Only your team sees this. The candidate never does.",
   },
 ];
 
@@ -92,6 +101,9 @@ interface StageSelectorProps {
   jobTitle: string;
   aiSuggesterAvailable: boolean;
   aiSuggesterHasContext: boolean;
+  /** Set for a rejected person: whether they have been told. */
+  tell?: TellInfo;
+  canReject: boolean;
 }
 
 export function StageSelector({
@@ -103,6 +115,8 @@ export function StageSelector({
   jobTitle,
   aiSuggesterAvailable,
   aiSuggesterHasContext,
+  tell: tellInfo,
+  canReject,
 }: StageSelectorProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -179,7 +193,8 @@ export function StageSelector({
   function handleClosedConfirm(
     transition: ClosedTransition,
     reason: string,
-    dispositionCode: string | null
+    dispositionCode: string | null,
+    tell: RejectionChoice | null
   ) {
     setClosedDialog(null);
     if (transition.toKind === optimisticState.kind) return;
@@ -196,20 +211,23 @@ export function StageSelector({
         stageId: targetRow?.id ?? optimisticState.stageId,
         kind: transition.toKind,
       });
-      const action =
-        transition.toKind === "rejected" ? rejectWithReason : withdrawWithReason;
-      const result = await action(applicationId, reason, dispositionCode);
+      if (transition.toKind === "withdrawn" || !tell) {
+        const result = await withdrawWithReason(applicationId, reason, dispositionCode);
+        if (!result.ok) setError(result.error);
+        else toast({ kind: "commit", title: "Marked withdrawn. We didn’t email them." });
+        return;
+      }
+      const result = await rejectWithReason(applicationId, reason, dispositionCode, tell);
       if (!result.ok) {
         setError(result.error);
         return;
       }
-      toast({
-        kind: "commit",
-        title:
-          transition.toKind === "rejected"
-            ? "Marked rejected — candidate notified per your template"
-            : "Marked withdrawn",
-      });
+      if (result.notSaved) {
+        setError("They’re rejected, but your choice about telling them didn’t save. Choose again below.");
+      } else {
+        toast({ kind: "commit", title: `Rejected. ${tellToast(tell)}` });
+      }
+      router.refresh();
     });
   }
 
@@ -308,6 +326,10 @@ export function StageSelector({
         </p>
       )}
 
+      {currentKind === "rejected" && optimisticState.kind === "rejected" && tellInfo && (
+        <RejectionStatus applicationId={applicationId} name={candidateName} info={tellInfo} canReject={canReject} />
+      )}
+
       <ClosedTransitionDialog
         applicationId={applicationId}
         transition={closedDialog}
@@ -342,17 +364,20 @@ function ClosedTransitionDialog({
   onConfirm: (
     transition: ClosedTransition,
     reason: string,
-    dispositionCode: string | null
+    dispositionCode: string | null,
+    tell: RejectionChoice | null
   ) => void;
 }) {
   const [reason, setReason] = useState("");
   const [disposition, setDisposition] = useState("");
+  const [tellDraft, setTellDraft] = useState<TellDraft>(EMPTY_TELL);
   const open = transition !== null;
 
   useEffect(() => {
     if (open) {
       setReason("");
       setDisposition("");
+      setTellDraft(EMPTY_TELL);
     }
   }, [open]);
 
@@ -363,7 +388,9 @@ function ClosedTransitionDialog({
       ? "bg-danger text-danger-foreground hover:bg-danger/90 focus-visible:ring-danger"
       : "bg-heritage text-primary-foreground hover:bg-heritage-deep focus-visible:ring-heritage";
 
-  const showAiSuggester = transition.toKind === "rejected";
+  const rejecting = transition.toKind === "rejected";
+  const { tell } = readTellDraft(tellDraft);
+  const showAiSuggester = rejecting;
   const dispositionRequired = transition.toKind === "rejected";
   // Mirror the server gate so Confirm only enables on a valid (code, note) pair.
   const dispositionError = validateDisposition(
@@ -374,7 +401,7 @@ function ClosedTransitionDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onCancel()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{transition.dialogTitle}</DialogTitle>
           <DialogDescription>
@@ -412,23 +439,26 @@ function ClosedTransitionDialog({
             {transition.dialogReasonHelper}
           </p>
         </div>
+        {rejecting && (
+          <RejectTellFields applicationIds={[applicationId]} value={tellDraft} onChange={setTellDraft} />
+        )}
         <DialogFooter>
           <button
             type="button"
             onClick={onCancel}
-            className="inline-flex items-center justify-center px-4 py-2 text-xs font-semibold border border-[var(--rule-strong)] bg-card text-slate-body hover:bg-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-heritage focus-visible:ring-offset-2"
+            className="inline-flex min-h-11 items-center justify-center px-4 py-2 sm:min-h-0 text-xs font-semibold border border-[var(--rule-strong)] bg-card text-slate-body hover:bg-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-heritage focus-visible:ring-offset-2"
           >
             Cancel
           </button>
           <button
             type="button"
-            disabled={dispositionError !== null}
+            disabled={dispositionError !== null || (rejecting && !tell)}
             onClick={() =>
-              onConfirm(transition, reason, disposition || null)
+              onConfirm(transition, reason, disposition || null, tell)
             }
-            className={`inline-flex items-center justify-center px-4 py-2 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${confirmClasses}`}
+            className={`inline-flex min-h-11 items-center justify-center px-4 py-2 sm:min-h-0 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${confirmClasses}`}
           >
-            {transition.dialogConfirmLabel}
+            {rejecting ? rejectButtonLabel(tellDraft, 1) : transition.dialogConfirmLabel}
           </button>
         </DialogFooter>
       </DialogContent>
