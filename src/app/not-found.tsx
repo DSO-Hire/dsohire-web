@@ -22,7 +22,9 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <SiteShell>
+    // shared: Next.js carries this screen inside every page, so reading cookies
+    // here would stop any page on the site from being saved.
+    <SiteShell shared>
       <section className="relative overflow-hidden pt-[140px] pb-24 px-6 sm:px-14">
         <div
           aria-hidden

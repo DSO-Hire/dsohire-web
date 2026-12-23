@@ -91,6 +91,15 @@ function foldRows(rows: Record<string, unknown>[]): {
   return { annual, hourly, vintage, source, areaName };
 }
 
+/**
+ * Rows, or throw. The salary pages are saved for days, so a failed query must
+ * never pass as "no data": that would save a 404 in place of a good page.
+ */
+function rowsOrThrow(res: { data: unknown; error: { message: string } | null }): Record<string, unknown>[] {
+  if (res.error) throw new Error(`comp_benchmarks query failed: ${res.error.message}`);
+  return (res.data ?? []) as Record<string, unknown>[];
+}
+
 const SELECT_COLS = "area_name, area_code, pay_unit, p25, p50, p75, vintage, source";
 
 /** State-level pay for a SOC, falling back to national if the state cell is empty. */
@@ -105,7 +114,7 @@ export async function loadStateSalary(
     .eq("soc_code", soc)
     .eq("area_level", "state")
     .eq("area_code", stateCode);
-  const sRows = (stateRes.data ?? []) as Record<string, unknown>[];
+  const sRows = rowsOrThrow(stateRes);
   if (sRows.length) {
     const f = foldRows(sRows);
     if (f.annual || f.hourly) {
@@ -125,7 +134,7 @@ export async function loadNationalSalary(
     .eq("soc_code", soc)
     .eq("area_level", "national")
     .eq("area_code", "US");
-  const rows = (res.data ?? []) as Record<string, unknown>[];
+  const rows = rowsOrThrow(res);
   if (!rows.length) return null;
   const f = foldRows(rows);
   if (!f.annual && !f.hourly) return null;
@@ -145,7 +154,7 @@ export async function loadStateMetros(
     .select("area_name, area_code, pay_unit, p25, p50, p75")
     .eq("soc_code", soc)
     .eq("area_level", "metro");
-  const rows = (res.data ?? []) as Record<string, unknown>[];
+  const rows = rowsOrThrow(res);
   const byName = new Map<string, { code: string; annual: PayTriple | null; hourly: PayTriple | null }>();
   for (const r of rows) {
     const name = (r.area_name as string) ?? "";

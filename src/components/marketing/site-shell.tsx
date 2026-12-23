@@ -14,9 +14,11 @@
 
 import Link from "next/link";
 import { Eyebrow } from "@/components/brand/eyebrow";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { navAccountFor } from "@/lib/marketing/nav-account";
+import { loadNavAudience } from "@/lib/marketing/nav-account-server";
 import { INFO_EMAIL as SUPPORT_EMAIL, INFO_MAILTO as SUPPORT_MAILTO } from "@/lib/contact";
-import { MobileMenu } from "./mobile-menu";
+import { NavActions } from "./nav-actions";
+import { SharedBrowseJobsSlot, SharedNavAccount, SharedNavActions } from "./shared-nav-account";
 import { LensToggle } from "./lens-toggle";
 import { MotionMount } from "./motion";
 import { NavScrollState } from "./nav-scroll-state";
@@ -31,8 +33,15 @@ import { TextSizeToggle } from "@/components/theme/text-size-toggle";
 export function SiteShell({
   children,
   ctaIntent = "candidate",
+  shared = false,
 }: {
   children: React.ReactNode;
+  /**
+   * Set on pages saved once and shown to everyone. The menu renders signed out
+   * and the browser swaps in the visitor's own version, so nobody's sign-in
+   * ends up in the saved copy.
+   */
+  shared?: boolean;
   /**
    * Which audience this page is courting — drives the SIGNED-OUT primary CTA.
    * Defaults to "candidate" (Browse Jobs) because most public traffic is
@@ -49,7 +58,20 @@ export function SiteShell({
       {/* #115 FOH-1 — one observer per page powers every [data-reveal]
           scroll-settle on the marketing surfaces. */}
       <MotionMount />
-      <SiteNav ctaIntent={ctaIntent} />
+      {shared ? (
+        <SharedNavAccount>
+          <SiteNavBar
+            browseJobs={
+              <SharedBrowseJobsSlot ctaIntent={ctaIntent}>
+                <BrowseJobsLink />
+              </SharedBrowseJobsSlot>
+            }
+            actions={<SharedNavActions ctaIntent={ctaIntent} />}
+          />
+        </SharedNavAccount>
+      ) : (
+        <SiteNav ctaIntent={ctaIntent} />
+      )}
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
         {/* Toast layer for public pages — the job-detail SaveJobButton lives
             here (not under the candidate shell), so its "Job saved" toast had
@@ -93,53 +115,20 @@ export async function SiteNav({
 }: {
   ctaIntent?: "candidate" | "dso";
 } = {}) {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const account = navAccountFor(await loadNavAudience(), ctaIntent);
+  return (
+    <SiteNavBar
+      browseJobs={account.primaryCtaLabel === "Browse jobs" ? null : <BrowseJobsLink />}
+      actions={<NavActions account={account} />}
+    />
+  );
+}
 
-  // Signed-out default is candidate-first (Browse Jobs); DSO-buyer pages opt
-  // into "Post a Job" via ctaIntent="dso".
-  let primaryCtaHref = ctaIntent === "dso" ? "/pricing" : "/jobs";
-  let primaryCtaLabel = ctaIntent === "dso" ? "Post a job" : "Browse jobs";
-  let signInHref: string = "/sign-in";
-  let signInLabel: string = "Sign in";
+function BrowseJobsLink() {
+  return <NavLink href="/jobs">Browse jobs</NavLink>;
+}
 
-  if (user) {
-    const [{ data: dsoUser }, { data: candidate }] = await Promise.all([
-      supabase
-        .from("dso_users")
-        .select("dso_id")
-        .eq("auth_user_id", user.id)
-        .maybeSingle(),
-      supabase
-        .from("candidates")
-        .select("id")
-        .eq("auth_user_id", user.id)
-        .maybeSingle(),
-    ]);
-
-    if (dsoUser) {
-      // Paid employer (or one in onboarding/billing) — let the destination
-      // handle any state-specific redirect. Force "Post a Job" so a DSO on a
-      // candidate-leaning page (where the signed-out default is Browse Jobs)
-      // still gets their employer action.
-      primaryCtaHref = "/employer/jobs/new";
-      primaryCtaLabel = "Post a job";
-      signInHref = "/employer/dashboard";
-      signInLabel = "Dashboard";
-    } else if (candidate) {
-      // Signed-in candidate — they're a job seeker. Swap the employer
-      // "Post a Job" CTA for "Browse Jobs", and point Sign In at their
-      // own dashboard.
-      primaryCtaHref = "/jobs";
-      primaryCtaLabel = "Browse jobs";
-      signInHref = "/candidate/dashboard";
-      signInLabel = "Dashboard";
-    }
-    // else: signed in but no audience row yet (mid-signup) → defaults stand.
-  }
-
+function SiteNavBar({ browseJobs, actions }: { browseJobs: React.ReactNode; actions: React.ReactNode }) {
   return (
     <nav className="site-nav fixed top-0 inset-x-0 z-50 h-[80px] px-6 sm:px-10 xl:px-14 flex items-center justify-between gap-6 backdrop-blur-md backdrop-saturate-150 bg-ivory/85 border-b border-[var(--rule)]">
       <NavScrollState />
@@ -162,9 +151,7 @@ export async function SiteNav({
             "Browse Jobs" — drop the redundant text link so it doesn't sit
             beside the button. On DSO pages (CTA = "Post a Job") the link
             stays, keeping Browse Jobs one click away. */}
-        {primaryCtaLabel !== "Browse jobs" && (
-          <NavLink href="/jobs">Browse jobs</NavLink>
-        )}
+        {browseJobs}
         {/* #115 FOH (Cam, Day 31) — the proprietary wow-feature gets the nav
             slot: the trademarked PracticeFit wordmark links its dedicated
             page (which covers DSOFit too). Companies moved to the footer +
@@ -207,29 +194,7 @@ export async function SiteNav({
           <ThemeToggle className="text-slate-body" />
           <TextSizeToggle className="text-slate-body" />
         </div>
-        <Link
-          href={signInHref}
-          className="nav-link relative hidden sm:inline-flex text-xs font-semibold text-slate-body hover:text-ink transition-colors duration-150 whitespace-nowrap"
-        >
-          {signInLabel}
-        </Link>
-        <Link
-          href={primaryCtaHref}
-          className="btn-lift inline-flex items-center h-9 sm:h-10 px-3.5 sm:px-5 text-xs sm:text-sm bg-primary text-primary-foreground font-bold hover:bg-primary/90 whitespace-nowrap"
-        >
-          {primaryCtaLabel}
-        </Link>
-        {/* Hamburger + drawer below md (768px). The drawer holds primary
-            links + the Job Candidates sub-list (hover dropdowns don't work
-            on touch) + an audience-aware Sign In/Dashboard link + a
-            duplicate primary CTA so it stays a thumb-tap away when the menu
-            is open. The CTA stays visible at every breakpoint. */}
-        <MobileMenu
-          signInHref={signInHref}
-          signInLabel={signInLabel}
-          primaryCtaHref={primaryCtaHref}
-          primaryCtaLabel={primaryCtaLabel}
-        />
+        {actions}
       </div>
     </nav>
   );

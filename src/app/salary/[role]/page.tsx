@@ -13,7 +13,7 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { breadcrumbJsonLd, faqPageJsonLd } from "@/components/seo/schema";
 import { Cite } from "@/components/research/cite";
 import { DataTable } from "@/components/research/data-table";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { US_STATES } from "@/lib/us-states";
 import {
   SALARY_ROLE_BY_SLUG,
@@ -43,6 +43,14 @@ type Params = { role: string };
 
 const LINK = "text-ink hover:text-heritage-deep underline underline-offset-4 decoration-[var(--rule-strong)]";
 
+// Saved for a week: BLS pay data changes once a year. Newly loaded figures can
+// take up to two weeks to show, because the query answers are saved as well.
+export const revalidate = 604800;
+// None built up front; each page is saved the first time someone opens it.
+export function generateStaticParams() {
+  return [];
+}
+
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const p = await params;
   const role = SALARY_ROLE_BY_SLUG[p.role];
@@ -63,7 +71,7 @@ export default async function RoleSalaryIndex({ params }: { params: Promise<Para
   const role = SALARY_ROLE_BY_SLUG[p.role];
   if (!role) notFound();
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabasePublicClient(revalidate);
   const national = await loadNationalSalary(supabase, role.soc);
   const nat = national?.annual ?? national?.hourly ?? null;
   const natUnit: "annual" | "hourly" = national?.annual ? "annual" : "hourly";
@@ -123,7 +131,7 @@ export default async function RoleSalaryIndex({ params }: { params: Promise<Para
   const otherRoles = SALARY_ROLES.filter((x) => x.slug !== role.slug);
 
   return (
-    <SiteShell>
+    <SiteShell shared>
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Dental Salary Data", path: "/salary" },

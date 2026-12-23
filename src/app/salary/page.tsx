@@ -5,8 +5,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteShell } from "@/components/marketing/site-shell";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import { SALARY_ROLES, fmtAnnual, fmtHourly } from "@/lib/comp/salary";
+
+// Saved for a week: BLS pay data changes once a year. Newly loaded figures can
+// take up to two weeks to show, because the query answers are saved as well.
+export const revalidate = 604800;
 
 export const metadata: Metadata = {
   title: "Dental Salary Data by Role & State (2026)",
@@ -15,12 +19,13 @@ export const metadata: Metadata = {
 };
 
 export default async function SalaryHome() {
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabasePublicClient(revalidate);
   const res = await supabase
     .from("comp_benchmarks")
     .select("soc_code, pay_unit, p50")
     .eq("area_level", "national")
     .eq("area_code", "US");
+  if (res.error) throw new Error(`comp_benchmarks query failed: ${res.error.message}`);
   const rows = (res.data ?? []) as Record<string, unknown>[];
   const bySoc = new Map<string, { annual: number | null; hourly: number | null }>();
   for (const r of rows) {
@@ -34,7 +39,7 @@ export default async function SalaryHome() {
   }
 
   return (
-    <SiteShell>
+    <SiteShell shared>
       <section className="pt-[140px] pb-12 px-6 sm:px-14">
         <div className="max-w-[1100px] mx-auto">
           <p className="text-2xs font-bold tracking-[3.5px] uppercase text-heritage-deep mb-5">Dental Salary Data · BLS OEWS</p>

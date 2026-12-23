@@ -15,7 +15,7 @@ import { SiteShell } from "@/components/marketing/site-shell";
 import { JsonLd } from "@/components/seo/json-ld";
 import { breadcrumbJsonLd, faqPageJsonLd, type FaqEntry } from "@/components/seo/schema";
 import { Cite } from "@/components/research/cite";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import {
   SALARY_ROLES,
   resolveRoleState,
@@ -50,11 +50,19 @@ function ordinal(n: number): string {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
+// Saved for a week: BLS pay data changes once a year. Newly loaded figures can
+// take up to two weeks to show, because the query answers are saved as well.
+export const revalidate = 604800;
+// None built up front; each page is saved the first time someone opens it.
+export function generateStaticParams() {
+  return [];
+}
+
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const p = await params;
   const r = resolveRoleState(p.role, p.state);
   if (!r) return { title: "Dental Salary Data" };
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabasePublicClient(revalidate);
   const metros = await loadStateMetros(supabase, r.role.soc, r.state.code);
   const metro = metros.find((m) => m.slug === p.metro);
   if (!metro) return { title: `${r.role.searchTitle} Salary in ${r.state.name}` };
@@ -79,7 +87,7 @@ export default async function MetroSalaryPage({ params }: { params: Promise<Para
   if (!r) notFound();
   const { role, state } = r;
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabasePublicClient(revalidate);
   const metros = await loadStateMetros(supabase, role.soc, state.code);
   const metro = metros.find((m) => m.slug === p.metro);
   if (!metro) notFound();
@@ -167,7 +175,7 @@ export default async function MetroSalaryPage({ params }: { params: Promise<Para
   const otherRoles = SALARY_ROLES.filter((x) => x.slug !== role.slug);
 
   return (
-    <SiteShell>
+    <SiteShell shared>
       <JsonLd data={faqPageJsonLd(faq)} />
       <JsonLd
         data={breadcrumbJsonLd([
