@@ -7,7 +7,8 @@
  * never see. If it's filled, it's a bot — silently succeed without sending.
  */
 
-import { Resend } from "resend";
+import { contactFormAlert } from "@/emails/admin/internal-alerts";
+import { sendEmail } from "@/lib/email/send";
 import { INFO_EMAIL as SUPPORT_EMAIL } from "@/lib/contact";
 import { captureLead } from "@/lib/marketing/lead-actions";
 
@@ -15,17 +16,6 @@ export interface ContactFormState {
   ok: boolean;
   error?: string;
   message?: string;
-}
-
-// Lazy-init Resend (the SDK throws on `new Resend(undefined)` at construct
-// time, which breaks `next build` page-data collection without env vars).
-let _resend: Resend | null = null;
-function getResend(): Resend {
-  if (_resend) return _resend;
-  const key = process.env.RESEND_API_KEY;
-  if (!key) throw new Error("RESEND_API_KEY is not set.");
-  _resend = new Resend(key);
-  return _resend;
 }
 
 export async function submitContact(
@@ -94,30 +84,23 @@ export async function submitContact(
     .filter((l) => l !== null)
     .join("\n");
 
-  try {
-    await getResend().emails.send({
-      from: "DSO Hire Contact <no-reply@dsohire.com>",
-      to: ["cam@dsohire.com"],
-      replyTo: email,
-      subject: `[DSO Hire Contact] ${subjectLine}`,
-      text: bodyLines,
-    });
-    return {
-      ok: true,
-      message:
-        "Thanks! We'll reply within one business day.",
-    };
-  } catch (err) {
-    console.error("[contact] resend.emails.send failed", err);
-    // Saved to marketing_leads, so the message is not lost.
-    if (saved.ok) {
-      return { ok: true, message: "Thanks! We'll reply within one business day." };
-    }
-    return {
-      ok: false,
-      error: `Something went wrong sending your message. Email ${SUPPORT_EMAIL} directly.`,
-    };
+  const sent = await sendEmail({
+    from: "DSO Hire Contact <no-reply@dsohire.com>",
+    to: "cam@dsohire.com",
+    replyTo: email,
+    subject: `[DSO Hire Contact] ${subjectLine}`,
+    template: "internal.contact_form",
+    text: bodyLines,
+    react: contactFormAlert({ name, email, company, topic, size, message }),
+  });
+  // Saved to marketing_leads counts too: the message is not lost.
+  if (sent.ok || saved.ok) {
+    return { ok: true, message: "Thanks! We'll reply within one business day." };
   }
+  return {
+    ok: false,
+    error: `Something went wrong sending your message. Email ${SUPPORT_EMAIL} directly.`,
+  };
 }
 
 function parseAttribution(raw: FormDataEntryValue | null) {

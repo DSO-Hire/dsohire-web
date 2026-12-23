@@ -49,7 +49,7 @@ export function FounderPulse({
       reason={`Founder pulse · ${rangeLabel}`}
     >
       <StatusLabel align="left">{cadence === "daily" ? "Daily pulse" : "Weekly pulse"} · {rangeLabel}</StatusLabel>
-      <Text style={lead}>
+      <Text className="dh-ink" style={lead}>
         How the business moved {cadence === "daily" ? "yesterday" : "over the past 7 days"}.
       </Text>
       <StatRow

@@ -13,6 +13,7 @@
  * actually delivers (per the Vercel serverless gotcha rule).
  */
 
+import { killSwitchAlert } from "@/emails/admin/internal-alerts";
 import { sendEmail } from "@/lib/email/send";
 
 const RECENT_ALERTS: Map<string, number> = new Map();
@@ -40,33 +41,35 @@ export async function notifyKillSwitchTripped(input: AlertInput): Promise<void> 
       ? `🚨 [URGENT] Global Claude support kill switch tripped — $${centsToDollars(input.globalCents ?? 0)} today`
       : `⚠ Per-DSO Claude kill switch tripped — DSO ${input.dsoId} — $${centsToDollars(input.perDsoCents ?? 0)} today`;
 
+  const rows = [
+    { label: "Scope", value: input.scope },
+    { label: "DSO id", value: input.dsoId },
+    {
+      label: "Per-DSO spend today",
+      value: input.perDsoCents !== undefined ? `$${centsToDollars(input.perDsoCents)}` : null,
+    },
+    {
+      label: "Global spend today",
+      value: input.globalCents !== undefined ? `$${centsToDollars(input.globalCents)}` : null,
+    },
+    { label: "Triggered by user", value: input.triggeringAuthUserId },
+  ];
+  const paragraphs = [
+    "AI support is now frozen for the affected scope until the day resets at 00:00 UTC (or manually unfrozen).",
+    "Investigate via the claude_usage_log table — sort by cost_cents DESC to find the heaviest hitters.",
+  ];
   const text = [
     subject,
-    "",
-    `Scope: ${input.scope}`,
-    input.dsoId ? `DSO id: ${input.dsoId}` : "",
-    input.perDsoCents !== undefined
-      ? `Per-DSO spend today: $${centsToDollars(input.perDsoCents)}`
-      : "",
-    input.globalCents !== undefined
-      ? `Global spend today: $${centsToDollars(input.globalCents)}`
-      : "",
-    input.triggeringAuthUserId
-      ? `Triggered by user: ${input.triggeringAuthUserId}`
-      : "",
-    "",
-    "AI support is now frozen for the affected scope until the day resets at 00:00 UTC (or manually unfrozen).",
-    "",
-    "Investigate via the claude_usage_log table — sort by cost_cents DESC to find the heaviest hitters.",
-  ]
-    .filter(Boolean)
-    .join("\n");
+    ...rows.filter((r) => r.value).map((r) => `${r.label}: ${r.value}`),
+    ...paragraphs,
+  ].join("\n");
 
   await sendEmail({
     to: "cam@dsohire.com",
     subject,
     template: "support.kill_switch_alert",
     text,
+    react: killSwitchAlert({ subject, rows, paragraphs }),
     relatedDsoId: input.dsoId ?? null,
   });
 }

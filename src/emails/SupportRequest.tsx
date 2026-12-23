@@ -48,7 +48,7 @@ export function SupportRequest({
   return (
     <Layout audience="founder" previewText={`Support request from ${authorName}`} reason={`Support request ${requestId}`}>
       <StatusLabel align="left">Support request</StatusLabel>
-      <Text style={lead}>
+      <Text className="dh-ink" style={lead}>
         {authorName} at {dsoName}
       </Text>
       <Quote from={authorName}>{body}</Quote>

@@ -15,6 +15,7 @@
  */
 
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { leadAlert } from "@/emails/admin/internal-alerts";
 import { sendEmail } from "@/lib/email/send";
 import { leadNotifyList } from "./notify";
 import {
@@ -112,6 +113,14 @@ export async function captureLead(input: LeadInput): Promise<LeadResult> {
         subject: `[DSO Hire lead] ${LEAD_KIND_LABELS[row.kind]}`,
         template: `internal.lead.${row.kind}`,
         text: lines.join("\n"),
+        react: leadAlert({
+          kindLabel: LEAD_KIND_LABELS[row.kind],
+          contact: row.contact,
+          contactType: row.contact_type,
+          name: row.name,
+          company: row.company,
+          sourcePath: row.source_path,
+        }),
         replyTo: row.contact_type === "email" ? row.contact : undefined,
       });
     } catch (err) {

@@ -70,16 +70,16 @@ export function OfferLetter({
 
       {responseUrl && <Action href={responseUrl} label="Review and respond" />}
       {(quickAcceptUrl || quickDeclineUrl) && (
-        <Text style={quickRow}>
+        <Text className="dh-slate" style={quickRow}>
           Or go straight to{" "}
           {quickAcceptUrl && (
-            <Link href={quickAcceptUrl} style={quickLink}>
+            <Link href={quickAcceptUrl} className="dh-accent" style={quickLink}>
               Accept
             </Link>
           )}
           {quickAcceptUrl && quickDeclineUrl && " · "}
           {quickDeclineUrl && (
-            <Link href={quickDeclineUrl} style={quickLink}>
+            <Link href={quickDeclineUrl} className="dh-accent" style={quickLink}>
               Decline
             </Link>
           )}

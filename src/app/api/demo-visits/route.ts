@@ -21,6 +21,7 @@
 
 import { NextResponse } from "next/server";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { demoVisitAlert } from "@/emails/admin/internal-alerts";
 import { sendEmail } from "@/lib/email/send";
 import { leadNotifyList } from "@/lib/marketing/notify";
 import { sanitizeForLabel, forKey, buildDemoAccountIndex } from "@/lib/marketing/demo";
@@ -100,21 +101,21 @@ export async function POST(request: Request) {
   const quiet = !lastNotified || now.getTime() - new Date(lastNotified).getTime() > NOTIFY_QUIET_MS;
   if (quiet) {
     await supabase.from("demo_visits").update({ last_notified_at: now.toISOString() }).eq("for_key", key);
+    const paragraphs = [
+      visits > 1
+        ? `${account.name} opened the live demo again (visit ${visits}).`
+        : `${account.name} opened the live demo for the first time.`,
+      "They're in the read-only employer app right now. A same-day follow-up lands while it's fresh.",
+    ];
+    const accountUrl = `https://dsohire.com/crm/accounts/${account.id}`;
+    const allOpensUrl = "https://dsohire.com/crm/inbox?tab=demos";
     try {
       await sendEmail({
         to: leadNotifyList(),
         subject: `[DSO Hire] ${account.name} just opened the live demo${visits > 1 ? ` (visit ${visits})` : ""}`,
         template: "internal.demo_visit",
-        text: [
-          visits > 1
-            ? `${account.name} opened the live demo again (visit ${visits}).`
-            : `${account.name} opened the live demo for the first time.`,
-          "",
-          "They're in the read-only employer app right now. A same-day follow-up lands while it's fresh.",
-          "",
-          `Account: https://dsohire.com/crm/accounts/${account.id}`,
-          "All demo opens: https://dsohire.com/crm/inbox?tab=demos",
-        ].join("\n"),
+        text: [...paragraphs, `Account: ${accountUrl}\nAll demo opens: ${allOpensUrl}`].join("\n\n"),
+        react: demoVisitAlert({ paragraphs, accountUrl, allOpensUrl }),
       });
     } catch (err) {
       console.error("[demo-visits] notify failed (visit is saved)", err);

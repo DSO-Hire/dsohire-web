@@ -52,7 +52,7 @@ export function SupportEscalation({
   return (
     <Layout audience="founder" previewText={`${authorName} escalated a support chat (${dsoName})`} reason={`Support escalation ${requestId}`}>
       <StatusLabel align="left">Escalated from support chat</StatusLabel>
-      <Text style={lead}>
+      <Text className="dh-ink" style={lead}>
         {authorName} at {dsoName}
       </Text>
       <SummaryCard
@@ -64,7 +64,7 @@ export function SupportEscalation({
       />
       <SectionHeading>Conversation ({transcript.length} messages)</SectionHeading>
       {transcript.length === 0 ? (
-        <Text style={empty}>They escalated before sending anything.</Text>
+        <Text className="dh-slate" style={empty}>They escalated before sending anything.</Text>
       ) : (
         transcript.map((m, i) => (
           <Quote key={i} from={`${m.role === "user" ? authorName : "Claude"} · ${when(m.created_at)}`}>
