@@ -20,6 +20,7 @@
  * a hide action; ships with the withdraw + self-update build.
  */
 
+import { candidateVisibleStatuses } from "@/lib/candidate-updates/visible";
 import { loadOwnApplicationJobs } from "@/lib/candidate/own-jobs";
 import { showsFilledTag } from "@/lib/jobs/fill-notice";
 import Link from "next/link";
@@ -33,7 +34,6 @@ import {
 } from "lucide-react";
 import {
   createSupabaseServerClient,
-  createSupabaseServiceRoleClient,
 } from "@/lib/supabase/server";
 import { Eyebrow } from "@/components/brand/eyebrow";
 import { Tag, type TagTone } from "@/components/brand/tag";
@@ -163,8 +163,6 @@ export default async function CandidateApplicationsPage({
     kind: StageKind;
     /** DSO-customized label for the current stage; falls back to kind default. */
     stageLabel: string;
-    /** Owning DSO id — used to pull the per-DSO stage list for the StatusProgress strip. */
-    dsoId: string | null;
     created_at: string;
     updated_at: string;
     hidden_at: string | null;
@@ -172,39 +170,12 @@ export default async function CandidateApplicationsPage({
     affiliation_revealed: boolean;
   };
   const rawAppsList = (rawApps ?? []) as Array<Record<string, unknown>>;
-  const stageIdsToLookup = Array.from(
-    new Set(rawAppsList.map((r) => r.stage_id as string).filter(Boolean))
-  );
-  type StageLookupRow = {
-    id: string;
-    kind: StageKind;
-    label: string;
-    dsoId: string;
-  };
-  const stageLookup = new Map<string, StageLookupRow>();
-  if (stageIdsToLookup.length > 0) {
-    const admin = createSupabaseServiceRoleClient();
-    const { data: stageRows } = await admin
-      .from("dso_pipeline_stages")
-      .select("id, kind, label, dso_id")
-      .in("id", stageIdsToLookup);
-    for (const r of (stageRows ?? []) as Array<{
-      id: string;
-      kind: string;
-      label: string;
-      dso_id: string;
-    }>) {
-      stageLookup.set(r.id, {
-        id: r.id,
-        kind: r.kind as StageKind,
-        label: r.label,
-        dsoId: r.dso_id,
-      });
-    }
-  }
+  // What they may see comes from things that really reached them (an
+  // invite, a letter, being told), never from where the card sits.
+  const visibleById = await candidateVisibleStatuses(rawAppsList.map((r) => r.id as string));
   const apps: AppRow[] = rawAppsList.map((row) => {
-    const stage = stageLookup.get(row.stage_id as string);
-    const kind = (stage?.kind ?? "open") as StageKind;
+    const seen = visibleById.get(row.id as string);
+    const kind: StageKind = seen?.kind ?? "open";
     return {
       id: row.id as string,
       job_id: row.job_id as string,
@@ -214,9 +185,9 @@ export default async function CandidateApplicationsPage({
       // customized label. Privacy + cross-DSO consistency.
       // (memory: feedback A/B/C decision 2026-05-12 PM, option A locked)
       stageLabel: CANDIDATE_KIND_LABELS[kind] ?? KIND_DEFAULT_LABELS[kind],
-      dsoId: stage?.dsoId ?? null,
       created_at: row.created_at as string,
-      updated_at: row.updated_at as string,
+      // Not the row's own updated_at: that moves when the office moves the card.
+      updated_at: seen?.since ?? (row.created_at as string),
       hidden_at: row.hidden_at as string | null,
       self_reported_status: row.self_reported_status as SelfReportedStatus | null,
       affiliation_revealed: row.affiliation_revealed as boolean,

@@ -25,6 +25,7 @@ import {
 } from "@/lib/applications/stages";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { Eyebrow } from "@/components/brand/eyebrow";
+import { TellNote } from "@/components/applications/tell-rejected";
 import { PracticeFitChip } from "@/components/practice-fit/practice-fit-chip";
 
 export interface ApplicationsListItem {
@@ -56,6 +57,8 @@ export interface ApplicationsListItem {
    * failed. Empty array when no failures. Drives the kanban ⚠ chip.
    */
   knockoutFailedQuestions?: string[];
+  /** Rejected people only: whether they have been told. Employer-only. */
+  tell?: import("@/lib/candidate-updates/rules").TellInfo;
 }
 
 interface ApplicationsListProps {
@@ -110,6 +113,7 @@ export function ApplicationsList({
                   >
                     {label}
                   </span>
+                  <TellNote kind={app.kind} info={app.tell} />
                   {app.practiceFit && (
                     <PracticeFitChip fit={app.practiceFit} size="sm" />
                   )}

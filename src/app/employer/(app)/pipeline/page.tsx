@@ -23,6 +23,7 @@
  */
 
 import { redirect } from "next/navigation";
+import { loadTellStates } from "@/lib/candidate-updates/tell-states";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { can } from "@/lib/permissions/capabilities";
 import { getActiveLocationId } from "@/lib/employer/active-location";
@@ -270,6 +271,11 @@ export default async function PipelineHqPage() {
     })
   );
 
+  // Rejected people the office hasn't told yet get a small note.
+  const tellById = await loadTellStates(
+    apps.filter((a) => stageById.get(a.stage_id)?.kind === "rejected").map((a) => a.id)
+  );
+
   const initialApplications: KanbanApplication[] = apps.map((a) => {
     const summary = scorecardMap.get(a.id);
     const stage = stageById.get(a.stage_id);
@@ -291,6 +297,7 @@ export default async function PipelineHqPage() {
       scorecard_reviewer_count: summary?.reviewers ?? 0,
       practiceFit: fitByJob.get(a.job_id)?.get(a.candidate_id) ?? null,
       knockoutFailedQuestions: a.knockout_failed_questions ?? [],
+      tell: tellById.get(a.id),
     };
   });
 

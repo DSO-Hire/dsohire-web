@@ -328,7 +328,7 @@ const INBOX: Record<string, HelpEntry> = {
       },
       {
         heading: "4 · Auto stage move",
-        body: "An accepted offer moves the candidate to Hired automatically. A declined offer moves them to Rejected with the decline reason if the candidate added one. You're notified by email either way.",
+        body: "An accepted offer moves the candidate to Hired automatically. A declined offer moves them to Withdrawn, with their reason if they gave one. You're notified by email either way.",
       },
       {
         heading: "5 · Revise an offer",
@@ -423,7 +423,7 @@ const SETTINGS: Record<string, HelpEntry> = {
   },
   "settings.templates": {
     title: "Email templates",
-    tip: "Customize the 3 automatic candidate emails (apply confirmation, message-received, stage-moved) on any paid tier. Growth+ also unlocks unlimited custom templates you can send on demand from a candidate's profile.",
+    tip: "Customize the emails candidates get (apply confirmation, message received, stage moved, not selected) on any paid tier. A “not selected” email only goes out when you choose to send it. Growth+ also unlocks unlimited custom templates you can send on demand from a candidate's profile.",
     format: "disclosure",
     lens: "employer",
     bullets: [
@@ -698,7 +698,7 @@ const AUTOMATIONS: Record<string, HelpEntry> = {
     ],
     bullets: [
       "Both live under Automations, on the Rules and Drip sequences tabs.",
-      "Custom rules and drip sequences are a Scale-plan feature; the built-in default stage-change rule runs on every plan.",
+      "Custom rules and drip sequences are a Scale-plan feature; the built-in “being reviewed” email runs on every plan.",
       "Everything candidate-facing always shows your practice name, never the corporate group name, when affiliation masking is on.",
     ],
   },
@@ -727,7 +727,7 @@ const AUTOMATIONS: Record<string, HelpEntry> = {
       },
       {
         heading: "The default rule",
-        body: "Every account starts with a built-in 'notify candidate on stage change' rule (posts an inbox update, then emails the candidate). It runs on all plans and can be paused, but not deleted.",
+        body: "The first time you move someone forward, we wait 10 minutes and then tell them their application is being reviewed. If you put the card back before then, nothing is sent. It happens once per application, runs on all plans, and can be paused but not deleted. Your own rules that write to candidates wait the same 10 minutes. Rejections are always your choice: we never send one because a card moved.",
       },
     ],
     bullets: [

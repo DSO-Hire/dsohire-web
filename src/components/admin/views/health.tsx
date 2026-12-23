@@ -16,6 +16,8 @@ const BROKEN: Record<string, string> = {
   message_to_employer: "An office wasn't told about a reply",
   interview_offer: "An applicant wasn't told about interview times",
   job_filled_notice: "An applicant wasn't told a job was filled",
+  candidate_update: "An applicant's update got stuck",
+  rejection_email: "A \"not selected\" email didn't go out",
   email_failed: "An email bounced or failed",
   resume_missing: "A resume file is missing",
   account_deletion: "An account deletion didn't finish",

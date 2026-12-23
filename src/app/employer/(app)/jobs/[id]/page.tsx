@@ -20,6 +20,7 @@
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { ArrowLeft, Copy, Download, ExternalLink, Lock, MapPin, Pencil, Users } from "lucide-react";
+import { loadTellStates } from "@/lib/candidate-updates/tell-states";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   ApplicationsBoard,
@@ -315,6 +316,11 @@ export default async function PerJobPipelinePage({
 
   const jobTitle = job.title as string;
 
+  // Rejected people the office hasn't told yet get a small note.
+  const tellById = await loadTellStates(
+    apps.filter((a) => stageById.get(a.stage_id)?.kind === "rejected").map((a) => a.id)
+  );
+
   const initialApplications: KanbanApplication[] = apps.map((a) => {
     const summary = scorecardSummaryMap.get(a.id);
     const stage = stageById.get(a.stage_id);
@@ -338,6 +344,7 @@ export default async function PerJobPipelinePage({
       // E2.10 — soft-knockout chip data. Empty array when the candidate
       // didn't fail any knockouts.
       knockoutFailedQuestions: a.knockout_failed_questions ?? [],
+      tell: tellById.get(a.id),
     };
   });
 

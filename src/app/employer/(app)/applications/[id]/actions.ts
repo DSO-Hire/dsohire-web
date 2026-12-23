@@ -25,7 +25,6 @@ import {
   STAGE_KINDS,
   type StageKind,
 } from "@/lib/applications/stages";
-import { dispatchInboxSystemMessage } from "@/lib/inbox/dispatch-system";
 import { runAutomationsForEvent } from "@/lib/automations/engine";
 import { recordAuditEvent } from "@/lib/audit/record";
 
@@ -294,28 +293,11 @@ export async function moveApplicationStage(
     };
   }
 
-  // Drop a system message into the candidate's inbox thread + fire the
-  // candidate.stage_changed email. Skip only when stages are hidden from
-  // the candidate per the employer's setting. (Drop the older prevKind
-  // !== resolved.kind gate — it incorrectly suppressed dispatches on
-  // intra-kind moves like "Phone Screening" → "Interview" where the
-  // user-facing label changed but both stages share kind=interview.
-  // The no-op short-circuit above already returns when stage_ids match,
-  // so reaching here means the stage actually changed.)
-  //
-  // Use next/after() instead of bare `void` so the dispatches run AFTER the
-  // response ships but are still guaranteed to complete on Vercel. Per
-  // feedback_vercel_serverless_fire_and_forget.md, bare `void` in a
-  // serverless route gets killed mid-flight — symptom is silently-dropped
-  // stage_changed emails on the single-move path. The bulk path (Day 22,
-  // 1f0f33c) already moved to after(); this closes the single-move holdout.
-  // N13: route candidate-facing stage-change dispatch through the
-  // automation rules engine instead of calling the dispatch helpers
-  // directly. The seeded `is_system` default rule reproduces the former
-  // two dispatches (inbox system message + candidate.stage_changed email)
-  // 1:1, including the hideStagesFromCandidate suppression (enforced
-  // inside the engine's action runners). See
-  // Business Plan & Strategy/N13_Automation_Rules_Engine_Design_2026-06-02.md.
+  // Runs the office's internal rules now (tags, assignment, teammate
+  // notices). Nothing here writes to the candidate: the database queued this
+  // move in the same transaction, and src/lib/candidate-updates decides what
+  // they hear once the card has been still for ten minutes. after() so the
+  // work finishes on Vercel once the response has shipped.
   const candidateId = (prev as unknown as Record<string, unknown>)
     .candidate_id as string | null;
   if (dsoId) {
@@ -334,18 +316,6 @@ export async function moveApplicationStage(
         toKind: resolved.kind,
         hideStagesFromCandidate,
         triggerEventKey,
-      });
-    });
-  } else if (!hideStagesFromCandidate) {
-    // Pathological dsoId-null edge (a job with no DSO): we can't load
-    // rules without a DSO, so preserve the exact pre-N13 inbox-only
-    // behavior (the email path also required dsoId before N13).
-    after(async () => {
-      await dispatchInboxSystemMessage({
-        applicationId,
-        eventKind: "stage_changed",
-        senderRole: "employer",
-        body: `Your application moved from ${prevStageLabel} to ${resolved.label}.`,
       });
     });
   }

@@ -3550,6 +3550,108 @@ export type Database = {
           },
         ]
       }
+      candidate_notices: {
+        Row: {
+          application_id: string
+          attempts: number
+          choice: string | null
+          claim: string | null
+          claimed_at: string | null
+          created_at: string
+          created_by: string | null
+          dso_id: string
+          id: string
+          kind: string
+          message: string | null
+          send_at: string | null
+          told_at: string | null
+        }
+        Insert: {
+          application_id: string
+          attempts?: number
+          choice?: string | null
+          claim?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          dso_id: string
+          id?: string
+          kind: string
+          message?: string | null
+          send_at?: string | null
+          told_at?: string | null
+        }
+        Update: {
+          application_id?: string
+          attempts?: number
+          choice?: string | null
+          claim?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          dso_id?: string
+          id?: string
+          kind?: string
+          message?: string | null
+          send_at?: string | null
+          told_at?: string | null
+        }
+        Relationships: []
+      }
+      candidate_update_timer: {
+        Row: {
+          id: boolean
+          url: string
+          wake_key: string
+        }
+        Insert: {
+          id?: boolean
+          url: string
+          wake_key?: string
+        }
+        Update: {
+          id?: boolean
+          url?: string
+          wake_key?: string
+        }
+        Relationships: []
+      }
+      stage_settle_queue: {
+        Row: {
+          application_id: string
+          attempts: number
+          claim: string | null
+          claimed_at: string | null
+          created_at: string
+          dso_id: string
+          due_at: string
+          from_stage_id: string
+          to_stage_id: string
+        }
+        Insert: {
+          application_id: string
+          attempts?: number
+          claim?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          dso_id: string
+          due_at: string
+          from_stage_id: string
+          to_stage_id: string
+        }
+        Update: {
+          application_id?: string
+          attempts?: number
+          claim?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          dso_id?: string
+          due_at?: string
+          from_stage_id?: string
+          to_stage_id?: string
+        }
+        Relationships: []
+      }
       job_fill_notices: {
         Row: {
           application_id: string
@@ -5079,6 +5181,18 @@ export type Database = {
       }
     }
     Functions: {
+      candidate_visible_kinds: {
+        Args: { p_ids: string[] }
+        Returns: { application_id: string; kind: string; since: string }[]
+      }
+      claim_due_rejections: {
+        Args: { p_limit?: number }
+        Returns: Database["public"]["Tables"]["candidate_notices"]["Row"][]
+      }
+      claim_settled_moves: {
+        Args: { p_limit?: number }
+        Returns: Database["public"]["Tables"]["stage_settle_queue"]["Row"][]
+      }
       _haversine_miles: {
         Args: { lat1: number; lat2: number; lng1: number; lng2: number }
         Returns: number

@@ -10,6 +10,7 @@
  * STAGE_LABELS, by design.
  */
 
+import { candidateVisibleStatuses } from "@/lib/candidate-updates/visible";
 import { loadOwnApplicationJobs } from "@/lib/candidate/own-jobs";
 import { showsFilledTag } from "@/lib/jobs/fill-notice";
 import Link from "next/link";
@@ -25,7 +26,6 @@ import { EeoSelfId } from "@/app/jobs/[id]/apply/eeo-self-id";
 import { Eyebrow } from "@/components/brand/eyebrow";
 import {
   createSupabaseServerClient,
-  createSupabaseServiceRoleClient,
 } from "@/lib/supabase/server";
 import { MessagesThread } from "@/components/messaging/messages-thread";
 import {
@@ -125,29 +125,19 @@ export default async function CandidateApplicationDetailPage({
     updated_at: string;
   };
   const appRaw = rawApp as Record<string, unknown>;
-  // Resolve the stage_id → kind via service-role (RLS on
-  // dso_pipeline_stages is DSO-scoped, candidates can't read it).
-  let resolvedKind = "open";
-  const stageId = appRaw.stage_id as string | undefined;
-  if (stageId) {
-    const admin = createSupabaseServiceRoleClient();
-    const { data: stageRow } = await admin
-      .from("dso_pipeline_stages")
-      .select("kind")
-      .eq("id", stageId)
-      .maybeSingle();
-    resolvedKind = (stageRow as { kind: string } | null)?.kind ?? "open";
-  }
+  if (appRaw.candidate_id !== (candidate.id as string)) notFound();
+  // What they may see comes from things that really reached them (an
+  // invite, a letter, being told), never from where the card sits.
+  const seen = (await candidateVisibleStatuses([appRaw.id as string])).get(appRaw.id as string);
   const app: AppRow = {
     id: appRaw.id as string,
     job_id: appRaw.job_id as string,
     candidate_id: appRaw.candidate_id as string,
     stage_id: appRaw.stage_id as string,
-    status: resolvedKind,
+    status: seen?.kind ?? "open",
     created_at: appRaw.created_at as string,
-    updated_at: appRaw.updated_at as string,
+    updated_at: seen?.since ?? (appRaw.created_at as string),
   };
-  if (app.candidate_id !== (candidate.id as string)) notFound();
 
   const job = (await loadOwnApplicationJobs([app.job_id]))[0] ?? null;
   const filled = showsFilledTag(job?.status, app.status);

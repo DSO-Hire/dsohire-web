@@ -103,6 +103,15 @@ import {
   type DispositionKind,
 } from "@/lib/applications/disposition-reasons";
 import type { ApplicationTag } from "@/lib/applications/tags";
+import type { RejectionChoice } from "@/lib/candidate-updates/rules";
+import {
+  EMPTY_TELL,
+  readTellDraft,
+  rejectButtonLabel,
+  RejectTellFields,
+  type TellDraft,
+} from "@/components/applications/reject-tell-fields";
+import { TellNote, TellRejectedButton } from "@/components/applications/tell-rejected";
 
 export interface KanbanApplication extends ApplicationsListItem {
   stage_entered_at: string;
@@ -186,6 +195,8 @@ interface RemoteToast {
 }
 
 interface BulkResultBanner {
+  /** Something the office still needs to do. */
+  note?: string;
   succeededCount: number;
   actionLabel: string; // "Moved", "Rejected", "Archived"
   destinationLabel: string;
@@ -267,7 +278,9 @@ export function KanbanBoard({
   const [bulkBanner, setBulkBanner] = useState<BulkResultBanner | null>(null);
   const [bulkInFlight, setBulkInFlight] = useState(false);
   const [moveMenuOpen, setMoveMenuOpen] = useState(false);
-  const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
+  // Who the reject box is open for. Dropping cards on the closed lane opens
+  // it too: nobody is rejected until the office has chosen what they'll hear.
+  const [rejectIds, setRejectIds] = useState<string[] | null>(null);
   const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
   const [messageDialogOpen, setMessageDialogOpen] = useState(false);
   // Last broadcast body — lets the result banner's Retry resend to the
@@ -276,10 +289,11 @@ export function KanbanBoard({
   // #8 — remember the last reject/archive (reason, disposition) so a retry
   // from the failure banner re-applies the same documented reason instead of
   // closing candidates with no code (which the server now rejects).
-  const lastRejectRef = useRef<{ reason: string; code: string | null }>({
-    reason: "",
-    code: null,
-  });
+  const lastRejectRef = useRef<{
+    reason: string;
+    code: string | null;
+    tell: RejectionChoice;
+  } | null>(null);
   const lastArchiveRef = useRef<{ reason: string; code: string | null }>({
     reason: "",
     code: null,
@@ -345,7 +359,9 @@ export function KanbanBoard({
   // realtime updates with a stale prop.
   const lastSeedKeyRef = useRef<string>("");
   useEffect(() => {
-    const key = applications.map((a) => `${a.id}:${a.stage_id}`).join("|");
+    const key = applications
+      .map((a) => `${a.id}:${a.stage_id}:${a.tell?.state ?? ""}:${a.tell?.at ?? ""}`)
+      .join("|");
     if (key !== lastSeedKeyRef.current) {
       lastSeedKeyRef.current = key;
       reseed(applications);
@@ -629,7 +645,7 @@ export function KanbanBoard({
         });
       });
     },
-    [applyOptimistic, commitLocal, stageById]
+    [applyOptimistic, commitLocal, stageById, router]
   );
 
   // Lane 5 — hover quick-advance: moves a card one forward stage via
@@ -783,6 +799,9 @@ export function KanbanBoard({
           destinationKind: nextKind,
           destinationStageId: nextStageId,
           failures,
+          note: result.tellNotSaved
+            ? "Your choice about telling them didn’t save. Open “Closed” below and choose again."
+            : undefined,
         });
 
         const surviving: string[] = [];
@@ -827,20 +846,36 @@ export function KanbanBoard({
     );
   }
 
-  function handleBulkReject(reason: string, dispositionCode: string | null) {
-    setRejectDialogOpen(false);
-    if (!rejectedStage) return;
-    lastRejectRef.current = { reason, code: dispositionCode };
+  function runReject(ids: string[]) {
+    const last = lastRejectRef.current;
+    if (!rejectedStage || !last) return;
     runBulkAction(
-      () => bulkRejectApplications(selectedIdsArray, reason, dispositionCode),
+      async () => {
+        const result = await bulkRejectApplications(ids, last.reason, last.code, last.tell);
+        // Brings in who has been told and who hasn't.
+        if (result.succeeded.length > 0) router.refresh();
+        return result;
+      },
       {
         nextStageId: rejectedStage.id,
         nextKind: "rejected",
         actionLabel: "Rejected",
         destinationLabel: "",
-        ids: selectedIdsArray,
+        ids,
       }
     );
+  }
+
+  function handleBulkReject(
+    reason: string,
+    dispositionCode: string | null,
+    tell: RejectionChoice | null
+  ) {
+    const ids = rejectIds;
+    setRejectIds(null);
+    if (!ids || !tell) return;
+    lastRejectRef.current = { reason, code: dispositionCode, tell };
+    runReject(ids);
   }
 
   function handleBulkArchive(reason: string, dispositionCode: string | null) {
@@ -951,6 +986,10 @@ export function KanbanBoard({
         return a && a.stage_id !== nextStage!.id;
       });
       if (movingIds.length === 0) return;
+      if (nextStage.kind === "rejected") {
+        setRejectIds(movingIds);
+        return;
+      }
       runBulkAction(
         () => bulkMoveApplications(movingIds, nextStage!.id),
         {
@@ -969,6 +1008,10 @@ export function KanbanBoard({
     const app = optimisticApps.find((a) => a.id === applicationId);
     if (!app) return;
     if (app.stage_id === nextStage.id) return;
+    if (nextStage.kind === "rejected") {
+      setRejectIds([applicationId]);
+      return;
+    }
 
     // Punch #8 guardrail — reversing a terminal decision (un-hire,
     // un-reject back into the open lane) is legal but rarely intended
@@ -977,7 +1020,6 @@ export function KanbanBoard({
     const isTerminalReversal =
       (app.kind === "hired" || app.kind === "rejected") &&
       nextStage.kind !== "hired" &&
-      nextStage.kind !== "rejected" &&
       nextStage.kind !== "withdrawn";
     if (isTerminalReversal) {
       const label = app.kind === "hired" ? "hired" : "rejected";
@@ -1248,7 +1290,7 @@ export function KanbanBoard({
             moveStages={kanbanStages}
             onMove={handleBulkMove}
             onOpenMessage={() => setMessageDialogOpen(true)}
-            onOpenReject={() => setRejectDialogOpen(true)}
+            onOpenReject={() => setRejectIds(selectedIdsArray)}
             onOpenArchive={() => setArchiveDialogOpen(true)}
           />
         )}
@@ -1284,22 +1326,7 @@ export function KanbanBoard({
                   }
                 );
               } else if (banner.actionLabel === "Rejected") {
-                if (!rejectedStage) return;
-                runBulkAction(
-                  () =>
-                    bulkRejectApplications(
-                      ids,
-                      lastRejectRef.current.reason,
-                      lastRejectRef.current.code
-                    ),
-                  {
-                    nextStageId: rejectedStage.id,
-                    nextKind: "rejected",
-                    actionLabel: "Rejected",
-                    destinationLabel: "",
-                    ids,
-                  }
-                );
+                runReject(ids);
               } else if (banner.actionLabel === "Archived") {
                 const withdrawnStage =
                   terminalStages.find((s) => s.kind === "withdrawn") ?? null;
@@ -1328,26 +1355,27 @@ export function KanbanBoard({
         )}
 
         <BulkConfirmDialog
-          open={rejectDialogOpen}
-          onOpenChange={setRejectDialogOpen}
-          title="Reject candidates"
+          open={rejectIds !== null}
+          onOpenChange={(open) => !open && setRejectIds(null)}
+          title={rejectIds?.length === 1 ? "Reject this candidate?" : "Reject these candidates?"}
+          rejecting={rejectIds ?? undefined}
+          subject={
+            rejectIds?.length === 1
+              ? (optimisticApps.find((a) => a.id === rejectIds[0])?.candidate?.full_name ?? undefined)
+              : undefined
+          }
           variant="destructive"
-          count={selection.count}
+          count={rejectIds?.length ?? 0}
           confirmLabel="Reject"
-          reasonHelper="This appears in your team's audit log; the candidate doesn't see it."
+          reasonHelper="Only your team sees this. The candidate never does."
           dispositionKind="rejected"
           dispositionRequired
           onConfirm={handleBulkReject}
           aiSuggester={{
             available: aiSuggesterAvailable,
-            singleApplicationId:
-              selection.count === 1 ? selectedIdsArray[0] : null,
+            singleApplicationId: rejectIds?.length === 1 ? rejectIds[0]! : null,
             singleApplicationHasContext:
-              selection.count === 1
-                ? Boolean(
-                    aiSuggesterContextByAppId[selectedIdsArray[0] ?? ""]
-                  )
-                : false,
+              rejectIds?.length === 1 && Boolean(aiSuggesterContextByAppId[rejectIds[0]!]),
           }}
         />
 
@@ -1373,7 +1401,7 @@ export function KanbanBoard({
 
         {/* Punch #8 — closed-req close-out banner. Deliberately NOT an
             auto-disposition: mass-rejecting on close would blast N
-            rejection emails with no human in the loop. One click selects
+            people with no human in the loop. One click selects
             every open-lane candidate; the existing bulk toolbar (reject
             with documented disposition, archive, message) does the rest. */}
         {(jobStatus === "closed" || jobStatus === "archived") &&
@@ -1569,6 +1597,7 @@ export function KanbanBoard({
 
         {/* Closed lane — rejected (drop target) + withdrawn (read-only). */}
         <ClosedLane
+          canReject={canBulkAct}
           rejectedApps={rejectedApps}
           withdrawnApps={withdrawnApps}
           closedCount={closedCount}
@@ -1726,6 +1755,8 @@ function BulkConfirmDialog({
   aiSuggester,
   dispositionKind,
   dispositionRequired = false,
+  rejecting,
+  subject,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -1734,7 +1765,11 @@ function BulkConfirmDialog({
   count: number;
   confirmLabel: string;
   reasonHelper: string;
-  onConfirm: (reason: string, dispositionCode: string | null) => void;
+  onConfirm: (
+    reason: string,
+    dispositionCode: string | null,
+    tell: RejectionChoice | null
+  ) => void;
   aiSuggester?: {
     available: boolean;
     singleApplicationId: string | null;
@@ -1743,13 +1778,20 @@ function BulkConfirmDialog({
   /** When set, show the structured disposition picker (#8). */
   dispositionKind?: DispositionKind;
   dispositionRequired?: boolean;
+  /** Set when rejecting: asks how these people will hear about it. */
+  rejecting?: string[];
+  /** One person's name, shown instead of a count. */
+  subject?: string;
 }) {
   const [reason, setReason] = useState("");
   const [disposition, setDisposition] = useState("");
+  const [tellDraft, setTellDraft] = useState<TellDraft>(EMPTY_TELL);
+  const { tell } = readTellDraft(tellDraft);
   useEffect(() => {
     if (open) {
       setReason("");
       setDisposition("");
+      setTellDraft(EMPTY_TELL);
     }
   }, [open]);
 
@@ -1765,11 +1807,11 @@ function BulkConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="tabular">
-            {count} candidate{count === 1 ? "" : "s"} selected.
+            {subject ?? `${count} candidate${count === 1 ? "" : "s"} selected.`}
           </DialogDescription>
         </DialogHeader>
         {dispositionKind && (
@@ -1809,21 +1851,24 @@ function BulkConfirmDialog({
           />
           <p className="text-xs text-slate-meta">{reasonHelper}</p>
         </div>
+        {rejecting && (
+          <RejectTellFields applicationIds={rejecting} value={tellDraft} onChange={setTellDraft} />
+        )}
         <DialogFooter>
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="inline-flex items-center justify-center px-4 py-2 text-xs font-semibold border border-[var(--rule-strong)] bg-card text-slate-body hover:bg-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-heritage focus-visible:ring-offset-2"
+            className="inline-flex min-h-11 items-center justify-center px-4 py-2 sm:min-h-0 text-xs font-semibold border border-[var(--rule-strong)] bg-card text-slate-body hover:bg-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-heritage focus-visible:ring-offset-2"
           >
             Cancel
           </button>
           <button
             type="button"
-            disabled={dispositionError !== null}
-            onClick={() => onConfirm(reason, disposition || null)}
-            className={`inline-flex items-center justify-center px-4 py-2 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${confirmClasses}`}
+            disabled={dispositionError !== null || (Boolean(rejecting) && !tell)}
+            onClick={() => onConfirm(reason, disposition || null, tell)}
+            className={`inline-flex min-h-11 items-center justify-center px-4 py-2 sm:min-h-0 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${confirmClasses}`}
           >
-            {confirmLabel}
+            {rejecting ? rejectButtonLabel(tellDraft, count) : confirmLabel}
           </button>
         </DialogFooter>
       </DialogContent>
@@ -1956,6 +2001,7 @@ function BulkResultDisplay({
       />
       <div className={`flex-1 text-sm ${tone.text} leading-relaxed`}>
         <div className="font-bold tabular">{summary}</div>
+        {banner.note && <p className="mt-1 text-xs">{banner.note}</p>}
         {failed > 0 && (
           <ul className="mt-1.5 space-y-0.5 text-xs tabular">
             {banner.failures.slice(0, 5).map((f) => (
@@ -2002,6 +2048,7 @@ function ClosedLane({
   selectedIds,
   onToggleSelect,
   pendingApplicationIds,
+  canReject,
   rejectedStage,
 }: {
   rejectedApps: KanbanApplication[];
@@ -2012,6 +2059,7 @@ function ClosedLane({
   selectedIds: ReadonlySet<string>;
   onToggleSelect: (id: string, shiftKey: boolean) => void;
   pendingApplicationIds: ReadonlySet<string>;
+  canReject: boolean;
   rejectedStage: PipelineStage | null;
 }) {
   // Lane wrapper is itself a droppable. Drop = first rejected-kind stage.
@@ -2077,6 +2125,7 @@ function ClosedLane({
               selectedIds={selectedIds}
               onToggleSelect={onToggleSelect}
               pendingApplicationIds={pendingApplicationIds}
+              canReject={canReject}
             />
             <ClosedSubsection
               label="Withdrawn"
@@ -2085,6 +2134,7 @@ function ClosedLane({
               selectedIds={selectedIds}
               onToggleSelect={onToggleSelect}
               pendingApplicationIds={pendingApplicationIds}
+              canReject={canReject}
             />
           </div>
         </div>
@@ -2100,6 +2150,7 @@ function ClosedSubsection({
   selectedIds,
   onToggleSelect,
   pendingApplicationIds,
+  canReject,
 }: {
   label: string;
   apps: KanbanApplication[];
@@ -2107,7 +2158,11 @@ function ClosedSubsection({
   selectedIds: ReadonlySet<string>;
   onToggleSelect: (id: string, shiftKey: boolean) => void;
   pendingApplicationIds: ReadonlySet<string>;
+  canReject: boolean;
 }) {
+  const untold = canReject && variant === "rejected"
+    ? apps.filter((a) => a.tell?.state === "not_told").map((a) => a.id)
+    : [];
   return (
     <section className="border-b border-[var(--rule)] last:border-0">
       <header className="px-5 py-2 bg-cream/40 flex items-center gap-3">
@@ -2115,6 +2170,12 @@ function ClosedSubsection({
         <span className="text-2xs font-bold text-slate-meta tabular">
           {apps.length}
         </span>
+        {untold.length > 1 && (
+          <span className="ml-auto flex flex-wrap items-center gap-3">
+            <span className="text-xs text-slate-body tabular">{untold.length} not told yet</span>
+            <TellRejectedButton applicationIds={untold} label="Let them all know" who={`${untold.length} people`} />
+          </span>
+        )}
       </header>
       <div className="divide-y divide-[var(--rule)]">
         {apps.length === 0 ? (
@@ -2130,6 +2191,18 @@ function ClosedSubsection({
                 selected={selectedIds.has(app.id)}
                 onToggleSelect={onToggleSelect}
               />
+              {app.tell && app.tell.state !== "told" && (
+                <div className="flex flex-wrap items-center gap-3 px-2 pt-2">
+                  <TellNote kind={app.kind} info={app.tell} />
+                  {canReject && app.tell.state === "not_told" && (
+                    <TellRejectedButton
+                      applicationIds={[app.id]}
+                      label="Let them know"
+                      who={app.candidate?.full_name ?? "Anonymous candidate"}
+                    />
+                  )}
+                </div>
+              )}
             </div>
           ))
         ) : (

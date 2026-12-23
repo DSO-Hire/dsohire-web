@@ -47,7 +47,9 @@ import {
   type StageKind,
 } from "@/lib/applications/stages";
 import { recordAuditEvent } from "@/lib/audit/record";
-import { dispatchInboxSystemMessage } from "@/lib/inbox/dispatch-system";
+import { loadRejectTargets, rejectPermissionBlock, rejectionChoiceBlock, saveRejectionChoice } from "@/lib/candidate-updates/choose";
+import type { RejectionChoice } from "@/lib/candidate-updates/rules";
+import { runCandidateUpdates } from "@/lib/candidate-updates/run";
 import { runAutomationsForEvent } from "@/lib/automations/engine";
 
 const VALID_KINDS = new Set<StageKind>(STAGE_KINDS);
@@ -69,6 +71,8 @@ export interface BulkItemFailure {
 export interface BulkActionResult {
   succeeded: BulkItemSuccess[];
   failed: BulkItemFailure[];
+  /** Reject only: they moved, but how to tell them didn't save. */
+  tellNotSaved?: boolean;
 }
 
 /**
@@ -181,30 +185,8 @@ async function moveOne(
     };
   }
 
-  // Fire the same dispatches the single-move path fires: inbox system
-  // message + candidate.stage_changed email. Gate on the job's
-  // hide-stages flag only. (Closes the pre-existing gap flagged in
-  // project_custom_email_templates_v1.md — bulk moves previously
-  // skipped these dispatches entirely.)
-  //
-  // Why no kind-change check: the candidate-facing copy renders the
-  // FROM_LABEL / TO_LABEL pair (e.g. "Interview → Phone Screening")
-  // and a DSO can have multiple stages of the same kind. The original
-  // `prevKind !== nextKind` gate dropped emails on every intra-kind
-  // move, even when the user-visible stage label changed. We only
-  // reach this code when prevStageId !== nextStageId (no-op short-
-  // circuit returned early above), so any move that gets here is a
-  // real user-visible move and deserves the dispatch.
-  //
-  // Use next/after() instead of `void` so the dispatches run AFTER the
-  // bulk response ships but are still guaranteed to complete on Vercel
-  // — per feedback_vercel_serverless_fire_and_forget.md, bare `void` in
-  // serverless gets killed mid-flight. after() callbacks are honored.
-  // N13: route candidate-facing stage-change dispatch through the
-  // automation rules engine (same as the single-move path). The seeded
-  // `is_system` default rule reproduces the former two dispatches 1:1,
-  // including the hideStagesFromCandidate suppression. See
-  // Business Plan & Strategy/N13_Automation_Rules_Engine_Design_2026-06-02.md.
+  // Internal rules only, same as the single-move path. What the candidate
+  // hears waits for the move to settle (src/lib/candidate-updates).
   if (dsoId) {
     const triggerEventKey = `stage_changed:${applicationId}:${prevStageId}->${nextStageId}:${new Date().toISOString()}`;
     after(async () => {
@@ -221,16 +203,6 @@ async function moveOne(
         toKind: nextKind,
         hideStagesFromCandidate,
         triggerEventKey,
-      });
-    });
-  } else if (!hideStagesFromCandidate) {
-    // Pathological dsoId-null edge: preserve pre-N13 inbox-only behavior.
-    after(async () => {
-      await dispatchInboxSystemMessage({
-        applicationId,
-        eventKind: "stage_changed",
-        senderRole: "employer",
-        body: `Your application moved from ${prevStageLabel} to ${nextStageLabel}.`,
       });
     });
   }
@@ -575,17 +547,32 @@ async function emitBulkAuditSummary(input: {
 export async function bulkRejectApplications(
   applicationIds: string[],
   reason: string,
-  dispositionCode?: string | null
+  dispositionCode: string | null,
+  tell: RejectionChoice
 ): Promise<BulkActionResult> {
   const trimmedReason = (reason ?? "").trim().slice(0, 1000);
   const code = (dispositionCode ?? "").trim() || null;
+  const refuse = (error: string): BulkActionResult => ({
+    succeeded: [],
+    failed: applicationIds.map((id) => ({ id, error })),
+  });
 
-  // #8 — disposition required on bulk reject. Validate once for the batch
-  // before moving anyone.
+  // #8 — disposition required on bulk reject. This and the email are checked
+  // once for the batch before moving anyone.
   const invalid = validateDisposition("rejected", code, trimmedReason);
-  if (invalid) {
-    return { succeeded: [], failed: applicationIds.map((id) => ({ id, error: invalid })) };
+  if (invalid) return refuse(invalid);
+  if (applicationIds.length > BULK_CAP) return refuse(`Selection exceeds ${BULK_CAP}-row limit`);
+
+  const supabase = await createSupabaseServerClient();
+  let targets;
+  try {
+    targets = await loadRejectTargets(supabase, applicationIds);
+  } catch {
+    return refuse("We couldn’t load these applications. Try again.");
   }
+  const block =
+    (await rejectPermissionBlock(supabase, targets)) ?? (await rejectionChoiceBlock(targets, tell));
+  if (block) return refuse(block);
 
   const result = await bulkMoveApplicationsImpl(
     applicationIds,
@@ -593,8 +580,9 @@ export async function bulkRejectApplications(
     "reject",
     trimmedReason || undefined
   );
+  if (result.succeeded.length === 0) return result;
 
-  if ((trimmedReason || code) && result.succeeded.length > 0) {
+  if (trimmedReason || code) {
     await attachStatusEventNote({
       applicationIds: result.succeeded.map((r) => r.id),
       toKind: "rejected",
@@ -603,7 +591,15 @@ export async function bulkRejectApplications(
     });
   }
 
-  return result;
+  const moved = new Set(result.succeeded.map((r) => r.id));
+  const { data: { user } } = await supabase.auth.getUser();
+  const saved = await saveRejectionChoice(
+    targets.filter((t) => moved.has(t.applicationId)),
+    tell,
+    user?.id ?? null
+  );
+  if (saved.ok && tell.choice === "email" && !tell.sendAt) after(runCandidateUpdates);
+  return { ...result, tellNotSaved: !saved.ok };
 }
 
 /**

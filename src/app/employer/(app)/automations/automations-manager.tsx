@@ -214,8 +214,8 @@ export function AutomationsManager({ rules, jobs, teammates, canManage }: Props)
                 <BrandMark className="size-3.5" /> Scale feature
               </strong>
               <p className="mt-1.5 leading-relaxed">
-                Building custom automations is part of the Scale and Enterprise tiers. Your default
-                stage-change notification still runs below — you can turn it on or off any time.
+                Building custom automations is part of the Scale and Enterprise tiers. The “being
+                reviewed” email below works on every plan, and you can turn it on or off any time.
               </p>
               <a
                 href="/employer/billing"
@@ -321,7 +321,9 @@ function RuleRow({
             )}
           </div>
           <p className="mt-1 text-xs leading-snug text-ink/60">
-            {ruleSentence(rule.trigger_kind, rule.conditions, rule.actions, jobs, teammates)}
+            {rule.is_system && rule.trigger_kind === "application.stage_changed"
+              ? "The first time you move someone forward, we wait 10 minutes in case you change your mind, then tell them their application is being reviewed. Once per application. Interviews, offers and rejections are never announced by moving a card."
+              : ruleSentence(rule.trigger_kind, rule.conditions, rule.actions, jobs, teammates)}
           </p>
           <p className="mt-1.5 text-2xs text-ink/40">
             Fired {rule.firedCount} {rule.firedCount === 1 ? "time" : "times"}

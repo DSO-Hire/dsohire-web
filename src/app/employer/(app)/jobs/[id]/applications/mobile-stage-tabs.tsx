@@ -11,6 +11,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { TellNote } from "@/components/applications/tell-rejected";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import {
@@ -187,7 +188,8 @@ function MobileTabContent({
                 </div>
                 <div className="text-xs text-slate-meta truncate tabular">
                   {stageLabel} ·{" "}
-                  {new Date(app.created_at).toLocaleDateString()}
+                  {new Date(app.created_at).toLocaleDateString()}{" "}
+                  <TellNote kind={app.kind} info={app.tell} />
                 </div>
               </div>
               <ChevronRight className="h-3.5 w-3.5 text-slate-meta flex-shrink-0" />

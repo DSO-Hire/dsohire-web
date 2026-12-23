@@ -27,6 +27,7 @@
  * about waiting — our job isn't to count the days for them.
  */
 
+import { candidateVisibleStatuses } from "@/lib/candidate-updates/visible";
 import { loadOwnApplicationJobs } from "@/lib/candidate/own-jobs";
 import { showsFilledTag } from "@/lib/jobs/fill-notice";
 import { isRated } from "@/lib/practice-fit/buckets";
@@ -45,7 +46,6 @@ import { CareerStrength } from "@/components/dashboard/career-strength";
 import { Eyebrow } from "@/components/brand/eyebrow";
 import {
   createSupabaseServerClient,
-  createSupabaseServiceRoleClient,
 } from "@/lib/supabase/server";
 import { CandidateHero } from "@/components/dashboard/candidate-hero";
 // Day 35 (Direction A v2.1) — the pipeline board replaces both the KPI
@@ -347,25 +347,14 @@ export default async function CandidateDashboardPage() {
     affiliation_revealed: boolean;
   };
   const rawAppsList = (rawApps ?? []) as Array<Record<string, unknown>>;
-  const stageIdsToLookup = Array.from(
-    new Set(rawAppsList.map((r) => r.stage_id as string).filter(Boolean))
-  );
-  const kindByStageId = new Map<string, StageKind>();
-  if (stageIdsToLookup.length > 0) {
-    const admin = createSupabaseServiceRoleClient();
-    const { data: stageRows } = await admin
-      .from("dso_pipeline_stages")
-      .select("id, kind")
-      .in("id", stageIdsToLookup);
-    for (const r of (stageRows ?? []) as Array<{ id: string; kind: string }>) {
-      kindByStageId.set(r.id, r.kind as StageKind);
-    }
-  }
+  // What they may see comes from things that really reached them (an
+  // invite, a letter, being told), never from where the card sits.
+  const visible = await candidateVisibleStatuses(rawAppsList.map((r) => r.id as string));
   const apps: AppRow[] = rawAppsList.map((row) => ({
     id: row.id as string,
     job_id: row.job_id as string,
     stage_id: row.stage_id as string,
-    kind: kindByStageId.get(row.stage_id as string) ?? "open",
+    kind: visible.get(row.id as string)?.kind ?? "open",
     created_at: row.created_at as string,
     updated_at: row.updated_at as string,
     affiliation_revealed: row.affiliation_revealed as boolean,

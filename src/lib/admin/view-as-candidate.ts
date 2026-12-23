@@ -10,6 +10,7 @@
  * masking applies to self-view.
  */
 
+import { candidateVisibleStatuses } from "@/lib/candidate-updates/visible";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 export interface MirrorApplication {
@@ -78,11 +79,9 @@ export async function getCandidateMirror(
   }>;
 
   const jobIds = [...new Set(apps.map((a) => a.job_id).filter(Boolean))];
-  const stageIds = [...new Set(apps.map((a) => a.stage_id).filter(Boolean))] as string[];
 
   const jobMap = new Map<string, { title: string; dso_id: string }>();
   const dsoMap = new Map<string, string>();
-  const stageKind = new Map<string, string>();
 
   if (jobIds.length) {
     const { data: jobs } = await admin
@@ -106,19 +105,12 @@ export async function getCandidateMirror(
       }
     }
   }
-  if (stageIds.length) {
-    const { data: stages } = await admin
-      .from("dso_pipeline_stages")
-      .select("id, kind")
-      .in("id", stageIds);
-    for (const s of (stages ?? []) as Array<Record<string, unknown>>) {
-      stageKind.set(String(s.id), String(s.kind ?? ""));
-    }
-  }
+  // The mirror shows what the candidate sees.
+  const visible = await candidateVisibleStatuses(apps.map((a) => a.id));
 
   const applications: MirrorApplication[] = apps.map((a) => {
     const job = a.job_id ? jobMap.get(a.job_id) : undefined;
-    const kind = a.stage_id ? stageKind.get(a.stage_id) : undefined;
+    const kind = visible.get(a.id)?.kind;
     return {
       id: a.id,
       jobTitle: job?.title ?? "(untitled)",

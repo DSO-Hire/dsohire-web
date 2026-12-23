@@ -17,6 +17,8 @@
  * gives us the exact shape we need.
  */
 
+import { candidateVisibleStatuses } from "@/lib/candidate-updates/visible";
+import { CANDIDATE_KIND_LABELS } from "@/lib/applications/stages";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
 import { resolveCandidateApplicationAffiliations } from "@/lib/dso/affiliation-display";
 import type { InboxThread } from "./types";
@@ -222,7 +224,6 @@ export async function getCandidateInboxThreads(
       .from("applications")
       .select(
         `id, candidate_id, job_id, affiliation_revealed,
-         stage:dso_pipeline_stages!stage_id(kind, label),
          jobs:jobs!inner(id, title, dso_id, dso:dsos(id, name, logo_url, affiliation_reveal_policy))`
       )
       .eq("candidate_id", candidateId),
@@ -265,10 +266,17 @@ export async function getCandidateInboxThreads(
   const appIdsForAffiliation = apps
     .map((a) => a.id as string)
     .filter((id): id is string => Boolean(id));
-  const affiliationByAppId =
+  const [affiliationByAppId, visible] = await Promise.all([
     appIdsForAffiliation.length > 0
-      ? await resolveCandidateApplicationAffiliations(appIdsForAffiliation)
-      : new Map();
+      ? resolveCandidateApplicationAffiliations(appIdsForAffiliation)
+      : new Map(),
+    candidateVisibleStatuses(appIdsForAffiliation),
+  ]);
+  // Our wording for what they may see, never the office's stage or its name.
+  for (const a of apps) {
+    const kind = visible.get(a.id as string)?.kind ?? "open";
+    a.stage = { kind, label: CANDIDATE_KIND_LABELS[kind] };
+  }
 
   const threads = composeThreads({
     apps,

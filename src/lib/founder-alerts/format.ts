@@ -57,6 +57,8 @@ const BROKEN_LABELS: Record<string, string> = {
   message_to_employer: "An applicant sent a message, but the office was never emailed about it.",
   interview_offer: "The office offered interview times, but the applicant was never emailed.",
   job_filled_notice: "The office filled a job and chose to tell an applicant, but the message never went out.",
+  candidate_update: "An applicant's stage move was due to be handled, but it got stuck.",
+  rejection_email: "The office asked us to email an applicant who wasn't selected, but it never went out.",
   email_failed: "An email to one side of an application bounced or failed.",
   resume_missing: "An application lists a resume, but the file isn't there.",
 };

@@ -114,6 +114,7 @@ export function ApplicationsBoard({
         created_at: a.created_at,
         candidate: a.candidate,
         jobTitle: a.jobTitle,
+        tell: a.tell,
       })),
     [initialApplications]
   );

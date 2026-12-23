@@ -93,6 +93,8 @@ import {
   isEmpoweredSender,
 } from "@/lib/offers/approval-policy";
 import { effectivePermissions } from "@/lib/permissions/capabilities";
+import { isDemoViewerUser } from "@/lib/demo/mode";
+import { loadTellStates } from "@/lib/candidate-updates/tell-states";
 import {
   getRubricForRole,
   parseAttributeScores,
@@ -1050,6 +1052,9 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
   // the section accordingly. Two cheap indexed reads keep the gate
   // simple without the extra round trip.
   const onOfferStage = currentKind === "offer";
+  // A rejected person's page says whether they have been told.
+  const tellInfo =
+    currentKind === "rejected" ? (await loadTellStates([appId])).get(appId) : undefined;
   let offerTemplates: OfferTemplateOption[] = [];
   let offerSends: OfferSendRow[] = [];
   // Candidate-view DSO name (affiliation-masked) + job location + an
@@ -1546,6 +1551,8 @@ export default async function ApplicationDetailPage({ params }: PageProps) {
               jobTitle={String(job.title)}
               aiSuggesterAvailable={aiSuggesterAvailable}
               aiSuggesterHasContext={aiSuggesterHasContext}
+              tell={tellInfo}
+              canReject={viewerPerms["apps.reject"] || isDemoViewerUser(user)}
             />
 
             <div className="mt-4">

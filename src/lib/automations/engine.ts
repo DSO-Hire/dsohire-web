@@ -15,11 +15,11 @@
  * helpers it replaces. A failed automation must never roll back the user
  * action that triggered it.
  *
- * Parity contract (Phase 1): with only the seeded `is_system` default rule
- * enabled, a stage move produces the SAME candidate inbox system message +
- * `candidate.stage_changed` email as the pre-N13 hardcoded path. The two
- * default actions map 1:1 onto the two former dispatch calls; the
- * hideStagesFromCandidate suppression is preserved here.
+ * Stage moves run in two phases. "now" (right after the move) runs only what
+ * stays inside the office: tags, assignment, telling a teammate. "settled"
+ * (once the card has been still for ten minutes, src/lib/candidate-updates)
+ * runs only what the candidate would see. The built-in default rule is the
+ * one-time "being reviewed" note, which the settled sender handles itself.
  */
 
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
@@ -39,6 +39,7 @@ import {
   type StageChangedEvent,
 } from "./types";
 import { authUserCanAccessJob } from "@/lib/notifications/job-audience";
+import { reachesCandidate } from "@/lib/candidate-updates/rules";
 import { isBlocked } from "@/lib/sourcing/blocklist";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dsohire.com";
@@ -48,9 +49,13 @@ type ServiceClient = ReturnType<typeof createSupabaseServiceRoleClient>;
 interface LoadedRule {
   id: string;
   name: string;
+  isSystem: boolean;
   conditions: RuleCondition[];
   actions: RuleActionRow[];
 }
+
+/** Which of a rule's actions run. Only stage moves are split. */
+export type RunPhase = "now" | "settled";
 
 interface ActionOutcome {
   action_kind: string;
@@ -62,7 +67,10 @@ interface ActionOutcome {
 // Public entry point
 // ─────────────────────────────────────────────────────────────────────
 
-export async function runAutomationsForEvent(event: AutomationEvent): Promise<void> {
+export async function runAutomationsForEvent(
+  event: AutomationEvent,
+  phase: RunPhase = "now"
+): Promise<void> {
   try {
     const admin = createSupabaseServiceRoleClient();
     const rules = await loadEnabledRules(admin, event.dsoId, event.trigger);
@@ -80,12 +88,15 @@ export async function runAutomationsForEvent(event: AutomationEvent): Promise<vo
       // so this ordering is equally correct for them.
       if (!evaluateConditions(rule.conditions, facts)) continue;
 
+      const actions = actionsForPhase(rule, event, phase);
+      if (actions.length === 0) continue;
+
       // Claim the run row — the unique constraint is the dedup/loop guard.
       const claimed = await claimRun(admin, rule.id, event);
       if (!claimed) continue; // already fired for this exact event
 
       const outcomes: ActionOutcome[] = [];
-      for (const action of rule.actions) {
+      for (const action of actions) {
         outcomes.push(await runAction(action, event, rule.name));
       }
 
@@ -97,6 +108,17 @@ export async function runAutomationsForEvent(event: AutomationEvent): Promise<vo
   } catch (err) {
     console.error("[automations] runAutomationsForEvent failed", err);
   }
+}
+
+function actionsForPhase(rule: LoadedRule, event: AutomationEvent, phase: RunPhase): RuleActionRow[] {
+  if (event.trigger !== "application.stage_changed") return rule.actions;
+  if (phase === "now") return rule.actions.filter((a) => !reachesCandidate(a.action_kind));
+  return rule.actions.filter(
+    (a) =>
+      reachesCandidate(a.action_kind) &&
+      // On the default rule these two are the "being reviewed" note.
+      !(rule.isSystem && (a.action_kind === "email_candidate" || a.action_kind === "inbox_system_message"))
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -111,7 +133,7 @@ async function loadEnabledRules(
   const { data, error } = await admin
     .from("automation_rules")
     .select(
-      "id, name, conditions, sort_order, " +
+      "id, name, is_system, conditions, sort_order, " +
         "actions:automation_rule_actions(id, action_kind, config, sort_order)"
     )
     .eq("dso_id", dsoId)
@@ -141,6 +163,7 @@ async function loadEnabledRules(
     return {
       id: r.id as string,
       name: r.name as string,
+      isSystem: Boolean(r.is_system),
       conditions,
       actions,
     };
@@ -295,7 +318,7 @@ async function runEmailCandidate(event: AutomationEvent): Promise<ActionOutcome>
   if (!e.candidateId) {
     return { action_kind: "email_candidate", status: "skipped", note: "no candidate id" };
   }
-  await dispatchStageChangedEmail({
+  const sent = await dispatchStageChangedEmail({
     applicationId: e.applicationId,
     candidateId: e.candidateId,
     jobId: e.jobId,
@@ -303,10 +326,10 @@ async function runEmailCandidate(event: AutomationEvent): Promise<ActionOutcome>
     dsoId: e.dsoId,
     fromStageLabel: e.fromStageLabel,
     toStageLabel: e.toStageLabel,
-    // Punch #6 — rejected-kind moves get the dedicated close-out template.
-    toStageKind: e.toKind,
   });
-  return { action_kind: "email_candidate", status: "ran" };
+  return sent
+    ? { action_kind: "email_candidate", status: "ran" }
+    : { action_kind: "email_candidate", status: "error", note: "email didn't go out" };
 }
 
 /**
