@@ -28,13 +28,14 @@ export function StatusLabel({
 }) {
   const color =
     tone === "alert" ? brand.alert : tone === "neutral" ? brand.slate : brand.heritageDeep;
-  return <Text style={{ ...statusLabel, color, textAlign: align }}>{children}</Text>;
+  const tint = tone === "alert" ? "dh-alert" : tone === "neutral" ? "dh-slate" : "dh-accent";
+  return <Text className={tint} style={{ ...statusLabel, color, textAlign: align }}>{children}</Text>;
 }
 
 /** The one headline. Says the specific thing, warmly. */
 export function Headline({ children, align = "center" }: { children: ReactNode; align?: Align }) {
   return (
-    <Heading as="h1" style={{ ...headline, textAlign: align }}>
+    <Heading as="h1" className="dh-ink" style={{ ...headline, textAlign: align }}>
       {children}
     </Heading>
   );
@@ -56,11 +57,11 @@ export function Paragraph({
     align === "left"
       ? { ...base, color: brand.ink, maxWidth: "none", margin: "0 0 14px", textAlign: align }
       : { ...base, textAlign: align };
-  return <Text style={style}>{children}</Text>;
+  return <Text className={align === "left" ? "dh-ink" : "dh-slate"} style={style}>{children}</Text>;
 }
 
 export function Strong({ children }: { children: ReactNode }) {
-  return <strong style={strong}>{children}</strong>;
+  return <strong className="dh-ink" style={strong}>{children}</strong>;
 }
 
 export interface SummaryRow {
@@ -78,14 +79,14 @@ export function SummaryCard({ rows }: { rows: SummaryRow[] }) {
   );
   if (shown.length === 0) return null;
   return (
-    <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={rowsTable}>
+    <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} className="dh-line" style={rowsTable}>
       <tbody>
         {shown.map((row) => (
           <tr key={row.label}>
-            <td className="dh-label" style={rowLabel}>
+            <td className="dh-label dh-line dh-slate" style={rowLabel}>
               {row.label}
             </td>
-            <td style={rowValue}>{row.value}</td>
+            <td className="dh-line dh-ink" style={rowValue}>{row.value}</td>
           </tr>
         ))}
       </tbody>
@@ -110,7 +111,7 @@ export function Action({
       </PrimaryButton>
       {secondary && (
         <Text style={secondaryText}>
-          <Link href={secondary.href} style={secondaryLink}>
+          <Link href={secondary.href} className="dh-accent" style={secondaryLink}>
             {secondary.label}
           </Link>
         </Text>
@@ -132,21 +133,21 @@ export interface ListItem {
 export function ItemList({ items }: { items: ListItem[] }) {
   if (items.length === 0) return null;
   return (
-    <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={rowsTable}>
+    <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} className="dh-line" style={rowsTable}>
       <tbody>
         {items.map((item, i) => (
           <tr key={`${item.title}-${i}`}>
-            <td style={listCell}>
-              <Text style={listTitle}>
+            <td className="dh-line" style={listCell}>
+              <Text className="dh-ink" style={listTitle}>
                 {item.href ? (
-                  <Link href={item.href} style={listTitleLink}>
+                  <Link href={item.href} className="dh-ink" style={listTitleLink}>
                     {item.title}
                   </Link>
                 ) : (
                   item.title
                 )}
               </Text>
-              {item.meta && <Text style={listMeta}>{item.meta}</Text>}
+              {item.meta && <Text className="dh-slate" style={listMeta}>{item.meta}</Text>}
             </td>
           </tr>
         ))}
@@ -168,14 +169,14 @@ export interface Stat {
 export function StatRow({ stats }: { stats: Stat[] }) {
   const width = `${Math.floor(100 / Math.max(stats.length, 1))}%`;
   return (
-    <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} style={statTable}>
+    <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} className="dh-line" style={statTable}>
       <tbody>
         <tr>
           {stats.map((s, i) => (
-            <td key={s.label} width={width} style={{ ...statCell, ...(i > 0 ? statDivider : null) }}>
-              <Text style={statValue}>{s.value}</Text>
-              <Text style={statLabel}>{s.label}</Text>
-              {s.note && <Text style={statNote}>{s.note}</Text>}
+            <td key={s.label} width={width} className="dh-line" style={{ ...statCell, ...(i > 0 ? statDivider : null) }}>
+              <Text className="dh-ink" style={statValue}>{s.value}</Text>
+              <Text className="dh-slate" style={statLabel}>{s.label}</Text>
+              {s.note && <Text className="dh-slate" style={statNote}>{s.note}</Text>}
             </td>
           ))}
         </tr>
@@ -186,7 +187,7 @@ export function StatRow({ stats }: { stats: Stat[] }) {
 
 /** A small left-aligned heading for a group inside a digest. */
 export function SectionHeading({ children }: { children: ReactNode }) {
-  return <Text style={sectionHeading}>{children}</Text>;
+  return <Text className="dh-ink" style={sectionHeading}>{children}</Text>;
 }
 
 /**
@@ -195,9 +196,9 @@ export function SectionHeading({ children }: { children: ReactNode }) {
  */
 export function Quote({ children, from }: { children: ReactNode; from?: string }) {
   return (
-    <Section style={quoteWrap}>
-      <Text style={quoteText}>{children}</Text>
-      {from && <Text style={quoteFrom}>{from}</Text>}
+    <Section className="dh-quote" style={quoteWrap}>
+      <Text className="dh-ink" style={quoteText}>{children}</Text>
+      {from && <Text className="dh-slate" style={quoteFrom}>{from}</Text>}
     </Section>
   );
 }
@@ -208,36 +209,36 @@ export function Quote({ children, from }: { children: ReactNode; from?: string }
  */
 export function DocumentBody({ html }: { html: string }) {
   return (
-    <Section style={documentWrap}>
-      <div style={documentInner} dangerouslySetInnerHTML={{ __html: html }} />
+    <Section className="dh-inset" style={documentWrap}>
+      <div className="dh-html" style={documentInner} dangerouslySetInnerHTML={{ __html: html }} />
     </Section>
   );
 }
 
 /** A one-time code, large and spaced so it reads and copies cleanly. */
 export function CodeBlock({ code }: { code: string }) {
-  return <Text style={codeBlock}>{code}</Text>;
+  return <Text className="dh-inset dh-ink" style={codeBlock}>{code}</Text>;
 }
 
 /** Small closing note under the action: reply instructions, timing. */
 export function FinePrint({ children }: { children: ReactNode }) {
-  return <Text style={finePrint}>{children}</Text>;
+  return <Text className="dh-slate" style={finePrint}>{children}</Text>;
 }
 
 /** A human close: "Good luck," / "The DSO Hire team". */
 export function SignOff({ line, from = "The DSO Hire team" }: { line: string; from?: string }) {
   return (
-    <Text style={signOff}>
+    <Text className="dh-ink" style={signOff}>
       {line}
       <br />
-      <span style={signOffFrom}>{from}</span>
+      <span className="dh-slate" style={signOffFrom}>{from}</span>
     </Text>
   );
 }
 
 export function InlineLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} style={inlineLink}>
+    <Link href={href} className="dh-accent" style={inlineLink}>
       {children}
     </Link>
   );
@@ -297,6 +298,7 @@ const rowValue = {
   fontWeight: 600,
   textAlign: "right" as const,
   verticalAlign: "top" as const,
+  wordBreak: "break-word" as const,
 };
 
 const statTable = {
@@ -407,6 +409,8 @@ const quoteText = {
   lineHeight: "26px",
   margin: 0,
   whiteSpace: "pre-line" as const,
+  // A long web address in the message must wrap, not widen the email.
+  wordBreak: "break-word" as const,
 };
 
 const quoteFrom = {

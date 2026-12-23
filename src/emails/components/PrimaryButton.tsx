@@ -20,6 +20,7 @@ export function PrimaryButton({ href, children, fullWidth = false }: PrimaryButt
   return (
     <Button
       href={href}
+      className="dh-btn"
       style={fullWidth ? { ...primaryButton, display: "block", width: "100%", boxSizing: "border-box" as const, padding: "15px 22px" } : primaryButton}
     >
       {children}

@@ -34,6 +34,22 @@ export const brand = {
   // Muted brick, used only for "broken" founder alerts
   alert: "#9A3B2E",
 
+  // Dark mode. Same values as the approved .dark palette in globals.css.
+  // Used only inside the dark rules in components/darkMode.ts.
+  dark: {
+    page: "#0A1320",
+    card: "#111E33",
+    ink: "#F1ECDF",
+    slate: "#A6B7C7",
+    accent: "#8DB8A3",
+    alert: "#E0A193",
+    hairline: "#33435A",
+    // Outlook on phones repaints every background to one fixed lightness.
+    // This green already sits at that lightness, so it comes out unchanged.
+    button: "#265446",
+    buttonText: "#F7F4ED",
+  },
+
   // Type
   fontFamily:
     "'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif",
@@ -56,6 +72,13 @@ export const brand = {
   logoLockupOnDark: "https://dsohire.com/email-logo-on-dark.png",
   // Navy lockup on light, PNG at 4x (372x132), rendered 93x33.
   logoLockupOnLight: "https://dsohire.com/email-logo-on-light.png",
+  // What every email shows by default: the navy lockup on its own ivory
+  // plate. The plate matches the page, so it can't be seen in light mode, and
+  // it keeps the logo readable when an app darkens the page around it.
+  // PNG at 4x (608x288), rendered 152x72.
+  logoPlate: "https://dsohire.com/email-logo-plate.png",
+  // Ivory lockup, transparent, same 608x288 box. Shown by our dark styles.
+  logoPlateDark: "https://dsohire.com/email-logo-plate-dark.png",
   logoMonogram: "https://dsohire.com/logo-monogram.svg",
   // Public-facing support address shown in every transactional email
   // footer. Mirrors src/lib/contact.ts SUPPORT_EMAIL — kept as a

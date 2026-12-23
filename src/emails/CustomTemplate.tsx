@@ -30,6 +30,7 @@ export function CustomTemplate({
   return (
     <Layout audience="candidate" previewText={previewText}>
       <div
+        className="dh-html"
         style={customBody}
         dangerouslySetInnerHTML={{ __html: bodyHtml }}
       />

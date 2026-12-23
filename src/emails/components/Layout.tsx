@@ -27,8 +27,9 @@ import {
   Section,
   Text,
 } from "@react-email/components";
-import { ReactNode } from "react";
+import { CSSProperties, ReactNode } from "react";
 import { brand } from "../lib/brand";
+import { darkModeCss } from "./darkMode";
 
 export type EmailAudience = "candidate" | "employer" | "founder" | "general";
 
@@ -68,10 +69,11 @@ export function Layout({
   return (
     <Html lang="en" dir="ltr">
       <Head>
-        {/* Apple Mail honors this and keeps the ivory page. Gmail's apps
-            invert anyway, which this design is built to survive. */}
+        {/* "light only" is what tells the Gmail app (Google accounts, since
+            September 2026) to show the light design as sent. Keep that exact
+            value. The :root rule in darkModeCss turns dark styles back on for
+            Apple Mail and Outlook. */}
         <meta name="color-scheme" content="light only" />
-        <meta name="supported-color-schemes" content="light" />
         <Font
           fontFamily="Manrope"
           fallbackFontFamily="Helvetica"
@@ -85,33 +87,46 @@ export function Layout({
   .dh-panel { padding: 32px 22px 28px !important; }
   .dh-label { width: 92px !important; }
 }`}</style>
+        <style>{darkModeCss}</style>
       </Head>
       <Preview>{previewText}</Preview>
-      <Body style={main}>
+      <Body className="dh-page" style={main}>
         <Container style={column}>
           <Section style={founder ? logoRowCompact : logoRow} align="center">
             <Link href={brand.siteUrl} style={{ display: "inline-block" }}>
               <Img
-                src={brand.logoLockupOnLight}
-                width={founder ? "90" : "124"}
-                height={founder ? "32" : "44"}
+                className="dh-logo-light"
+                src={brand.logoPlate}
+                width={founder ? "110" : "152"}
+                height={founder ? "52" : "72"}
                 alt="DSO Hire"
                 style={logo}
               />
+              {/* Hidden unless our dark styles run. mso-hide is for Outlook
+                  on Windows, which ignores display:none on images. */}
+              <div className="dh-logo-dark" style={logoDarkWrap}>
+                <Img
+                  src={brand.logoPlateDark}
+                  width={founder ? "110" : "152"}
+                  height={founder ? "52" : "72"}
+                  alt="DSO Hire"
+                  style={{ ...logo, msoHide: "all" } as CSSProperties}
+                />
+              </div>
             </Link>
           </Section>
 
-          <Section className="dh-panel" style={founder ? panelCompact : panel}>
+          <Section className="dh-panel dh-card" style={founder ? panelCompact : panel}>
             {children}
           </Section>
 
           <Section style={footer}>
-            <Text style={footerText}>{reason ?? DEFAULT_REASON[audience]}</Text>
+            <Text className="dh-slate" style={footerText}>{reason ?? DEFAULT_REASON[audience]}</Text>
             {!founder && (
-              <Text style={footerText}>
+              <Text className="dh-slate" style={footerText}>
                 {unsubscribe && (
                   <>
-                    <Link href={unsubscribe.href} style={footerLink}>
+                    <Link href={unsubscribe.href} className="dh-slate" style={footerLink}>
                       {unsubscribe.label}
                     </Link>
                     {" · "}
@@ -121,7 +136,7 @@ export function Layout({
               </Text>
             )}
             {commercial && (
-              <Text style={footerAddress}>
+              <Text className="dh-slate" style={footerAddress}>
                 {brand.legalName} · {brand.postalAddress}
               </Text>
             )}
@@ -143,17 +158,17 @@ function FooterLinks({ audience }: { audience: EmailAudience }) {
     <>
       {settings && (
         <>
-          <Link href={settings} style={footerLink}>
+          <Link href={settings} className="dh-slate" style={footerLink}>
             Email settings
           </Link>
           {" · "}
         </>
       )}
-      <Link href={`mailto:${brand.supportEmail}`} style={footerLink}>
+      <Link href={`mailto:${brand.supportEmail}`} className="dh-slate" style={footerLink}>
         {brand.supportEmail}
       </Link>
       {" · "}
-      <Link href={brand.siteUrl} style={footerLink}>
+      <Link href={brand.siteUrl} className="dh-slate" style={footerLink}>
         dsohire.com
       </Link>
     </>
@@ -177,10 +192,19 @@ const column = {
   padding: "0 16px",
 };
 
-const logoRow = { padding: "44px 0 28px", textAlign: "center" as const };
-const logoRowCompact = { padding: "28px 0 18px", textAlign: "center" as const };
+// The logo files carry 14px of plate on every side (10px at the compact
+// size), so these paddings are smaller by that much. Nothing moves.
+const logoRow = { padding: "30px 0 14px", textAlign: "center" as const };
+const logoRowCompact = { padding: "18px 0 8px", textAlign: "center" as const };
 
 const logo = { display: "block", margin: "0 auto", border: 0, outline: "none" };
+
+const logoDarkWrap = {
+  display: "none",
+  maxHeight: 0,
+  overflow: "hidden",
+  msoHide: "all",
+} as CSSProperties;
 
 // The card the message sits on: cream on ivory with a hairline, the same
 // surface the product's own cards use.
@@ -204,7 +228,7 @@ const footerText = {
 };
 
 const footerAddress = {
-  color: brand.slateMeta,
+  color: brand.slate,
   fontSize: "12px",
   lineHeight: "18px",
   margin: "10px 0 0",

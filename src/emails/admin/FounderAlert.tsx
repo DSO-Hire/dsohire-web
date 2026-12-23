@@ -11,12 +11,14 @@
 
 import { Text } from "@react-email/components";
 import { Layout } from "../components/Layout";
-import { Action, StatusLabel } from "../components/kit";
+import { Action, Quote, StatusLabel, SummaryCard, type SummaryRow } from "../components/kit";
 import { brand } from "../lib/brand";
 
 export interface FounderAlertLink {
   label: string;
   url: string;
+  /** Exact link text. Defaults to "Open the account" and the like. */
+  button?: string;
 }
 
 export interface FounderAlertProps {
@@ -28,6 +30,14 @@ export interface FounderAlertProps {
   when: string;
   /** Raw details for events the formatter doesn't know; shown monospaced. */
   details?: string | null;
+  /** Label and value lines under the headline. Empty values are skipped. */
+  rows?: SummaryRow[];
+  /** Someone else's words, shown exactly as written. Never parsed for links. */
+  quote?: string | null;
+  /** Forces the red label. By default it follows the eyebrow's wording. */
+  tone?: "default" | "alert";
+  /** Inbox preview line. Defaults to the first paragraph. */
+  preview?: string;
 }
 
 const LINK_LINE = /^([A-Za-z][A-Za-z ]{0,40}):\s+(https?:\/\/\S+)$/;
@@ -56,41 +66,44 @@ export function parseAlertText(text: string): { paragraphs: string[]; links: Fou
   return { paragraphs, links, details };
 }
 
-function buttonLabel(label: string): string {
+function buttonLabel({ label, button }: FounderAlertLink): string {
+  if (button) return button;
   const l = label.toLowerCase();
   if (l.includes("listing")) return "View the listing";
   if (l === "account") return "Open the account";
   return `Open ${l}`;
 }
 
-export function FounderAlert({ eyebrow, paragraphs, links, when, details }: FounderAlertProps) {
+export function FounderAlert({ eyebrow, paragraphs, links, when, details, rows, quote, tone, preview }: FounderAlertProps) {
   const [primary, ...others] = links;
   const [lead, ...rest] = paragraphs;
-  const broken = /broken|fail/i.test(eyebrow);
+  const broken = tone ? tone === "alert" : /broken|fail/i.test(eyebrow);
   return (
-    <Layout audience="founder" previewText={lead ?? eyebrow} reason={`Founder alert · ${when}`}>
+    <Layout audience="founder" previewText={preview ?? lead ?? eyebrow} reason={`Founder alert · ${when}`}>
       <StatusLabel align="left" tone={broken ? "alert" : "default"}>{eyebrow}</StatusLabel>
-      {lead && <Text style={leadStyle}>{lead}</Text>}
+      {lead && <Text className="dh-ink" style={leadStyle}>{lead}</Text>}
+      {rows && <SummaryCard rows={rows} />}
+      {quote && <Quote>{quote}</Quote>}
       {rest.map((p, i) => (
-        <Text key={i} style={body}>
+        <Text key={i} className="dh-slate" style={body}>
           {p}
         </Text>
       ))}
-      {details && <Text style={pre}>{details}</Text>}
+      {details && <Text className="dh-inset dh-slate" style={pre}>{details}</Text>}
       {primary && (
         <Action
           href={primary.url}
-          label={buttonLabel(primary.label)}
-          secondary={others[0] ? { href: others[0].url, label: buttonLabel(others[0].label) } : undefined}
+          label={buttonLabel(primary)}
+          secondary={others[0] ? { href: others[0].url, label: buttonLabel(others[0]) } : undefined}
         />
       )}
       {others.length > 1 && (
-        <Text style={secondary}>
+        <Text className="dh-slate" style={secondary}>
           {others.slice(1).map((o, i) => (
             <span key={o.url}>
               {i > 0 && " · "}
-              <a href={o.url} style={link}>
-                {buttonLabel(o.label)}
+              <a href={o.url} className="dh-accent" style={link}>
+                {buttonLabel(o)}
               </a>
             </span>
           ))}
