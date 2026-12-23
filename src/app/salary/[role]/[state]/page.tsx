@@ -20,7 +20,7 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { breadcrumbJsonLd, faqPageJsonLd } from "@/components/seo/schema";
 import { Cite } from "@/components/research/cite";
 import { DataTable } from "@/components/research/data-table";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabasePublicClient } from "@/lib/supabase/public";
 import {
   SALARY_ROLES,
   SALARY_ROLE_BY_SLUG,
@@ -77,6 +77,14 @@ function resolve(params: Params) {
   return { role, state };
 }
 
+// Saved for a week: BLS pay data changes once a year. Newly loaded figures can
+// take up to two weeks to show, because the query answers are saved as well.
+export const revalidate = 604800;
+// None built up front; each page is saved the first time someone opens it.
+export function generateStaticParams() {
+  return [];
+}
+
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const p = await params;
   const r = resolve(p);
@@ -110,7 +118,7 @@ export default async function SalaryPage({ params }: { params: Promise<Params> }
   if (!r) notFound();
   const { role, state } = r;
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = createSupabasePublicClient(revalidate);
   const data = await loadStateSalary(supabase, role.soc, state.code);
   if (!data) notFound();
   const prim = primary(data);
@@ -234,7 +242,7 @@ export default async function SalaryPage({ params }: { params: Promise<Params> }
   const jobsHref = `/jobs?category=${role.jobCategory}&state=${state.code}`;
 
   return (
-    <SiteShell>
+    <SiteShell shared>
       <JsonLd data={faqPageJsonLd(faq)} />
       <JsonLd data={crumbs} />
       {occupation && <JsonLd data={occupation} />}
