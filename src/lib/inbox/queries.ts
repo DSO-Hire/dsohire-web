@@ -17,6 +17,7 @@
  * gives us the exact shape we need.
  */
 
+import { loadOwnApplicationJobs } from "@/lib/candidate/own-jobs";
 import { candidateVisibleStatuses } from "@/lib/candidate-updates/visible";
 import { CANDIDATE_KIND_LABELS } from "@/lib/applications/stages";
 import type { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -221,11 +222,8 @@ export async function getCandidateInboxThreads(
     archiveResult,
   ] = await Promise.all([
     supabase
-      .from("applications")
-      .select(
-        `id, candidate_id, job_id, affiliation_revealed,
-         jobs:jobs!inner(id, title, dso_id, dso:dsos(id, name, logo_url, affiliation_reveal_policy))`
-      )
+      .from("my_applications")
+      .select("id, candidate_id, job_id, affiliation_revealed")
       .eq("candidate_id", candidateId),
     supabase
       .from("application_messages")
@@ -245,9 +243,20 @@ export async function getCandidateInboxThreads(
     console.error("[inbox] candidate messages query", messagesResult.error);
   }
 
-  const apps = (appsResult.data ?? []) as unknown as Array<
-    Record<string, unknown>
-  >;
+  // Load the jobs separately: a candidate can only read live jobs, so an
+  // embed dropped the whole conversation once a job was filled or paused.
+  const ownApps = (appsResult.data ?? []) as Array<Record<string, unknown>>;
+  const jobById = new Map(
+    (await loadOwnApplicationJobs(ownApps.map((a) => a.job_id as string))).map(
+      (j) => [j.id, j]
+    )
+  );
+  const apps = ownApps
+    .filter((a) => jobById.has(a.job_id as string))
+    .map((a): Record<string, unknown> => ({
+      ...a,
+      jobs: jobById.get(a.job_id as string),
+    }));
   const messages = (messagesResult.data ?? []) as MessageRowMin[];
   const archivedSet = new Set(
     (archiveResult.data ?? []).map(
@@ -445,11 +454,8 @@ function composeThreads({
       locationName = loc?.name ?? null;
     } else {
       const job = app.jobs as Record<string, unknown>;
-      const dso = job.dso as Record<string, unknown> | null;
-      peer = {
-        display_name: (dso?.name as string | null) ?? "DSO",
-        avatar_url: (dso?.logo_url as string | null) ?? null,
-      };
+      // getCandidateInboxThreads fills in the name this candidate may see.
+      peer = { display_name: "Hiring team", avatar_url: null };
       jobId = job.id as string;
       jobTitle = job.title as string;
     }

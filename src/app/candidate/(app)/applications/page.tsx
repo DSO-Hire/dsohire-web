@@ -141,14 +141,12 @@ export default async function CandidateApplicationsPage({
     ((candidate as Record<string, unknown>).desired_roles as string[] | null) ??
     [];
 
-  // Candidate-side RLS on dso_pipeline_stages is DSO-only; resolve the
-  // kind + label via service-role after the RLS-scoped applications
-  // read. The candidate is already authenticated and limited by RLS to
-  // their own application rows.
+  // my_applications holds only this candidate's rows and only the columns
+  // that are theirs to see; the status comes from candidateVisibleStatuses.
   const { data: rawApps, error: appsErr } = await supabase
-    .from("applications")
+    .from("my_applications")
     .select(
-      "id, job_id, stage_id, created_at, updated_at, hidden_at, self_reported_status, affiliation_revealed"
+      "id, job_id, created_at, hidden_at, self_reported_status, affiliation_revealed"
     )
     .eq("candidate_id", candidateId)
     .order("created_at", { ascending: false });
@@ -159,7 +157,6 @@ export default async function CandidateApplicationsPage({
   type AppRow = {
     id: string;
     job_id: string;
-    stage_id: string;
     kind: StageKind;
     /** DSO-customized label for the current stage; falls back to kind default. */
     stageLabel: string;
@@ -179,14 +176,13 @@ export default async function CandidateApplicationsPage({
     return {
       id: row.id as string,
       job_id: row.job_id as string,
-      stage_id: row.stage_id as string,
       kind,
       // Candidate-side surfaces canonical funnel labels, NOT the DSO's
       // customized label. Privacy + cross-DSO consistency.
       // (memory: feedback A/B/C decision 2026-05-12 PM, option A locked)
       stageLabel: CANDIDATE_KIND_LABELS[kind] ?? KIND_DEFAULT_LABELS[kind],
       created_at: row.created_at as string,
-      // Not the row's own updated_at: that moves when the office moves the card.
+      // When something last reached them, never when the office moved the card.
       updated_at: seen?.since ?? (row.created_at as string),
       hidden_at: row.hidden_at as string | null,
       self_reported_status: row.self_reported_status as SelfReportedStatus | null,
@@ -572,7 +568,6 @@ function ApplicationsList({
   apps: Array<{
     id: string;
     job_id: string;
-    stage_id: string;
     kind: StageKind;
     stageLabel: string;
     created_at: string;

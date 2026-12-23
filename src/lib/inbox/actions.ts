@@ -141,7 +141,7 @@ export async function markThreadRead(
   // scoped read. If the SELECT returns 0 rows, they can't access this
   // application, so we refuse the bulk flip.
   const { data: appRow } = await ctx.supabase
-    .from("applications")
+    .from(audience === "candidate" ? "my_applications" : "applications")
     .select("id")
     .eq("id", applicationId)
     .maybeSingle();

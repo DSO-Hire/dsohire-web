@@ -368,7 +368,7 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
 
       // Existing application lookup — drives the Apply button swap.
       const { data: existingApp } = await supabase
-        .from("applications")
+        .from("my_applications")
         .select("id")
         .eq("candidate_id", candidateId)
         .eq("job_id", id)

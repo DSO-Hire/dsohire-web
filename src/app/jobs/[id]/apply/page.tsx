@@ -248,7 +248,7 @@ export default async function ApplyPage({ params, searchParams }: PageProps) {
   // see their status / message the recruiter / withdraw if needed.
   // The action layer also enforces this server-side (defense in depth).
   const { data: existingApp } = await supabase
-    .from("applications")
+    .from("my_applications")
     .select("id")
     .eq("job_id", jobId)
     .eq("candidate_id", candidate.id)

@@ -526,7 +526,7 @@ export default async function PublicJobsPage({ searchParams }: PageProps) {
         viewerIsCandidate = true;
         const candidateId = (cand as { id: string }).id;
         const { data: appliedRows } = await supabase
-          .from("applications")
+          .from("my_applications")
           .select("job_id")
           .eq("candidate_id", candidateId)
           .in("job_id", jobIds);

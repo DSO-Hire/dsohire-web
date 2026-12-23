@@ -5179,6 +5179,26 @@ export type Database = {
           },
         ]
       }
+      my_applications: {
+        Row: {
+          affiliation_revealed: boolean | null
+          candidate_id: string | null
+          cover_letter: string | null
+          created_at: string | null
+          hidden_at: string | null
+          id: string | null
+          job_id: string | null
+          resume_fit: boolean | null
+          resume_parse: Json | null
+          resume_parse_status: string | null
+          resume_parsed_at: string | null
+          resume_url: string | null
+          self_reported_status: string | null
+          source: string | null
+          withdrawn_at: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       candidate_visible_kinds: {
@@ -5277,6 +5297,12 @@ export type Database = {
       is_dm_participant: { Args: { conv_id: string }; Returns: boolean }
       is_dso_admin: { Args: { target_dso_id: string }; Returns: boolean }
       is_internal_admin: { Args: never; Returns: boolean }
+      my_application_ids: { Args: never; Returns: string[] }
+      my_applied_job_ids: { Args: never; Returns: string[] }
+      withdraw_my_application: {
+        Args: { p_application_id: string }
+        Returns: string
+      }
       is_kind_stage: {
         Args: { p_kind: string; p_stage_id: string }
         Returns: boolean

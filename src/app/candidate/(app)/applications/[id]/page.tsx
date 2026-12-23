@@ -90,10 +90,10 @@ export default async function CandidateApplicationDetailPage({
         .select("id, full_name, desired_roles")
         .eq("auth_user_id", user.id)
         .maybeSingle(),
-      // RLS-scoped read of the candidate's own application row.
+      // Only the candidate's own rows and columns come back from this view.
       supabase
-        .from("applications")
-        .select("id, job_id, candidate_id, stage_id, created_at, updated_at")
+        .from("my_applications")
+        .select("id, job_id, candidate_id, created_at")
         .eq("id", appId)
         .maybeSingle(),
       // Voluntary EEO self-ID safety net (E2.17). The apply success screen also
@@ -118,8 +118,7 @@ export default async function CandidateApplicationDetailPage({
     id: string;
     job_id: string;
     candidate_id: string;
-    stage_id: string;
-    /** Resolved kind for the current stage. */
+    /** What this candidate may see, not where the card sits. */
     status: string;
     created_at: string;
     updated_at: string;
@@ -133,7 +132,6 @@ export default async function CandidateApplicationDetailPage({
     id: appRaw.id as string,
     job_id: appRaw.job_id as string,
     candidate_id: appRaw.candidate_id as string,
-    stage_id: appRaw.stage_id as string,
     status: seen?.kind ?? "open",
     created_at: appRaw.created_at as string,
     updated_at: seen?.since ?? (appRaw.created_at as string),
@@ -222,7 +220,7 @@ export default async function CandidateApplicationDetailPage({
   const { data: proposalRows } = await supabase
     .from("interview_proposals")
     .select(
-      "id, status, interview_kind, duration_minutes, location_text, message_to_candidate, interview_proposal_options(id, start_at, sort_order), interview_bookings(id, selected_option_id, candidate_confirmed_at), applications!inner(jobs!inner(dso_id, dsos(name)))"
+      "id, status, interview_kind, duration_minutes, location_text, message_to_candidate, interview_proposal_options(id, start_at, sort_order), interview_bookings(id, selected_option_id, candidate_confirmed_at)"
     )
     .eq("application_id", app.id)
     .in("status", ["pending", "booked"])
@@ -260,26 +258,15 @@ export default async function CandidateApplicationDetailPage({
         | CandidateBookingShape
         | Array<CandidateBookingShape>
         | null;
-      applications: Array<{
-        jobs: Array<{
-          dso_id: string;
-          dsos: Array<{ name: string }>;
-        }>;
-      }>;
     };
     const bookingRel = p.interview_bookings;
     const booking: CandidateBookingShape | null = Array.isArray(bookingRel)
       ? bookingRel[0] ?? null
       : bookingRel ?? null;
-    // Use the page-resolved `otherPartyName` (from getDisplayedDsoName)
-    // rather than the nested embed — embed silently returns empty under
-    // candidate-RLS, so dsoName was always falling back to "the practice".
-    // otherPartyName also honors affiliation-reveal policy so private-DSO
-    // candidates see the practice-level name not the corporate name.
-    const dsoName =
-      otherPartyName ||
-      p.applications?.[0]?.jobs?.[0]?.dsos?.[0]?.name ||
-      "the practice";
+    // otherPartyName comes from getDisplayedDsoName, which honors the
+    // affiliation-reveal policy, so private-DSO candidates see the
+    // practice-level name and never the corporate one.
+    const dsoName = otherPartyName || "the practice";
     activeProposal = {
       proposal_id: p.id,
       status: p.status,

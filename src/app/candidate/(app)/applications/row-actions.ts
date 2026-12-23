@@ -79,81 +79,25 @@ export async function withdrawApplication(input: {
   const ctx = await getCandidateContext();
   if (!ctx.ok) return ctx;
 
-  // Authorization: confirm the application belongs to this candidate
-  // before any mutation. RLS gates this read on the candidate's own row.
-  // We use the RLS-scoped client here.
-  const { data: existing } = await ctx.supabase
-    .from("applications")
-    .select("id, job_id, stage_id")
-    .eq("id", input.applicationId)
-    .eq("candidate_id", ctx.candidateId)
-    .maybeSingle();
-  if (!existing) {
+  // 1. Move it to the DSO's withdrawn stage and stamp withdrawn_at. The
+  // database function checks that the application is theirs, and runs in
+  // their session so the history says the candidate did it.
+  const { data: outcome, error: withdrawError } = await ctx.supabase.rpc(
+    "withdraw_my_application",
+    { p_application_id: input.applicationId }
+  );
+  if (withdrawError) {
+    console.error("[withdrawApplication] failed", withdrawError);
+    return { ok: false, error: "Couldn't withdraw the application." };
+  }
+  if (outcome === "not_found") {
     return { ok: false, error: "Application not found." };
   }
-  const existingApp = existing as {
-    id: string;
-    job_id: string;
-    stage_id: string;
-  };
-
-  // Resolve DSO + the destination withdrawn stage via the service-role
-  // client. The candidate's RLS context can't read dso_pipeline_stages
-  // (the policy is DSO-only) or jobs.dso_id directly in all setups, so
-  // service-role is the cleanest path — same pattern as the affiliation
-  // resolver.
-  const admin = createSupabaseServiceRoleClient();
-  const { data: jobRow } = await admin
-    .from("jobs")
-    .select("dso_id")
-    .eq("id", existingApp.job_id)
-    .maybeSingle();
-  const dsoId = (jobRow as { dso_id: string } | null)?.dso_id ?? null;
-  if (!dsoId) {
-    return { ok: false, error: "Couldn't resolve DSO for this application." };
-  }
-
-  // Check current stage kind (already-withdrawn guard).
-  const { data: currentStageRow } = await admin
-    .from("dso_pipeline_stages")
-    .select("kind")
-    .eq("id", existingApp.stage_id)
-    .maybeSingle();
-  const currentKind = (currentStageRow as { kind: string } | null)?.kind ?? null;
-  if (currentKind === "withdrawn") {
+  if (outcome === "already_withdrawn") {
     return { ok: false, error: "This application is already withdrawn." };
   }
-
-  const { data: withdrawnStageRow } = await admin
-    .from("dso_pipeline_stages")
-    .select("id")
-    .eq("dso_id", dsoId)
-    .eq("kind", "withdrawn")
-    .eq("is_default", true)
-    .maybeSingle();
-  const withdrawnStageId =
-    (withdrawnStageRow as { id: string } | null)?.id ?? null;
-  if (!withdrawnStageId) {
-    return {
-      ok: false,
-      error: "Couldn't find this DSO's withdrawn stage.",
-    };
-  }
-
-  const now = new Date().toISOString();
-
-  // 1. Flip stage_id + withdrawn_at on the application row.
-  const { error: updateError } = await ctx.supabase
-    .from("applications")
-    .update({
-      stage_id: withdrawnStageId,
-      withdrawn_at: now,
-    })
-    .eq("id", input.applicationId)
-    .eq("candidate_id", ctx.candidateId);
-
-  if (updateError) {
-    console.error("[withdrawApplication] update failed", updateError);
+  if (outcome !== "ok") {
+    console.error("[withdrawApplication] unexpected outcome", outcome);
     return { ok: false, error: "Couldn't withdraw the application." };
   }
 
@@ -209,13 +153,16 @@ export async function updateSelfReportedStatus(input: {
   const ctx = await getCandidateContext();
   if (!ctx.ok) return ctx;
 
-  const { error } = await ctx.supabase
+  // Service role, limited to the signed-in candidate's own row: candidates
+  // have no write access to the applications table itself.
+  const { data: updated, error } = await createSupabaseServiceRoleClient()
     .from("applications")
     .update({ self_reported_status: input.status })
     .eq("id", input.applicationId)
-    .eq("candidate_id", ctx.candidateId);
+    .eq("candidate_id", ctx.candidateId)
+    .select("id");
 
-  if (error) {
+  if (error || !updated?.length) {
     console.error("[updateSelfReportedStatus] failed", error);
     return { ok: false, error: "Couldn't update your self-reported status." };
   }
@@ -236,13 +183,14 @@ export async function toggleHideApplication(input: {
   const ctx = await getCandidateContext();
   if (!ctx.ok) return ctx;
 
-  const { error } = await ctx.supabase
+  const { data: updated, error } = await createSupabaseServiceRoleClient()
     .from("applications")
     .update({ hidden_at: input.hide ? new Date().toISOString() : null })
     .eq("id", input.applicationId)
-    .eq("candidate_id", ctx.candidateId);
+    .eq("candidate_id", ctx.candidateId)
+    .select("id");
 
-  if (error) {
+  if (error || !updated?.length) {
     console.error("[toggleHideApplication] failed", error);
     return {
       ok: false,
