@@ -29,7 +29,7 @@ import { attachStatusEventNote } from "@/lib/applications/status-event-notes";
 import type { StageKind } from "@/lib/applications/stages";
 import { validateDisposition } from "@/lib/applications/disposition-reasons";
 import { after } from "next/server";
-import { loadRejectTargets, rejectionChoiceBlock, saveRejectionChoice } from "@/lib/candidate-updates/choose";
+import { loadRejectTargets, rejectPermissionBlock, rejectionChoiceBlock, saveRejectionChoice } from "@/lib/candidate-updates/choose";
 import type { RejectionChoice } from "@/lib/candidate-updates/rules";
 import { runCandidateUpdates } from "@/lib/candidate-updates/run";
 
@@ -93,7 +93,8 @@ export async function rejectWithReason(
     return { ok: false, error: "We couldn’t load this application. Try again." };
   }
   if (targets.length === 0) return { ok: false, error: "Application not found." };
-  const block = await rejectionChoiceBlock(targets, tell);
+  const block =
+    (await rejectPermissionBlock(supabase, targets)) ?? (await rejectionChoiceBlock(targets, tell));
   if (block) return { ok: false, error: block };
 
   const moved = await moveAndAttachNote(applicationId, "rejected", reason, dispositionCode);

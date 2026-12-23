@@ -4,6 +4,7 @@
  */
 
 import { loadHiddenNames } from "@/lib/jobs/hidden-names";
+import { getActingMember, memberBlockError } from "@/lib/permissions/guard";
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { rejectionChoiceProblem, type RejectionChoice } from "./rules";
 
@@ -29,6 +30,22 @@ export async function loadRejectTargets(supabase: ServerClient, ids: string[]): 
     const job = Array.isArray(r.jobs) ? r.jobs[0] : r.jobs;
     return job ? [{ applicationId: r.id, jobId: job.id, jobTitle: job.title, dsoId: job.dso_id }] : [];
   });
+}
+
+/**
+ * Null when this person may reject everyone here. Always runs before
+ * rejectionChoiceBlock: a candidate can open their own application, and that
+ * check's answer can name a group the listing hides.
+ */
+export async function rejectPermissionBlock(
+  supabase: ServerClient,
+  targets: RejectTarget[],
+): Promise<string | null> {
+  for (const dsoId of new Set(targets.map((t) => t.dsoId))) {
+    const block = memberBlockError(await getActingMember(supabase, { dsoId }), "apps.reject");
+    if (block) return block;
+  }
+  return null;
 }
 
 /** Null when the choice can go ahead for all of them. Runs before any move. */

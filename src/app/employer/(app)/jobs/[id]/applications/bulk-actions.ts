@@ -47,7 +47,7 @@ import {
   type StageKind,
 } from "@/lib/applications/stages";
 import { recordAuditEvent } from "@/lib/audit/record";
-import { loadRejectTargets, rejectionChoiceBlock, saveRejectionChoice } from "@/lib/candidate-updates/choose";
+import { loadRejectTargets, rejectPermissionBlock, rejectionChoiceBlock, saveRejectionChoice } from "@/lib/candidate-updates/choose";
 import type { RejectionChoice } from "@/lib/candidate-updates/rules";
 import { runCandidateUpdates } from "@/lib/candidate-updates/run";
 import { runAutomationsForEvent } from "@/lib/automations/engine";
@@ -570,7 +570,8 @@ export async function bulkRejectApplications(
   } catch {
     return refuse("We couldn’t load these applications. Try again.");
   }
-  const block = await rejectionChoiceBlock(targets, tell);
+  const block =
+    (await rejectPermissionBlock(supabase, targets)) ?? (await rejectionChoiceBlock(targets, tell));
   if (block) return refuse(block);
 
   const result = await bulkMoveApplicationsImpl(
