@@ -1,7 +1,7 @@
 /**
  * Corporate role taxonomy (5G.c, 2026-05-13).
  *
- * 12 top-level functions × seed sub-roles per the locked Corporate
+ * 16 top-level functions (12 original, 4 added 2026-06-09) × seed sub-roles per the locked Corporate
  * Roles Build Spec (2026-05-08). Powers:
  *   • The "Corporate function" selector on /employer/jobs/new when
  *     scope=corporate (5G.c wizard surface)
@@ -17,7 +17,8 @@
  */
 
 export interface CorporateFunction {
-  /** Stable identifier — used in DB writes + URLs. Don't rename casually. */
+  /** Stable identifier — used in DB writes + URLs. Don't rename casually.
+   *  Adding one also needs a jobs_corporate_function_check migration. */
   slug: string;
   /** Display name for tabs/chips/headings. */
   label: string;

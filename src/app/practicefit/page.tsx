@@ -22,6 +22,7 @@ import { SiteShell } from "@/components/marketing/site-shell";
 import { FitDial } from "@/components/marketing/fit-dial";
 import { PracticeFitWordmark } from "@/components/practice-fit/brand/practice-fit-wordmark";
 import { DsoFitWordmark } from "@/components/practice-fit/brand/dsofit-wordmark";
+import { CORPORATE_FUNCTIONS } from "@/lib/corporate/functions";
 import { candidateCtaHref } from "@/lib/marketing/candidate-cta";
 import type { Metadata } from "next";
 
@@ -188,7 +189,7 @@ const CORPORATE_DIMS = [
   "Dental-domain depth",
   "Leadership scope (direct + indirect reports)",
   "Work mode (onsite, hybrid, remote)",
-  "Function fit across 17 corporate functions",
+  `Function fit across ${CORPORATE_FUNCTIONS.length} corporate functions`,
 ];
 
 function WhatItScores() {

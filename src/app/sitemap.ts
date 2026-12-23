@@ -10,7 +10,7 @@
  * report, jobs index, companies index, and the major legal slugs).
  *
  * Also listed: /faq, /help, /for-corporate, the four /pricing/[tier] pages,
- * the 17 /corporate-roles/[function] landing pages, and (once distribution is
+ * the /corporate-roles/[function] landing pages, and (once distribution is
  * live) dynamic /jobs/[id] + /companies/[slug].
  *
  * What's NOT listed (intentionally): dashboard routes, auth screens, redirects

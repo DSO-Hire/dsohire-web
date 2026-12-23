@@ -56,6 +56,7 @@ import { PracticeFitTeaser } from "@/components/marketing/practicefit-teaser";
 import { FilmSection } from "@/components/marketing/film-section";
 import { PracticeFitWordmark } from "@/components/practice-fit/brand/practice-fit-wordmark";
 import { DsoFitWordmark } from "@/components/practice-fit/brand/dsofit-wordmark";
+import { CORPORATE_FUNCTIONS } from "@/lib/corporate/functions";
 import { candidateCtaResolver } from "@/lib/marketing/candidate-cta";
 import type { Metadata } from "next";
 
@@ -682,7 +683,7 @@ function RoleBreakdown() {
           </p>
           <ul className="list-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-2 mt-1 mb-4">
             {[
-              "17 functions: finance, HR, marketing, IT, operations, BD, and more",
+              `${CORPORATE_FUNCTIONS.length} functions: finance, HR, marketing, IT, operations, BD, and more`,
               "Mission-driven work supporting dozens of practices at once",
               "Clear advancement inside a scaling organization",
               "Competitive comp + full benefits, no clinical license required",

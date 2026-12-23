@@ -51,6 +51,7 @@ import { OneChairStory, OCS_BOOT } from "@/components/marketing/one-chair/one-ch
 import { DemoBand } from "@/components/marketing/demo-band";
 import { CtaBand } from "@/components/marketing/cta-band";
 import { RoiCalculator, type RoiInitial } from "@/components/marketing/roi-calculator";
+import { CORPORATE_FUNCTIONS } from "@/lib/corporate/functions";
 import { DEMO_URL } from "@/lib/marketing/demo";
 import { JsonLd } from "@/components/seo/json-ld";
 import { SoftwareAppJsonLd } from "@/components/seo/software-app-jsonld";
@@ -337,7 +338,7 @@ const SHOWCASE_TOP: ShowcaseFeature[] = [
         <span>for corporate hiring</span>
       </span>
     ),
-    body: "The back-office half of the engine. Finance, ops, marketing, HR, IT: 17 corporate functions scored on seniority, multi-site scale, dental-domain depth, and leadership scope. Pair it with a confidential search to quietly run a CFO or COO replacement only your inner circle can see.",
+    body: `The back-office half of the engine. Finance, ops, marketing, HR, IT: ${CORPORATE_FUNCTIONS.length} corporate functions scored on seniority, multi-site scale, dental-domain depth, and leadership scope. Pair it with a confidential search to quietly run a CFO or COO replacement only your inner circle can see.`,
     status: "now",
   },
   {

@@ -4,7 +4,7 @@
  * Why this exists
  * ───────────────
  * Every corporate posting is stored with `role_category = "other"` (corporate
- * jobs are categorized by `corporate_function`, the 12-slug taxonomy in
+ * jobs are categorized by `corporate_function`, the taxonomy in
  * `@/lib/corporate/functions`). The pre-#110 scoring engine never read
  * corporate_function, and its role filter had an explicit
  * `if (jobRole === "other") return true` — so corporate postings were gated
