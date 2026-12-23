@@ -106,8 +106,8 @@ export function GuestApplyForm({
         <p className="text-sm text-ink leading-relaxed mb-4">
           We&apos;ve sent a confirmation to{" "}
           <strong>{state.email}</strong>. We&apos;ll email you there when the
-          office replies, offers an interview or makes a decision, so keep an
-          eye on your inbox and spam folder.
+          office sends you a message, an interview invite or an offer, so keep
+          an eye on your inbox and spam folder.
         </p>
         <p className="text-xs text-slate-body leading-relaxed">
           <Mail className="inline h-4 w-4 mr-1 -mt-0.5 text-heritage-deep" />

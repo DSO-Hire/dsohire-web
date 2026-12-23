@@ -184,11 +184,11 @@ const FAQ_CATEGORIES: FaqCategory[] = [
       },
       {
         q: "What happens after I apply?",
-        a: "Your application goes directly to the hiring team at the dental group, with no recruiter in between. You'll get status updates in your candidate dashboard and by email as they review, interview, and decide.",
+        a: "Your application goes directly to the hiring team at the dental group, with no recruiter in between. We email you a confirmation, then again when the group sends you a message, an interview invite or an offer. Your dashboard shows the latest status they’ve shared. If they decide not to move forward, they choose how to let you know.",
       },
       {
         q: "How do I check my application status?",
-        a: "Your dashboard shows the stage the employer chooses to share, from Submitted through Interview and Offer. If a group keeps its pipeline private, you'll simply see “In review.” We don't show anxiety-inducing day counters, and if you're not moving forward, we tell you honestly rather than leaving you guessing.",
+        a: "Your dashboard shows the stage the employer chooses to share, from Submitted through Interview and Offer. If a group keeps its pipeline private, you'll simply see “In review.” We don't show anxiety-inducing day counters.",
       },
       {
         q: "Can I apply to more than one job?",

@@ -928,7 +928,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What happens after I apply?",
-    a: "Your application goes directly to the hiring team at the DSO: no recruiter middleman, no agency. You'll see status updates in your candidate dashboard and by email, and you can communicate with the DSO through the platform's messaging once they reach out.",
+    a: "Your application goes directly to the hiring team at the DSO: no recruiter middleman, no agency. We email you a confirmation, then again when the DSO sends you a message, an interview invite or an offer. Your dashboard shows the latest status they’ve shared, and you can reply to the DSO through the platform’s messaging. If they decide not to move forward, they choose how to let you know.",
   },
 ];
 
