@@ -21,7 +21,7 @@ import { after } from "next/server";
 import { FounderAlert, parseAlertText } from "@/emails/admin/FounderAlert";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email/send";
-import { formatFounderAlert, type FounderAlertRow, type FormattedAlert } from "./format";
+import { alertEyebrow, formatFounderAlert, type FounderAlertRow, type FormattedAlert } from "./format";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dsohire.com";
 
@@ -74,12 +74,6 @@ export async function flushFounderAlerts(): Promise<FlushReport> {
     console.error("[founder-alerts] flush failed", err);
   }
   return report;
-}
-
-/** "APPLICATION: Dental Assistant at X" -> "Application". */
-function alertEyebrow(subject: string): string {
-  const head = subject.includes(":") ? subject.split(":")[0] : "Alert";
-  return head.charAt(0) + head.slice(1).toLowerCase();
 }
 
 async function sendAlertEmail(alert: FormattedAlert, row: FounderAlertRow): Promise<string | null> {

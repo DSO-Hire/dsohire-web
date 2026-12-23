@@ -303,6 +303,16 @@ export function formatFounderAlert(row: FounderAlertRow, siteUrl: string): Forma
 }
 
 /**
+ * The label above an alert's headline, from its subject:
+ * "APPLICATION: Dental Assistant at X" -> "Application". Only all-caps status
+ * words are softened, so "DSO Hire alert" keeps its capitals.
+ */
+export function alertEyebrow(subject: string): string {
+  const head = subject.includes(":") ? subject.split(":")[0] : "Alert";
+  return head === head.toUpperCase() ? head.charAt(0) + head.slice(1).toLowerCase() : head;
+}
+
+/**
  * Phone pushes go through a third-party server (ntfy), so a confidential
  * job is never named there. The email (to Cam's inbox) keeps the title.
  */

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatFounderAlert, type FounderAlertRow } from "./format";
+import { alertEyebrow, formatFounderAlert, type FounderAlertRow } from "./format";
 
 const SITE = "https://dsohire.com";
 const row = (kind: string, payload: Record<string, unknown>, dso_id: string | null = "d1"): FounderAlertRow => ({
@@ -88,5 +88,26 @@ test("confidential jobs are never named in a filled, paused or deleted push", ()
   for (const kind of ["job_filled", "job_paused", "job_deleted"]) {
     const a = formatFounderAlert(row(kind, { dso_name: "X", title: "Secret CFO", confidential: true }), SITE);
     assert.doesNotMatch(a.pushTitle + a.pushMessage, /Secret CFO/);
+  }
+});
+
+test("the label above the headline reads naturally for every alert", () => {
+  const expected: Record<string, string> = {
+    subscription_started: "Paid",
+    subscription_tier_changed: "Plan change",
+    subscription_cancel_scheduled: "Cancel",
+    subscription_canceled: "Canceled",
+    payment_failed: "Payment failed",
+    dso_signup: "New sign-up",
+    job_posted: "Job live",
+    job_filled: "Job filled",
+    job_paused: "Job paused",
+    job_deleted: "Job deleted",
+    application: "Application",
+    broken: "Broken",
+    system_test: "DSO Hire alert",
+  };
+  for (const [kind, label] of Object.entries(expected)) {
+    assert.equal(alertEyebrow(formatFounderAlert(row(kind, { dso_name: "X" }), SITE).subject), label);
   }
 });
