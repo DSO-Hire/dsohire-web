@@ -15,6 +15,7 @@
 
 import { killSwitchAlert } from "@/emails/admin/internal-alerts";
 import { sendEmail } from "@/lib/email/send";
+import { allFounderInboxes } from "@/lib/founder-alerts/recipients";
 
 const RECENT_ALERTS: Map<string, number> = new Map();
 const ALERT_COOLDOWN_MS = 15 * 60 * 1000; // 15 minutes
@@ -65,7 +66,7 @@ export async function notifyKillSwitchTripped(input: AlertInput): Promise<void> 
   ].join("\n");
 
   await sendEmail({
-    to: "cam@dsohire.com",
+    to: allFounderInboxes(),
     subject,
     template: "support.kill_switch_alert",
     text,

@@ -1,7 +1,7 @@
 "use server";
 
 /**
- * /contact server action — sends the form submission to cam@dsohire.com via Resend.
+ * /contact server action — emails the form submission to the founder inboxes via Resend.
  *
  * Honeypot defense: the form includes a hidden `website` field that real users
  * never see. If it's filled, it's a bot — silently succeed without sending.
@@ -9,6 +9,7 @@
 
 import { contactFormAlert } from "@/emails/admin/internal-alerts";
 import { sendEmail } from "@/lib/email/send";
+import { allFounderInboxes } from "@/lib/founder-alerts/recipients";
 import { INFO_EMAIL as SUPPORT_EMAIL } from "@/lib/contact";
 import { captureLead } from "@/lib/marketing/lead-actions";
 
@@ -46,9 +47,8 @@ export async function submitContact(
     return { ok: false, error: "Message is too long (5000 char max)." };
   }
 
-  // Durable first (2026-09-28): the email below only ever reached
-  // cam@dsohire.com, which GoDaddy can silently drop. The lead row is the
-  // record of truth; /admin/leads shows it even if the email never lands.
+  // Durable first (2026-09-28): email can be dropped along the way, so
+  // the lead row is the record of truth; /admin/leads shows it even if the email never lands.
   const topic = String(formData.get("topic") ?? "").trim();
   const size = String(formData.get("size") ?? "").trim();
   const saved = await captureLead({
@@ -86,7 +86,7 @@ export async function submitContact(
 
   const sent = await sendEmail({
     from: "DSO Hire Contact <no-reply@dsohire.com>",
-    to: "cam@dsohire.com",
+    to: allFounderInboxes(),
     replyTo: email,
     subject: `[DSO Hire Contact] ${subjectLine}`,
     template: "internal.contact_form",

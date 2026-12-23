@@ -21,17 +21,10 @@ import { after } from "next/server";
 import { FounderAlert, parseAlertText } from "@/emails/admin/FounderAlert";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email/send";
+import { founderAlertEmails } from "./recipients";
 import { alertEyebrow, formatFounderAlert, type FounderAlertRow, type FormattedAlert } from "./format";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dsohire.com";
-
-export function founderAlertEmails(): string[] {
-  const list = (process.env.FOUNDER_ALERT_EMAILS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return list.length ? list : ["cameron@eslingerdental.com"];
-}
 
 export interface FlushReport {
   claimed: number;
